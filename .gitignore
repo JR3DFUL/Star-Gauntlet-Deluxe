@@ -16,7 +16,7 @@ build_location.txt
 graphify-out/
 
 # game files and keys: never committed
-KirbyFiles/
+/games/
 *.nsp
 *.nsz
 *.xci
