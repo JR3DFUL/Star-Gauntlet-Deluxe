@@ -6,6 +6,9 @@ typedef struct { char *data; u32 len, rec; u64 user; u32 flags, loops; void *nex
 typedef struct { u16 tag, ch; u32 rate, bps; u16 align, bits, extra; } WaveFmt;
 #pragma pack(pop)
 #define SND "C:\\Games\\StarAllies\\"
+#ifndef WAVES
+#define WAVES SND "snd\\"
+#endif
 #define SFRAMES 480
 typedef struct { int id, frames; short *pcm; int asked; } Wave; static Wave waves[96]; static volatile int nwaves;
 typedef struct { volatile int on; Wave *w; int at, loop, owner; f32 g, fade; } Voice; static Voice voices[24];
@@ -44,7 +47,7 @@ static u32 player(void *u) {
     static short pcm[8][SFRAMES * 2]; static WaveHdr h[8]; void *dev = 0; WaveFmt f = {1, 2, 48000, 192000, 4, 16, 0}; if (op && op(&dev, 0xffffffff, &f, 0, 0, 0)) dev = 0; api->log("star: sound %s\n", muted ? "muted (test run)" : dev ? "on" : "has no device"); f32 peak = 0; int beat = 0;
     if (dev) for (int i = 0; i < 8; i++) { h[i].data = (char *)pcm[i]; h[i].len = sizeof pcm[i]; pre(dev, &h[i], sizeof h[i]); h[i].flags |= 1; }
     for (int i = 0;; i = (i + 1) & 7) {
-        if (beat++ % 200 == 0) read_volume(); for (int k = 0; k < nwaves; k++) if (waves[k].asked == 1) { waves[k].asked = 2; char p[64]; const char *a = SND "snd\\"; int q = 0, v = waves[k].id, t = 1; while (a[q]) { p[q] = a[q]; q++; } while (v / t > 9) t *= 10; while (t) { p[q++] = '0' + v / t % 10; t /= 10; } p[q++] = '.'; p[q++] = 'r'; p[q++] = 'a'; p[q++] = 'w'; p[q] = 0; int n = 0; short *b = (short *)slurp(p, &n); waves[k].frames = n / 4; waves[k].pcm = b; if (!b) api->log("star: no wave for sound %d\n", waves[k].id); }
+        if (beat++ % 200 == 0) read_volume(); for (int k = 0; k < nwaves; k++) if (waves[k].asked == 1) { waves[k].asked = 2; char p[64]; const char *a = WAVES; int q = 0, v = waves[k].id, t = 1; while (a[q]) { p[q] = a[q]; q++; } while (v / t > 9) t *= 10; while (t) { p[q++] = '0' + v / t % 10; t /= 10; } p[q++] = '.'; p[q++] = 'r'; p[q++] = 'a'; p[q++] = 'w'; p[q] = 0; int n = 0; short *b = (short *)slurp(p, &n); waves[k].frames = n / 4; waves[k].pcm = b; if (!b) api->log("star: no wave for sound %d\n", waves[k].id); }
         if (dev) while (!(h[i].flags & 1)) Sleep(1); else Sleep(10);
         if ((int)(GetTickCount() - (u32)last_tick) > 150) { for (int k = 0; k < SFRAMES * 2; k++) pcm[i][k] = 0; } else { mix(pcm[i]); for (int k = 0; k < SFRAMES * 2; k++) if (pcm[i][k] > peak) peak = pcm[i][k]; }
         if (beat % 1000 == 0 && peak > 0) { api->log("star: loudest in 10 s: %d %%\n", (int)(peak / 327.67f)); peak = 0; }
@@ -54,7 +57,8 @@ static u32 player(void *u) {
 }
 static void sound_start(void) { static int once; if (once) return; once = 1; music_list = slurp(SND "snd\\music.txt", &music_len); CreateThread(0, 0, player, 0, 0, 0); }
 static void sound_play(int id, int owner, f32 g) {
-    id &= 0xffffff; Wave *w = 0; for (int i = 0; i < nwaves; i++) if (waves[i].id == id) w = &waves[i]; if (!w) { if (nwaves >= 96) return; w = &waves[nwaves]; w->id = id; w->asked = 1; nwaves++; }
+    id &= 0xffffff; if (!id) return;      /* none: the voice of whom he throws up; Kirby has his own here */
+    Wave *w = 0; for (int i = 0; i < nwaves; i++) if (waves[i].id == id) w = &waves[i]; if (!w) { if (nwaves >= 96) return; w = &waves[nwaves]; w->id = id; w->asked = 1; nwaves++; }
     for (int i = 0; i < 24; i++) if (!voices[i].on) { voices[i].w = w; voices[i].at = 0; voices[i].loop = id == 1717 || id == 1723 || id == 1725; voices[i].owner = owner; voices[i].g = g; voices[i].fade = 1; voices[i].on = 1; return; }
 }
 static void sound_stop(int owner, int loops_only) { for (int i = 0; i < 24; i++) if (voices[i].on && (owner < 0 || voices[i].owner == owner) && (!loops_only || voices[i].loop) && voices[i].fade == 1) voices[i].fade = .999f; }

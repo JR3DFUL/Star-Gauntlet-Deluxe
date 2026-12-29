@@ -13,7 +13,7 @@ def lists(b):
     return out, n, names
 def decode(x):
     u = lambda o: struct.unpack_from('<I', x, o)[0]; fl = lambda o: struct.unpack_from('<f', x, o)[0]; s = lambda o: x[o + 4:o + 4 + u(o)].decode('latin1')
-    def eff(p): return [(s(u(p + 4 + 32 * k)), s(u(p + 8 + 32 * k)), s(u(p + 12 + 32 * k)), u(p + 16 + 32 * k), [round(fl(p + 20 + 32 * k + 4 * j), 3) for j in range(3)], u(u(p + 32 + 32 * k))) for k in range(u(p))]
+    def eff(p): return [(s(u(p + 4 + 32 * k)), s(u(p + 8 + 32 * k)), s(u(p + 12 + 32 * k)), [u(p + 16 + 32 * k + 4 * j) for j in range(4)], u(u(p + 32 + 32 * k))) for k in range(u(p))]
     head = [u(o) for o in (0x18,)]; root = [u(u(o)) for o in (0x1c, 0x20, 0x24)]; rows = []
     if u(u(0x1c)): rows += [('loop', *e) for e in eff(u(0x1c))]
     for k in range(u(0x28)):
@@ -33,10 +33,10 @@ if __name__ == '__main__':
             try: h, r, rows = decode(x)
             except Exception as e: print(a, 'cannot read', repr(e)[:80], len(x)); continue
             print(a, ln, h, r, [t if len(t) == 2 else (t[0], t[1].split('/')[-1], *t[2:]) for t in rows])
-            if O: [O.write('\t'.join(map(str, (p.split('Enemy\\')[-1], a, t[0], t[1], t[2], t[3], t[4], *t[5]))) + '\n') for t in rows if len(t) > 2]
+            if O: [O.write('\t'.join(map(str, (p.split('Enemy\\')[-1], a, t[0], t[1], t[2], t[3], *t[4]))) + '\n') for t in rows if len(t) > 2]
         if O and 'Motion' in p:
-            H = open(sys.argv[2], 'w'); H.write('/* made by tools/anim_fx.py: the effects his animations start by themselves: animation, frame, set, bone */\nstatic const struct { const char *anim; int frame; const char *set, *bone; } fx_anim[] = {\n')
+            H = open(sys.argv[2], 'w'); H.write('/* made by tools/anim_fx.py: the effects his animations start by themselves: animation, frame, set, bone, and his four switches (sa 5e63c): tied to the place of the bone, its turning, its size, and once = placed when it starts and then left alone */\nstatic const struct { const char *anim; int frame; const char *set, *bone; int place, turn, size, once; } fx_anim[] = {\n')
             for a, x, ln in L:
                 for t in decode(x)[2]:
-                    if len(t) > 2: assert isinstance(t[0], int) and t[1] == 'Step/Enemy/Whispywoods' and t[5] == [0, 0, 0]; H.write('    {"%s", %d, "%s", "%s"},\n' % (a, t[0], t[2], t[3]))
+                    if len(t) > 2: assert isinstance(t[0], int) and t[1] == 'Step/Enemy/Whispywoods' and t[4][0] == 1; H.write('    {"%s", %d, "%s", "%s", %d, %d, %d, %d},\n' % (a, t[0], t[2], t[3], *t[4]))
             H.write('};\n'); H.close()

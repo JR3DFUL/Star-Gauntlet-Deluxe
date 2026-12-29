@@ -1,13 +1,40 @@
 /* fx.c : Star Allies' effects. His scripts say which effect starts when, where and on which bone (sa_host.c, fxq); here Deluxe's effect engine plays his own effect files:
    each file gets a slot of the effect manager, each set a number, as Deluxe's own start-up does it. fx_table.h says which file and set belong to which of his numbers. */
+#if defined(YGGY) && !defined(FX_TABLE)
+#define FX_TABLE "fx_table_yggy.h"               /* the same and the swing of the stick enemy, whom only Yggy drops */
+#endif
 #ifndef FX_TABLE
 #define FX_TABLE "fx_table.h"
 #endif
 #include FX_TABLE                                /* static const struct { int id; const char *file, *set; } fx_tab[] */
-enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, NX };
-static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394}; static ImportFn xf[NX];
+enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, NX };
+static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0}; static ImportFn xf[NX];
 static void fx_through(Ctx *c, void *u) { xf[(int)(u64)u](c); }
-static void fx_hooks(void) { for (int i = 0; i < NX; i++) if (!api->hook(G + fx_at[i], fx_through, (void *)(u64)i, &xf[i])) api->log("fx: function %d not found\n", i); }
+/* ribbons (the heart's trail and its halo). Star Allies hands its shaders two corners per point, 80 bytes each; Deluxe one record of 48 bytes per point that its own shaders fetch themselves.
+   Deluxe still lays out the 80 bytes for a shader that asks for them, so before such a ribbon is drawn its points are written as Star Allies writes them and handed over as corners. */
+enum { RB_DRAW, RB_ROOM, RB_BIND, RB_BLOCK, NRB }; static const u32 rb_at[NRB] = {0x494420, 0x498ba8, 0x50524c, 0x48b9ac}; static ImportFn rb[NRB]; static int rb_on, rb_said, rb_n;
+#ifdef RB_ALT
+int rb_pic;
+#endif
+static void ribbon(Ctx *c, void *u) {
+    int k = (int)(u64)u; if (k == RB_BLOCK && rb_on) { u64 q = c->x[0]; rb[k](c); AT(q, 72, f32) = 0; return; }      /* there: which of two crossed ribbons; Deluxe has the number of the ribbon */
+    if (k != RB_DRAW || AT(c->x[3], 74, signed char) != -1) { rb[k](c); return; }
+#ifdef RB_ALT      /* test: pictures in turn without the ribbon, as it is here, without, and as Deluxe draws it by itself */
+    { extern int rb_pic; int q = rb_pic & 3; static int n_; if (n_++ < 900) api->log("ribbon: %d picture %d turn %d\n", frames_, rb_pic, q); if (!(q & 1)) return; if (q == 3) { rb[k](c); return; } }
+#endif
+    u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; u64 cmd = keep[0], res = AT(keep[2], 592, u64), st = keep[5], one = keep[6]; int n = AT(one, 120, int) / 2, stream = AT(res, 1068, int);
+    u64 from = (AT(st, 56, u64) + AT(st, 64, u64) * AT(st, 116, u32) + (u64)((long long)AT(st, 96, int) * AT(one, 116, int) * 48)) & ~3ull; static u64 room[2]; room[0] = room[1] = 0;
+    c->x[0] = keep[1]; c->x[1] = P(room); c->x[2] = (u64)n * 160; rb[RB_ROOM](c); u64 to = c->x[0];
+    if (rb_said < 6) { rb_said++; api->log("fx: ribbon of %d points, stream %d, room %llx\n", n, stream, to); }
+    if (to && n > 0 && stream >= 0) {
+        for (int i = 0; i < n; i++) for (int e = 0; e < 2; e++) { const f32 *a = (const f32 *)(from + 48 * (u64)i); f32 *b = (f32 *)(to + 80 * (u64)(2 * i + e)); for (int j = 0; j < 11; j++) b[j] = a[j]; b[3] = e ? -a[3] : a[3]; b[11] = i; for (int j = 12; j < 20; j++) b[j] = 0; }
+        c->x[0] = cmd; c->x[1] = (u32)stream; c->x[2] = P(room); c->x[3] = 80; c->x[4] = (u64)n * 160; rb[RB_BIND](c);
+        for (int i = 0; i < 31; i++) c->x[i] = keep[i]; rb_on = 1; rb[RB_DRAW](c); rb_on = 0; rb_n++; return;
+    }
+    for (int i = 0; i < 31; i++) c->x[i] = keep[i];
+}
+static void fx_hooks(void) { for (int i = 0; i < NRB; i++) if (!api->hook(G + rb_at[i], ribbon, (void *)(u64)i, &rb[i])) api->log("fx: ribbon function %d not found\n", i);
+    for (int i = 0; i < NX; i++) if (!api->hook(G + fx_at[i], fx_through, (void *)(u64)i, &xf[i])) api->log("fx: function %d not found\n", i); }
 static u64 xcall(Ctx *c, int k, int n, const u64 *a) { u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; argb[1] = 0; for (int i = 0; i < n; i++) argb[2 + i] = a[i]; fakef.args = argb + 2; c->x[0] = (u64)&fakep; xf[k](c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return argb[1]; }
 static u64 xraw(Ctx *c, int k, u64 a0, u64 a1, u64 *second) { u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; c->x[0] = a0; c->x[1] = a1; xf[k](c); u64 r = c->x[0]; if (second) *second = c->x[1]; for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return r; }
 
@@ -35,7 +62,6 @@ static void fx_begin(Ctx *c) {
     for (int i = 0; i < ns; i++) { u64 s = fx_slot(i); if (AT(s, 176, u64)) api->log("fx: slot %d id %d %s\n", i, AT(s, 8, int), (char *)s + 13); }
 #endif
     for (int t = 0; t < NTAB; t++) {                                                 /* the files */
-        if ((!story_want && s_eq(fx_tab[t].file, "StarAllies/Farewell")) || (!story_want && !friend_want && s_eq(fx_tab[t].file, "StarAllies/HeroCommon"))) continue;      /* only where they can play */
         int f = 0; while (f < fx_nfile && !s_eq(fx_file[f].name, fx_tab[t].file)) f++; if (f < fx_nfile) continue; if (f >= NFILE) { api->log("fx: too many files\n"); break; }
         int s = -1; for (int i = 0; i < ns; i++) if (s_eq((char *)fx_slot(i) + 13, fx_tab[t].file)) s = i;
         if (s < 0) for (int pass = 0; pass < 2 && s < 0; pass++) for (int i = ns - 1; i >= 0; i--) if (!AT(fx_slot(i), 176, u64) && (pass || !AT(fx_slot(i), 12, u8))) { int mine = 0; for (int g = 0; g < fx_nfile; g++) mine |= fx_file[g].slot == i; if (!mine) { s = i; break; } }
@@ -57,21 +83,32 @@ static Hold *fx_hold(Ctx *c, int obj, int holder, int make) {
 }
 static int fx_count(Hold *h) { int n = 0; for (u64 q = AT(h->req, 16, u64); q != h->req + 8 && n < 99; q = AT(q, 8, u64)) n++; return n; }
 /* a bone of one of his pictures: the name as his scripts have it */
-static const char *fx_bone(Obj *o, int i) { static const char *W[] = {"TopL", "ControlL_P", "RootJ", "C_BodyToLeg_P", "C_BodyRotJ", "C_Body1J", "C_Body2J", "C_MouthJ", "R_EyeRootJ", "R_EyeTopJ", "R_EyeBottomJ", "L_EyeRootJ", "L_EyeTopJ", "L_EyeBottomJ"}; return o == whispy && i >= 0 && i < 14 ? W[i] : has(o->type, "Waddledee") && i >= 0 && i < 2 ? i ? "RShoulderJ" : "RHaveL" : "TopL"; }
+/* a player's body (gear 0) or what he carries: its nodes are those his own script names (ModelDesc.setNodeName) */
+static Pic fpic[2]; static HX *fx_player(Obj *o, int *g) { for (int i = 1; i < 4; i++) if (hxs[i].on) { if (o == hxs[i].me) { *g = 0; return &hxs[i]; } if (o == &hxs[i].gear[1]) { *g = 1; return &hxs[i]; } } return 0; }
+static const char *fx_bone(Obj *o, int i) { int g; HX *h = fx_player(o, &g); if (h) { const char *n = g ? i >= 0 && i < 8 ? h->gnode[i] : 0 : i >= 0 && i < 20 ? h->node[i] : 0; return n && n[0] ? n : "TopL"; }
+    static const char *W[] = {"TopL", "ControlL_P", "RootJ", "C_BodyToLeg_P", "C_BodyRotJ", "C_Body1J", "C_Body2J", "C_MouthJ", "R_EyeRootJ", "R_EyeTopJ", "R_EyeBottomJ", "L_EyeRootJ", "L_EyeTopJ", "L_EyeBottomJ"}; return o == whispy && i >= 0 && i < 14 ? W[i] : has(o->type, "Waddledee") && i >= 0 && i < 2 ? i ? "RShoulderJ" : "RHaveL" : "TopL"; }
 /* the bone as the engine's own Model.SetNode looks it up: {model, number}; a name the model does not have means its root, as there */
-static int fx_node(Ctx *c, Obj *o, const char *bone, u64 *ref) { int i = (int)(o - pool_o); if (i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].model || pic[i].bad || !AT(pic[i].model, 104, u64)) return 0; ref[0] = xraw(c, X_NODE, pic[i].model + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = pic[i].model + 48; ref[1] = 0; return 2; }
+static Pic *gear_pic(Obj *by);
+static int fx_node_(Ctx *c, Pic *p, const char *bone, u64 *ref) { if (!p || !p->id || !p->model || p->bad || !AT(p->model, 104, u64)) return 0; ref[0] = xraw(c, X_NODE, p->model + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = p->model + 48; ref[1] = 0; return 2; }
+static int fx_node(Ctx *c, Obj *o, const char *bone, u64 *ref) { int i = (int)(o - pool_o), g; HX *h = fx_player(o, &g); u64 md = h && h == &hxs[1] ? fpic[g].model : 0; if (h) { if (!md || fpic[g].bad || !AT(md, 104, u64)) return 0; } else if (i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].model || pic[i].bad || !AT(pic[i].model, 104, u64)) return 0; if (!h) md = pic[i].model; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; }
 static V3 fx_place(const u64 *ref) { u64 m = peek(peek(ref[0] + 248) + 32) + 64 * ref[1] + 48; u64 xy = peek(m), z = peek(m + 8); f32 v[4]; m_cpy(v, &xy, 8); m_cpy(v + 2, &z, 8); return (V3){v[0] + OX, v[1] + OY, v[2]}; }
+/* Star Allies' switch "once" (sa 2df20): the effect is put at the bone when it starts and does not follow it afterwards. Deluxe has the same switch on its effect object, set by
+   Eft.StdRequestor.ConstraintAway (7471e0) for all of a requestor's effects; here only the one just started */
+static void fx_away(Hold *h) { u64 q = AT(h->req, 8, u64); if (q == h->req + 8 || !q) return; u64 e = AT(q, 24, u64); if (!e || !AT(e, 185, u8)) return; if (AT(e, 0, u64)) AT(AT(e, 0, u64), 453, u8) = 1; if (AT(e, 8, u64)) AT(AT(e, 8, u64), 4692, u8) = 1; }
+/* Eft.StdRequestor.ChangePtclEmitterColor0 and 1 (747628, 7476dc): every effect this holder has running takes the colour */
+static void fx_tint(Ctx *c, Hold *h, int k, const f32 *rgba) { for (u64 q = AT(h->req, 16, u64), n = 0; q && q != h->req + 8 && n < 64; q = AT(q, 8, u64), n++) { u64 e = AT(q, 24, u64), z = e ? AT(e, 0, u64) : 0; if (!z || !AT(z, 449, u8) || !AT(z, 0, u64) || AT(z, 8, u32) != AT(AT(z, 0, u64), 84, u32)) continue; int m = 0; for (u64 p = AT(AT(z, 0, u64), 384, u64); p && m < 64; p = AT(p, 136, u64), m++) m_cpy((void *)(p + 1296 + 16 * (u64)k), rgba, 16); static int told; if (told++ < 12) api->log("fx: %d colour %d of an effect set: %d emitters\n", frames_, k, m); } }      /* nn::vfx EmitterSet: its emitters from 384 on, one after the other at 136 (4751f8, 47521c) */
 static void fx_start(Ctx *c, FxReq *q) {
     Hold *h = fx_hold(c, q->o ? q->o->id : 0, q->holder, 1); int n = 0, on = 0; V3 bp = q->at; if (!h) { api->log("fx: no holder left\n"); return; }
     for (int t = 0; t < NTAB; t++) if (fx_kind[t] >= 0 && (q->set ? s_eq(fx_tab[t].his, q->set) : fx_tab[t].id == q->id)) {
         static FxOpt o; o = (FxOpt){{0, 0, 0}, {0}, q->scale, 0, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
         const char *b = q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "TopL";
-        if (q->node != -2 && q->o && (on = fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)fx_kind[t], P(ref), P(&o)});
+        if (q->node != -2 && q->o && (on = q->node == -5 ? fx_node_(c, gear_pic(q->o), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)fx_kind[t], P(ref), P(&o)}), q->once ? fx_away(h) : (void)0;
         else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)fx_kind[t], P(&at), P(&o)}); }
     }
+    for (int k = 0; k < 2; k++) if (q->tint >> k & 1) fx_tint(c, h, k, q->col[k]);
     if (h->ratio != 1) xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)});
     static int miss[8], nm; if (!n) { for (int i = 0; i < nm; i++) if (miss[i] == q->id) return; if (nm < 8) miss[nm++] = q->id; }
-    if (fx_said++ < 120) api->log("fx: %d effect %d %s of %s on %s (%s) at %d %d: %d parts, %d playing\n", frames_, q->id, q->set ? q->set : "", q->o ? q->o->type + 15 : "-", q->node == -2 ? "a place" : q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "?", on == 1 ? "follows" : on == 2 ? "follows the root" : "fixed", m_(bp.x), m_(bp.y), n, fx_count(h));
+    if (fx_said++ < 120) api->log("fx: %d effect %d %s of %s on %s (%s) at %d %d: %d parts, %d playing\n", frames_, q->id, q->set ? q->set : "", q->o ? q->o->type + 15 : "-", q->node == -2 ? "a place" : q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "?", q->once && on ? "placed once" : on == 1 ? "follows" : on == 2 ? "follows the root" : "fixed", m_(bp.x), m_(bp.y), n, fx_count(h));
 }
 /* every frame, after his pictures are in place */
 /* what he asks for through effect().state() belongs to the state he is in: his leaves (861) and his vacuum (863) have no end of their own in the file and no script stops them; they stop coming when the state changes */
@@ -80,6 +117,10 @@ static void fx_states(Ctx *c) {
         if (h->cur >= 0 && (h->cur != o->cur || (u64)o->state_age < h->age) && !fx_empty(h)) { int n = fx_count(h); xcall(c, X_RELEASE, 1, (u64[]){h->req}); if (fx_said < 400) fx_said++, api->log("fx: %d state of %s changed, %d effects let go\n", frames_, o->type + 15, n); }
         h->cur = o->cur; h->age = (u64)o->state_age; } }
 static void fx_step(Ctx *c) {
+#ifdef FX_WHERE                                                                                    /* test: where each running effect of his animations is */
+    if (fx_ok && frames_ % 25 == 0 && frames_ > 100 && frames_ < 1000) for (int i = 0; i < NHOLD; i++) { Hold *h = &hold_[i]; if (!h->live || (h->holder != 10 && h->holder != 1)) continue; int k = 0; for (u64 q = AT(h->req, 16, u64); q != h->req + 8 && k < 9; q = AT(q, 8, u64), k++) { u64 e = AT(q, 24, u64), z = e ? AT(e, 0, u64) : 0; if (!z) continue;
+        api->log("fxat: %d holder %d number %d kind %d away %d faded %d: %d %d %d %d %d %d\n", frames_, h->holder, k, AT(z, 24, int), AT(z, 453, u8), AT(z, 452, u8), m_(AT(z, 420, f32)), m_(AT(z, 424, f32)), m_(AT(z, 428, f32)), m_(AT(z, 384, f32)), m_(AT(z, 388, f32)), m_(AT(z, 392, f32))); } }
+#endif
     if (fx_ok) fx_states(c);
     if (fx_ok) for (int i = 0; i < nfx; i++) { FxReq *q = &fxq[i]; if (q->what == 1) {
 #ifndef FX_OFF                                                                                     /* test: everything loaded, nothing shown, to compare pictures */
@@ -87,7 +128,9 @@ static void fx_step(Ctx *c) {
 #endif
             continue; }
         Hold *h = fx_hold(c, q->o ? q->o->id : 0, q->holder, q->what > 3); if (!h) continue;
-        if (q->what == 2) xcall(c, X_RELEASE, 1, (u64[]){h->req}); else if (q->what == 3) xcall(c, X_VANISH, 1, (u64[]){h->req});
+        if (q->what == 2) { if (q->holder == 10) xcall(c, X_AWAY, 1, (u64[]){h->req}); xcall(c, X_RELEASE, 1, (u64[]){h->req}); }      /* a new animation: what the last one started is left where it is, then let go (sa 18cc3c); a new state only lets go (18cc14) */
+        else if (q->what == 3) xcall(c, X_VANISH, 1, (u64[]){h->req});
+        else if (q->what == 6 || q->what == 7) fx_tint(c, h, q->what - 6, q->col[q->what - 6]);
         else if (q->what == 5) { h->ratio = q->scale; xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)}); }
         else if (q->what == 4) { static struct { u64 req; char key[32]; } px; px.req = h->req; static V3 s; s = q->at; xcall(c, X_PSCALE, 2, (u64[]){P(&px), P(&s)}); } }
     nfx = 0; if (!fx_ok) return;

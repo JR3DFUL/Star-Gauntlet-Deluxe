@@ -12,6 +12,9 @@
  * And it skips the world map after file and mode select: MAP_STEP makes the step that runs the map; its number at +1588
  * says what comes next (0 the map, 2 the ship). Only the first time, so leaving the ship still leads to the map.
  *
+ * And it presses A through the title, file and mode screens, until the first room begins (PAD_READ fills a controller's state: its
+ * number at x1, buttons at x0 + 8). The first button the player presses in these screens stops that, so another file can still be chosen.
+ *
  * The sign with the ship's name (shown while loading) is only taken down by the game when a stage starts outside the ship.
  * SCREEN_SETUP does that; after a start inside, the mod plays the sign's own closing animation the same way (state 1 = closing). */
 #include <stdint.h>
@@ -32,6 +35,7 @@ typedef struct {
 #define MAP_STEP 0x71010f5a8cull
 #define SCREEN_SETUP 0x7100fd8534ull
 #define PLAY_ANIM 0x71008a7da0ull
+#define PAD_READ 0x710110a6a0ull
 #define GLOBALS 0x71016324c8ull
 #define TEXT_HIDE 0x7101295799ull
 #define SHIP_INSIDE 445
@@ -41,8 +45,17 @@ typedef struct {
 #define TARGET_START 0
 
 static const KirbyModApi *api;
-static ImportFn orig_create, orig_update, orig_begin, orig_map, orig_setup, orig_play;
-static int sign_up;
+static ImportFn orig_create, orig_update, orig_begin, orig_map, orig_setup, orig_play, orig_pad;
+static int sign_up, begun, hands_off, reads;
+
+static void on_pad(Ctx *c, void *user) {
+    uint64_t st = c->x[0]; int who = *(int32_t *)c->x[1];
+    (void)user;
+    orig_pad(c);
+    if (begun || hands_off || (who != 0 && who != 32)) return;
+    if (*(uint64_t *)(st + 8) & 0xffff) { hands_off = 1; api->log("door_test: the player chooses in the menus\n"); return; }
+    if (who == 0 && ++reads > 60 && reads % 24 < 8) *(uint64_t *)(st + 8) |= 1;
+}
 
 static void redirect(uint64_t door) {
     int32_t *room = (int32_t *)(door + 316), *start = (int32_t *)(door + 324);
@@ -68,7 +81,11 @@ static void on_begin(Ctx *c, void *user) {
     int32_t *p = (int32_t *)(c->x[1] + 1684);
     (void)user;
     api->log("door_test: stage begins in room %d (%d %d %d %d)\n", p[0], p[1], p[2], p[3], p[4]);
+#ifdef STRAIGHT      /* test copies only: the first start goes into the boss room itself */
+    if (!begun && p[0] >= OUT_FIRST && p[0] < OUT_LAST) p[0] = TARGET_ROOM, sign_up = 1; else
+#endif
     if (p[0] >= OUT_FIRST && p[0] < OUT_LAST) { p[0] = SHIP_INSIDE; sign_up = 1; }
+    begun = 1;
     orig_begin(c);
 }
 
@@ -106,5 +123,6 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     h3 = a->hook(STAGE_BEGIN, on_begin, 0, &orig_begin);
     h4 = a->hook(MAP_STEP, on_map, 0, &orig_map);
     if (!a->hook(SCREEN_SETUP, on_setup, 0, &orig_setup) || !a->hook(PLAY_ANIM, on_play, 0, &orig_play)) a->log("door_test: sign hooks failed\n");
+    if (!a->hook(PAD_READ, on_pad, 0, &orig_pad)) a->log("door_test: controller hook failed\n");
     a->log("door_test: hooks %d %d %d %d (0 = failed)\n", h1, h2, h3, h4);
 }

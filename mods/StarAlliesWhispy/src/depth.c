@@ -8,7 +8,7 @@ static void dof_make(Ctx *c) {
     argb[1] = 0; fakef.args = argb + 2; c->x[0] = (u64)&fakep; o_dofnew(c); dof = argb[1]; for (int i = 0; i < 31; i++) c->x[i] = keep[i]; api->log("depth: blur made %d, size %d %d\n", dof != 0, dof ? AT(dof, 0, int) : 0, dof ? AT(dof, 4, int) : 0);
 }
 static void dof_draw(Ctx *c) {
-    u64 r = c->x[19], cmd = c->x[1], pic = c->x[2]; if (!running || !dof || c->x[30] != G + 0xb1ce14) return; u64 deep = AT(r, 16, u64), dof_cam = AT(AT(AT(r, 0, u64), 88, u64), 12264, u64); if (!deep || !pic || !dof_cam) return;      /* the room's drawing: +8 the picture, +16 the depths (as its own shade effect reads them) */
+    u64 r = c->x[19], cmd = c->x[1], pic = c->x[2]; if (!running || !dof || !sa_blur || c->x[30] != G + 0xb1ce14) return; u64 deep = AT(r, 16, u64), dof_cam = AT(AT(AT(r, 0, u64), 88, u64), 12264, u64); if (!deep || !pic || !dof_cam) return;      /* the room's drawing: +8 the picture, +16 the depths (as its own shade effect reads them) */
     f32 *m = &AT(dof, 11752, f32), *p = &AT(dof_cam, 0, f32), dx = AT(dof_cam, 264, f32) - (W.cam_target.x - OX), dy = AT(dof_cam, 268, f32) - (W.cam_target.y - OY), dz = AT(dof_cam, 272, f32), far = m_root(dx * dx + dy * dy + dz * dz);
     for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) m[4 * i + j] = p[4 * j + i];
     /* the blur counts what lies ahead of the camera as negative (measured: a range of 0 to -1 blurs everything, 0 to 1 nothing) */

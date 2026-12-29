@@ -9,7 +9,7 @@ static void carried_ground(Ctx *c) {
     f32 *l = &AT(AT(h, 264, u64), 32, f32), x = own_(who) ? o->pos.x : l[0] + OX, y = own_(who) ? o->pos.y : l[1] + OY, lo = 1e9f, hi = -1e9f;
     for (int i = 0; i < land_n; i++) { f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
     lo -= .5f; hi += .5f; if (x <= lo || x >= hi) { was = 0; return; }
-    int left = x - lo < hi - x || hi > W.right - .5f; if (lo < W.left + .5f) left = 0; f32 to = left ? lo : hi; l[0] = to - OX; if (own_(who)) { o->pos.x = to; o->wall = 1; if ((o->vel.x > 0) == left) o->vel.x = 0; }
+    int left = x - lo < hi - x || hi > W.right - CAGE_SIDE; if (lo < W.left + CAGE_SIDE) left = 0; f32 to = left ? lo : hi; l[0] = to - OX; if (own_(who)) { o->pos.x = to; o->wall = left ? 2 : 1; if ((o->vel.x > 0) == left) o->vel.x = 0; }
     static int n; if (!was && n++ < 40) api->log("star: %d trunk keeps Kirby out, %d to %d\n", frames_, m_(x), m_(to)); was = 1; }
 #undef was
 
@@ -22,8 +22,11 @@ static void carried_ground(Ctx *c) {
 #else
 #define has_fire(t) has(t, "BurstFruit")
 #endif
-static int ability_in(Obj *o, u64 m) { if (!has_fire(o->type) || has(o->type, "Vine")) return 0;
-    int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == FIRE) return 0; return FIRE; }
+/* the stick enemy (his ability kind 13) carries Staff, which Deluxe does not have; the nearest it has is Spear, 16 */
+#define SPEAR 16
+#define WHIP 4      /* the spider (kind 15) carries Spider, which Deluxe does not have either: Whip also catches from afar and throws */
+static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : FIRE; if (kind == FIRE && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
+    int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == kind) return 0; return kind; }
 static int ability_of(Obj *o) { u64 h = hero_(); return ability_in(o, h ? peek(h + 528) : 0); }      /* one is enough: the game mixes at random for three */
 static ImportFn orig_swallow;
 static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && q ? peek(q + 40) : 0;
@@ -34,13 +37,19 @@ static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && 
 static void ability_log(void) { static int lastk = -1, n; if (frames_ < 2) lastk = -1; u64 h = hero_(), a = h ? peek(h + 544) : 0; if (!a) return; int kind = (int)peek(a + 48); if (kind != lastk && n++ < 200) api->log("star: %d Kirby's ability is %d\n", frames_, kind); lastk = kind; }
 
 /* where his bones really are, from the picture as it was last drawn (numbers: his script's, then the ported model's) */
-static int friend_node(Obj *o, const char *name, V3 *out);
+static int friend_node(Obj *o, const char *name, V3 *out); static int gear_node(Obj *o, const char *name, V3 *out);
+/* TopL ControlL_P RootJ C_BodyToLeg_P C_BodyRotJ C_Body1J C_Body2J C_MouthJ, then root, top, bottom of the right and of the left eye: their places in the ported models */
+#ifdef YGGY
+static const signed char his_bone[14] = {0, 2, 3, 33, 4, 5, 6, 16, 27, 28, 26, 21, 22, 20};
+#else
+static const signed char his_bone[14] = {0, 2, 3, 29, 4, 5, 6, 16, 25, 26, 24, 21, 22, 20};
+#endif
 static void real_node(Obj *o, int index, const char *name, V3 *out) {
-    if (friend_node(o, name, out)) return;
-    if (o != whispy) return; static const int map[][2] = {{7, 16}, {13, 20}}; int b = -1; for (int i = 0; i < 2; i++) if (map[i][0] == index) b = map[i][1]; if (b < 0) return;
+    if (friend_node(o, name, out) || gear_node(o, name, out)) return;
+    if (o != whispy) return; int b = index >= 0 && index < 14 ? his_bone[index] : -1; if (b < 0) return;
     for (int i = 0; i < 96; i++) if (pic[i].id == o->id && pic[i].model && !pic[i].bad) { u64 mt = peek(peek(pic[i].model + 48 + 248) + 32); if (!mt) return; V3 p; u64 got = 0;
         if (!ReadProcessMemory((void *)-1, (void *)(mt + 64 * b + 48), &p, 12, &got) || got != 12) return; p.x += OX; p.y += OY; f32 dx = p.x - o->pos.x, dy = p.y - o->pos.y;
-        static int n; int ok = dx > -9 && dx < 9 && dy > -1 && dy < 14; if (n++ < 12) api->log("star: %d bone %d at %d %d %d, script stand-in %d %d%s\n", frames_, b, m_(p.x), m_(p.y), m_(p.z), m_(out->x), m_(out->y), ok ? "" : " NOT USED"); if (ok) *out = p; return; } }
+        static int n; int ok = dx > -9 && dx < 9 && dy > -1 && dy < 14; if (n++ < 24) api->log("star: %d bone %d at %d %d %d, script stand-in %d %d%s\n", frames_, b, m_(p.x), m_(p.y), m_(p.z), m_(out->x), m_(out->y), ok ? "" : " NOT USED"); if (ok) *out = p; return; } }
 
 /* the heart's animations: name, frames, repeats (Star Allies' own file) */
 static char heart_anims[] =
@@ -80,5 +89,5 @@ static void extras_start(void) {
     api->hook(G + 0x8470b0, fxs_w, 0, &fxs_o[0]); api->hook(G + 0xaff124, fxs_w, (void *)1, &fxs_o[1]);
     for (int i = 0; i < 23; i++) if (!api->hook(G + mouth_at[i], mouth_w, (void *)(u64)i, &mouth_o[i])) api->log("star: mouth function %d not found\n", i);
 #endif
-    if (!api->hook(G + 0xcf47a8, swallow, 0, &orig_swallow)) api->log("star: the swallowing function was not found\n"); sa_anims(heart_anims, sizeof heart_anims - 1); sa_node = real_node; }
+    if (!api->hook(G + 0xcf47a8, swallow, 0, &orig_swallow)) api->log("star: the swallowing function was not found\n"); sa_anims(heart_anims, sizeof heart_anims - 1); sa_anims(folk_anims, sizeof folk_anims - 1); sa_node = real_node; }
 static void extras_step(Ctx *c) { each(carried_ground, c); ability_log(); settings_log(); mouth_log(); }

@@ -29,6 +29,7 @@ title.keys
 /mods/**/*_curve.h
 /mods/**/fx_anim.h
 /mods/**/fx_table.h
+/mods/**/fx_table_yggy.h
 /mods/**/hero_auto.h
 /mods/**/names.txt
 /mods/**/anims.txt

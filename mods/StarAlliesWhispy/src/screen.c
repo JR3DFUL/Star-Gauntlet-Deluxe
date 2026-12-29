@@ -7,7 +7,11 @@ static void blur_set(f32 dist) { u64 rb = AT(comp_(), 568, u64), h = AT(AT(rb, 0
 /* the list of the picture is asked for several times in one picture: counted once, by the clock (8 ms) */
 static void screen_frame(void) {
     static u64 rate, last; u64 now; static int (*clock)(u64 *); if (!rate) { void *k = LoadLibraryA("kernel32.dll"); clock = (int (*)(u64 *))GetProcAddress(k, "QueryPerformanceCounter"); ((int (*)(u64 *))GetProcAddress(k, "QueryPerformanceFrequency"))(&rate); } clock(&now); if ((now - last) * 125 < rate) return; last = now;
-    drawn_++; if (white > 0) { white -= white_down; if (white < 0.001f) white = 0; white_set(white); if (!white) api->log("star: %d white picture gone after %d pictures, %d ms\n", frames_, drawn_ - white_at, (int)((now - white_t) * 1000 / rate)); else if (drawn_ - white_at == 1) white_t = now; }
+    drawn_++;
+#ifdef RB_ALT
+    { extern int rb_pic; rb_pic = drawn_; }
+#endif
+    if (white > 0) { white -= white_down; if (white < 0.001f) white = 0; white_set(white); if (!white) api->log("star: %d white picture gone after %d pictures, %d ms\n", frames_, drawn_ - white_at, (int)((now - white_t) * 1000 / rate)); else if (drawn_ - white_at == 1) white_t = now; }
     if (blur_f) { blur_f++; int on = blur_f <= BLUR_N; blur_set(on ? blur_curve[blur_f - 1] : 0); if (!on) { blur_f = 0; api->log("star: %d blur over\n", frames_); } }
 }
 static void screen_start(Ctx *c) {

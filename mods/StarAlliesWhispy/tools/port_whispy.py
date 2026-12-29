@@ -19,6 +19,9 @@ P = struct.pack_into
 # Star Allies material -> (Deluxe material it takes the place of, third-target z value of that Deluxe material)
 MATS = {'FaceParts': ('EyeMaskC', 0.01), 'FacePartsMain': ('EyeC', 0.01), 'LeafBig': ('Leaf1C', 0.7), 'LeafSmall': ('Leaf2C', 0.7),
         'LeafStar': ('Leaf3C', 0.7), 'WoodRotation': ('WhispyC', 0.9), 'core': ('Leaf2shadowC', 0.7)}
+# a third entry is the name the material gets, where two of one model would take the same Deluxe material's place: the game finds materials AND their shaders by name,
+# two of the same name both get the first one's shader (Yggy: the crown drawn with the face leaves' shader wrote not-a-number, which the depth blur and the bloom spread as black blocks)
+NEW = lambda m: MATS[m][2] if len(MATS[m]) > 2 else MATS[m][0]
 KEEP_SA = ('displayFace', 'depthComparisonFunction', 'stencilReadMask', 'stencilWriteMask')      # render settings of the face taken from Star Allies
 PASS = (1, 1, 2, 1, 2, 1, 1, 2)                              # Deluxe pass -> Star Allies pass (1 geometry buffer, 2 depth)
 SEE_THROUGH = set()                                          # materials drawn see-through over the finished picture, by Star Allies' name
@@ -253,10 +256,10 @@ def port_shader(sa_bnsh, dx_bnsh, z, passes=PASS):
 def port_archive(dx, sa):
     A = [d[d.find(b'FSHA'):] for d in (dx.d, sa.d)]; q = [lambda p, f=f: U('<Q', f, p)[0] for f in A]
     st = lambda g, p: A[g][p + 2:p + 2 + U('<H', A[g], p)[0]].decode(); dic = lambda g, p: [st(g, q[g](p + 8 + 16 * (z + 1) + 8)) for z in range(U('<I', A[g], p + 4)[0])] if p else []
-    w = Img(A[0][:0x80]); w.string(''); names = [MATS[m][0] for m in sa.mats]; M = w.room(0x100 * len(names)); late = []
+    w = Img(A[0][:0x80]); w.string(''); names = [NEW(m) for m in sa.mats]; assert len(set(names)) == len(names), 'two materials of one name: %s' % names; M = w.room(0x100 * len(names)); late = []
     for i, (mat, nm) in enumerate(zip(sa.mats, names)):
-        D, S = 0x80 + 0x100 * dx.mats.index(nm), 0x80 + 0xe8 * i; m = M + 0x100 * i; o = w.o; o[m + 0xb0:m + 0x100] = A[0][D + 0xb0:D + 0x100]
-        assert st(0, q[0](D)) == 'TopL_' + nm and st(1, q[1](S)) == 'TopL_' + mat
+        dn = MATS[mat][0]; D, S = 0x80 + 0x100 * dx.mats.index(dn), 0x80 + 0xe8 * i; m = M + 0x100 * i; o = w.o; o[m + 0xb0:m + 0x100] = A[0][D + 0xb0:D + 0x100]
+        assert st(0, q[0](D)) == 'TopL_' + dn and st(1, q[1](S)) == 'TopL_' + mat
         db = q[0](D + 0xa8); sb = q[1](S + 0x98); cut = lambda f, p: f[p:p + U('<I', f, p + 0x1c)[0]]
         g0 = next(p for p in range(db, 0, -0x1000) if A[0][p:p + 4] == b'BNSH'); g1 = next(p for p in range(sb, 0, -0x1000) if A[1][p:p + 4] == b'BNSH')
         bn, facts = port_shader(cut(A[1], g1), cut(A[0], g0), MATS[mat][1], SEE if mat in SEE_THROUGH else PASS); w.ptr(m, w.string('TopL_' + nm))
@@ -294,12 +297,13 @@ def port_archive(dx, sa):
 
 
 # ------------------------------------------------------------------ the model file (FRES)
+TEX_FROM = b''      # a model without any texture still needs a valid texture block, or the game stops when it is made: it is taken from this file
 def port(dxd, sad):
     dx, sa = mdl.M(dxd), mdl.M(sad); q, sq = dx.f.q, sa.f.q; ds, ss = dx.f.str, sa.f.str; w = Img(dxd[:0x208]); o = w.o; head = {}
     for s, p in pointers(dxd):
         if p < 0x208 and s != 3 and q(p): head[p] = q(p)
     room, ptr, string, table = w.room, w.ptr, w.string, w.table
-    fsha = port_archive(dx, sa); b = sad.find(b'BNTX'); tex = bytearray(sad[b:b + U('<I', sad, b + 0x1c)[0]]); tex[8:12] = dxd[dxd.find(b'BNTX') + 8:][:4]
+    fsha = port_archive(dx, sa); td = sad if b'BNTX' in sad else TEX_FROM; b = td.find(b'BNTX'); assert b >= 0, 'no textures: name a file in TEX_FROM'; tex = bytearray(td[b:b + U('<I', td, b + 0x1c)[0]]); tex[8:12] = dxd[dxd.find(b'BNTX') + 8:][:4]
     # skeleton: Star Allies' bones under one still bone that turns and scales them to Deluxe's stance, plus the names the fight looks up
     sbo = sq(sa.sk + 0x18); ns_, nr_ = U('<HH', sad, sa.sk + 0x4e); names, recs = [], []; W = {}
     for i, n in enumerate(sa.bones):
@@ -329,14 +333,14 @@ def port(dxd, sad):
         sm = sq(s8 + 0x20); nsub = U('<H', sad, sm + 0x34)[0]; me = room(0x38); isz = room(16); P('<I', o, isz, 2 * cnt)
         for a, t in ((0, w.put(sad[sq(sm):sq(sm) + 8 * nsub])), (0x10, room(0x48)), (0x18, isz)): ptr(me + a, t)
         pool.append(me + 8); P('<6I', o, me + 0x20, io, prim, fmt, cnt, 0, nsub); bb, ra = sq(s8 + 0x40), sq(s8 + 0x48)
-        P('<4sI', o, h, b'FSHP', U('<I', sad, s8 + 0x58)[0]); new = MATS[mat][0]
+        P('<4sI', o, h, b'FSHP', U('<I', sad, s8 + 0x58)[0]); new = NEW(mat)
         for a, t in ((8, string(bone + '__' + new)), (0x10, v), (0x18, me), (0x38, w.put(sad[bb:bb + 24 * (nsub + 1)])), (0x40, w.put(sad[ra:ra + 4]))): ptr(h + a, t)
         if x['pal']: ptr(h + 0x20, w.put(struct.pack('<%dH' % len(x['pal']), *(at[sa.bones[z]] for z in x['pal']))))
         P('<5HBB', o, h + 0x50, i, x['mat'], at[sa.bones[x['bone']]], i, len(x['pal']), x['skin'], 1)
     # materials
-    K = len(sa.mats); ma = room(0xa8 * K); mats = [MATS[m][0] for m in sa.mats]; arch = None
+    K = len(sa.mats); ma = room(0xa8 * K); mats = [NEW(m) for m in sa.mats]; arch = None
     for i, (sm_, nm) in enumerate(zip(sa.mats, mats)):
-        D, S, m = dx.ma + 0xa8 * dx.mats.index(nm), sa.ma + 0xb8 * i, ma + 0xa8 * i; nt = sad[S + 0xa9]; assert sad[S + 0xa8] == nt; P('<4sI', o, m, *U('<4sI', dxd, D)); ptr(m + 8, string(nm))
+        D, S, m = dx.ma + 0xa8 * dx.mats.index(MATS[sm_][0]), sa.ma + 0xb8 * i, ma + 0xa8 * i; nt = sad[S + 0xa9]; assert sad[S + 0xa8] == nt; P('<4sI', o, m, *U('<4sI', dxd, D)); ptr(m + 8, string(nm))
         def info(d, st_, p, n): return {st_(a): (st_, d, b_, c & 0xffff, c >> 16 & 0xff) for a, b_, c in (U('<QQQ', d, p + 24 * z) for z in range(n))}
         di, si = info(dxd, ds, q(D + 0x10), U('<H', dxd, D + 0x9a)[0]), info(sad, ss, sq(S + 0x18), U('<H', sad, S + 0xa6)[0]); r = room(24 * len(di))
         for z, (k, val) in enumerate(di.items()):
@@ -354,7 +358,7 @@ def port(dxd, sad):
         for a, t in ((0x50, r), (0x58, table(pn)), (0x60, w.put(sad[sq(S + 0x68):][:size], 16)), (0x78, w.put(dxd[q(D + 0x78):][:8]))): ptr(m + a, t)
         P('<HHBBH', o, m + 0x98, i, len(di), nt, nt, len(pn)); P('<HHI', o, m + 0xa0, U('<H', dxd, D + 0xa0)[0], size, 0)
     mo = dx.mo
-    for a, t in ((8, string(ds(q(mo + 8)))), (0x10, string('')), (0x18, ks), (0x20, vt), (0x28, sh), (0x30, table([x.split('__')[0] + '__' + MATS[x.split('__')[1]][0] for x in sa.shapes])), (0x38, ma), (0x48, table(mats))): ptr(mo + a, t)
+    for a, t in ((8, string(ds(q(mo + 8)))), (0x10, string('')), (0x18, ks), (0x20, vt), (0x28, sh), (0x30, table([x.split('__')[0] + '__' + NEW(x.split('__')[1]) for x in sa.shapes])), (0x38, ma), (0x48, table(mats))): ptr(mo + a, t)
     P('<HHH', o, mo + 0x68, N, N, K); done = {mo + a for a in range(0, 0x78, 8)}
     for p, t in head.items():                                 # the file header's own pointers: names and tables made again, the rest set below
         if p in done or p in w.ptrs: continue

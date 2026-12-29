@@ -39,14 +39,35 @@ class Watch(door.Watch):
                 print('  Whispy file: ' + text[:200], flush=True)
 
 
-# --story: the fight as in the story (its light, Friend Hearts: hold X, let go to throw); --friend: player two is Star Allies' Parasol Waddle Dee
-OPTIONS = {'--story': 'SA_STORY', '--friend': 'SA_FRIEND'}
+# --story: the fight as in the story (its light, Friend Hearts: hold X, let go to throw); --friend [dee|joe]: player two is a Star Allies character,
+# Parasol Waddle Dee (also when no name is given) or Knuckle Joe. The names are those of cast.h
+FRIENDS = ('dee', 'joe')
+
+
+def options(args):
+    """the switches of this fight as settings for the mod, and what is left for the game's own starter"""
+    env, rest, i = {'SA_STORY': '0', 'SA_FRIEND': '0'}, [], 0
+    while i < len(args):
+        word, _, name = args[i].partition('=')
+        if word == '--story':
+            env['SA_STORY'] = '1'
+        elif word == '--friend':
+            if not name and i + 1 < len(args) and not args[i + 1].startswith('-'):
+                i += 1
+                name = args[i]
+            name = (name or FRIENDS[0]).lower()
+            if name not in FRIENDS:
+                raise SystemExit('--friend: there is no "%s", only %s' % (name, ' or '.join(FRIENDS)))
+            env['SA_FRIEND'] = name
+        else:
+            rest.append(args[i])
+        i += 1
+    return env, rest
 
 
 def main():
-    for word, name in OPTIONS.items():
-        os.environ[name] = '1' if word in sys.argv else '0'
-    sys.argv[1:] = [a for a in sys.argv[1:] if a not in OPTIONS]
+    env, sys.argv[1:] = options(sys.argv[1:])
+    os.environ.update(env)
     if not switch(True):
         print('The Whispy files are missing: %s' % OFF)
         return 1

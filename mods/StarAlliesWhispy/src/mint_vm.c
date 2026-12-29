@@ -85,7 +85,7 @@ NativeFn (*vm_guess)(const char *name);
 static Native *miss[2048]; static int nmiss;
 int vm_missing(char *out, int cap) { int o = 0; for (int i = 0; i < nmiss; i++) { const char *s = miss[i]->name; char t[16]; char *e = put_i(t, miss[i]->calls); *e = 0; if (o + s_len(s) + 20 > cap) break; for (char *q = t; *q;) out[o++] = *q++; out[o++] = ' '; while (*s) out[o++] = *s++; out[o++] = '\n'; } out[o] = 0; return nmiss; }
 
-static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 4}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"Mint.FixedString", 128}, {0, 0}};
+static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 4}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"Mint.FixedString", 160}, {0, 0}};
 /* engine types the scripts hold by value; every other engine type is held as a pointer */
 static const char *VAL[] = {"Scn.Step.Chara.Desc", "Scn.Step.CharaUtil.AttackInfo", "Scn.Step.CharaUtil.DamageInfo", "Scn.Step.CharaUtil.HelperAITargetPtr", "Scn.Step.CharaUtil.MapCollResult", "Scn.Step.CharaUtil.RayCheckResult", "Scn.Step.Hero.AIOrderData", "Scn.Step.Item.Desc", "Scn.Step.OColl.HitBranchProxy", "Scn.Step.OColl.OwnerIdList", "Scn.Step.OColl.OwnerPtr", "Scn.Step.OColl.AttackBranchProxy", 0};
 static int szof(Cls *c);
@@ -115,7 +115,7 @@ const char **vm_skip; static void skip0(Fiber *t, Reg *a) { a[0].u = 0; } static
 static Native n_skip0 = {"skipped", 0, skip0}, n_skipv = {"skipped", 0, skipv};
 static Native *skipped(Fn *g) { if (vm_skip) for (int i = 0; vm_skip[i]; i++) { const char *a = vm_skip[i], *b = g->c->name; while (*a && *a == *b) a++, b++; if (!*a) { const char *n = g->name; return (n[0] == 'b' && n[1] == 'o') || (n[0] == 'i' && n[1] == 'n') || (n[0] == 'f' && n[1] == 'l') ? &n_skip0 : &n_skipv; } } return 0; }
 static Native *nat_of(Module *m, int x) {
-    if (!m->lk[x]) { Native *n = get(m->xref[x], K_NAT); if (!n) { n = vm_alloc(sizeof *n); n->hash = m->xref[x]; const char *s = nm(n->hash); char *c = vm_alloc(s_len(s) + 1); memcpy(c, s, s_len(s)); n->name = c; if (vm_guess) n->fn = vm_guess(c); put(n->hash, K_NAT, n); if (nmiss < 2048) miss[nmiss++] = n; } m->link[x] = n; m->lk[x] = 1; }
+    if (!m->lk[x]) { Native *n = get(m->xref[x], K_NAT); if (!n) { n = vm_alloc(sizeof *n); n->hash = m->xref[x]; const char *s = nm(n->hash); char *c = vm_alloc(s_len(s) + 1); memcpy(c, s, s_len(s)); n->name = c; if (vm_guess) n->fn = vm_guess(c); put(n->hash, K_NAT, n); if (nmiss < 2048) miss[nmiss++] = n; static int told; if (told++ < 2000) vm_logf(n->fn ? "answered by guess: %s, first in %s" : "NOBODY ANSWERS %s, first in %s", c, m->name); } m->link[x] = n; m->lk[x] = 1; }
     return m->link[x]; }
 
 void vm_start(Fiber *t, Fn *f, int n, const Reg *a) {
@@ -209,8 +209,8 @@ int vm_run(Fiber *t) {
         case 0x5d: r[z].p = (u8 *)r[z].p + (long long)r[x].i * r[y].i; break;
         case 0x5e: t->sp -= (r[z].i * size_of(m, v) + 15) & ~15; break;
         case 0x5f: r[z].u = (u32)(i32)r[x].f; break;     /* fraction to whole number */
-        case 0x60: r[z].u = (u32)r[x].f; break;
-        case 0x61: case 0x62: r[z] = r[x]; break;
+        case 0x60: case 0x61: r[z] = r[x]; break;        /* between the two kinds of whole number: as it is (the game's own table, sa 39dda4: both lead to 13be24) */
+        case 0x62: r[z].u = (u32)r[x].f; break;          /* fraction to positive whole number (sa 13ccbc) */
         case 0x63: { Reg c = {0}; c.f = (f32)r[x].i; r[z] = c; break; }     /* whole number to fraction */
         case 0x64: { Reg c = {0}; c.f = (f32)r[x].w; r[z] = c; break; }
         case 0x65: case 0x66: break;
