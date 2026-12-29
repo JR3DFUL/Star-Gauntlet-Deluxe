@@ -18,7 +18,7 @@ struct Obj {
     Rot rh, rd, rv, rha; Fx fx[4]; f32 scale_base, scale_model, scale_state, scale; int visible;
     Branch atk[8], hit[8], root; int body_hits, body_attacks; char on_dmg[128], on_atk[128];
     void *custom; char custom_cls[128]; int trig[16]; u32 signal; int angry, angry_hp; f32 angry_rate; char angry_fn[128];
-    int hitstop, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow, nururi; V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age;
+    int hitstop, sf_new, placed, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow, nururi; V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age;
     int can_capture, vac_res, vac_off, anim_mem, sub_slots, nplay; f32 blend; char anim_name[64], entry[32];                         /* what is played, which model of the file */
     struct { int elem, blow, stop, power; V3 at; } dmg; int hurt_wait;      /* the last hit taken */
     V3 shk, shdir; Fiber *shf;                        /* shaken by a hit: his ShakeScript */

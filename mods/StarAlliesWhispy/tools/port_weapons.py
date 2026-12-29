@@ -47,6 +47,8 @@ if __name__ == '__main__':
     E = SA + r'\gfx\Step\Enemy\Whispywoods'
     W = {'Cherry': E + r'\Weapon\Cherry', 'CherryGold': E + r'\Weapon\CherryGold', 'BurstFruitBig': E + r'\Weapon\BurstFruitBig', 'AirBall': E + r'\Weapon\AirBall', 'Apple': E + r'\Weapon\Apple', 'BurstFruit': E + r'\Weapon\BurstFruit', 'DarkAirBall': E + r'\Weapon\DarkAirBall', 'Tear': E + r'\Weapon\Tear',
          'DropStar': SA + r'\gfx\Step\Weapon\BossCommon\DropStar', 'DropStarMini': SA + r'\gfx\Step\Weapon\BossCommon\DropStarMini'}
+    from which import BOSS
+    if BOSS == 'yggy': W['Blado'] = E + r'\Weapon\Blado'      # the saw blade only Yggy drops
     target, moves = [], []
     for name, path in W.items():
         d = fres.load(path + '.bfres.cmp'); f, parts = multi.parts(d)

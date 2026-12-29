@@ -103,7 +103,7 @@ typedef struct { f32 m[3][4]; } M34; typedef struct { V3 v[3]; } Ax3;
 NAT("Hel.Matrix34.CreateScale(const ref Hel.Vector3)") { V3 s; if (a[1].u >> 32) s = *V(1); else s = (V3){a[1].f, a[1].f, a[1].f}; *(M34 *)a[0].p = (M34){{{s.x}, {0, s.y}, {0, 0, s.z}}}; }
 NAT("Hel.Matrix34.CreateTrans(const ref Hel.Vector3)") { V3 s = *V(1); *(M34 *)a[0].p = (M34){{{1, 0, 0, s.x}, {0, 1, 0, s.y}, {0, 0, 1, s.z}}}; }
 NAT("Hel.Matrix34.opMul(const ref Hel.Matrix34)const") { M34 p = *(M34 *)a[1].p, q = *(M34 *)a[2].p, r; for (int i = 0; i < 3; i++) for (int j = 0; j < 4; j++) r.m[i][j] = p.m[i][0] * q.m[0][j] + p.m[i][1] * q.m[1][j] + p.m[i][2] * q.m[2][j] + (j == 3 ? p.m[i][3] : 0); *(M34 *)a[0].p = r; }
-NAT("Hel.Matrix34.this(const ref Hel.Axis3,const ref Hel.Vector3)") { Ax3 x = *(Ax3 *)a[1].p; V3 q = *V(2); *(M34 *)a[0].p = (M34){{{x.v[0].x, x.v[1].x, x.v[2].x, q.x}, {x.v[0].y, x.v[1].y, x.v[2].y, q.y}, {x.v[0].z, x.v[1].z, x.v[2].z, q.z}}}; }
+NAT("Hel.Matrix34.this(const ref Hel.Axis3,const ref Hel.Vector3)") { Ax3 x = *(Ax3 *)a[1].p; V3 q = *V(2); *(M34 *)a[0].p = (M34){{{x.v[2].x, x.v[1].x, x.v[0].x, q.x}, {x.v[2].y, x.v[1].y, x.v[0].y, q.y}, {x.v[2].z, x.v[1].z, x.v[0].z, q.z}}}; }      /* front, up, left (0xc21b8) */
 NONE("Hel.Axis3.restructLeftUp()")
 /* counters */
 #define CT(i) ((Count *)a[i].p)
@@ -168,7 +168,7 @@ NAT("Scn.Step.Chara.Obj.isDead()const") RI(O(1)->hp <= 0 || O(1)->dying)
 NAT("Scn.Step.Chara.Obj.dead()") { O(0)->dying = 1; }
 static V3 mid(Obj *o) { return (V3){o->pos.x + o->center.x, o->pos.y + o->center.y, o->pos.z + o->center.z}; }
 NAT("Scn.Step.Chara.Obj.targetPos()const") { *V(0) = O(1)->target_at; }
-#define LOC(c) NAT(c ".pos()const") { *V(0) = O(1)->pos; } NAT(c ".centerPos()const") { *V(0) = mid(O(1)); } NAT(c ".setPos(const ref Hel.Vector3)") { O(0)->pos = *V(1); }
+#define LOC(c) NAT(c ".pos()const") { *V(0) = O(1)->pos; } NAT(c ".centerPos()const") { *V(0) = mid(O(1)); } NAT(c ".setPos(const ref Hel.Vector3)") { O(0)->pos = *V(1); O(0)->placed = 1; }
 LOC("GObj.Location") LOC("Scn.Step.Hero.Location")
 NAT("GObj.Location.toCenter()const") { *V(0) = O(1)->center; } NAT("GObj.Location.setToCenter(const ref Hel.Vector3)") { O(0)->center = *V(1); }
 NAT("Scn.Step.Chara.BasePosCtrl.pos()const") { *V(0) = O(1)->base; } NAT("Scn.Step.Chara.BasePosCtrl.setPos(const ref Hel.Vector3)") { O(0)->base = *V(1); }
@@ -204,7 +204,7 @@ static void end_script(Obj *o) { if (o->sf) o->sf->live = 0; }
 NAT("GObj.Script.start(int)") { Obj *o = O(0); int i = a[1].i; if (i < 0 || i >= NSCRIPT) return; o->script = i; char c[128], fn[64]; const char *arg = o->hero ? "(Scn.Step.Hero.Obj)" : "(Scn.Step.Chara.Obj)";
     if (o->scr[i][0]) { cp(c, o->scr[i], 128); int k = s_len(c); while (k && c[k] != '.') k--; cat(fn, c + k + 1, arg, 64); c[k] = 0; if (!vm_cls(c)) { char w[128]; cat(w, o->type, ".", 128); cat(w, w, c, 128); cp(c, w, 128); } }
     else { char e[128]; cat(e, o->type, ".AnimScriptKind", 128); const char *nme = vm_enum(e, i); if (nme && s_eq(nme, "CommonMAX")) nme = 0; if (!nme) nme = vm_enum("Scn.Step.Chara.Common.AnimScriptKind", i); cat(c, o->type, ".AnimScript", 128); cat(c, c, nme ? nme : "?", 128); if (!vm_cls(c)) { cat(c, "Scn.Step.Chara.Common.AnimScript", nme ? nme : "?", 128); } cat(fn, "Exec", arg, 64); }   /* unless named otherwise: AnimScript + the list's own name */
-    run_named(o, &o->sf, c, fn); if (o->sf && t == o->sf) t->live = 0; }
+    run_named(o, &o->sf, c, fn); o->sf_new = 1; if (o->sf && t == o->sf) t->live = 0; }
 NAT("GObj.Script.clear()") { end_script(O(0)); } NAT("GObj.Script.isEnd()const") RI(!O(1)->sf || !O(1)->sf->live) NAT("GObj.Script.currentScriptIndex()const") RI(O(1)->script)
 NAT("GObj.ScriptTrigger.get(int)const") RI(O(1)->trig[a[2].w & 15]) NAT("GObj.ScriptTrigger.set(int)") { O(0)->trig[a[1].w & 15] = 1; }
 NAT("Scn.Step.Chara.BrainCtrl.setIsValid(bool)") { O(0)->brain_on = a[1].w != 0; }
@@ -357,12 +357,13 @@ NONE("#79730504") SELF("#58382323") ZERO("#3bd5d4f1") NONE("#c83daadf") NONE("#0
 /* hits taken: the amount is already taken off when his own reaction script runs */
 typedef struct { int elem, blow, stop, power; V3 at; } Dmg;
 NAT("Scn.Step.CharaUtil.DamageInfoCtrl.damageInfo()const") { m_cpy(a[0].p, &O(1)->dmg, sizeof(Dmg)); } NAT("Scn.Step.CharaUtil.DamageInfo.element()const") RI(((Dmg *)a[1].p)->elem) NAT("Scn.Step.CharaUtil.DamageInfo.blowType()const") RI(((Dmg *)a[1].p)->blow) NAT("Scn.Step.CharaUtil.DamageInfo.collidedPos()const") { *V(0) = ((Dmg *)a[1].p)->at; } NAT("Scn.Step.CharaUtil.DamageInfo.isValid()const") RI(1)
+int sa_hitter;       /* which player did it: he burns only when two or more of them use fire */
 int sa_element;      /* Scn.Step.OColl.Element of the last hit: 1 = plain, 4 = fire */
 #define DG(i) ((Dmg *)a[i].p)
 #define DEC(i) (*(f32 *)a[i].p)
 NAT("Scn.Step.CharaUtil.DamageInfo.power()const") { DEC(0) = (f32)DG(1)->power; } NAT("Scn.Step.CharaUtil.DamageInfo.hitStopFrame()const") RI(DG(1)->stop) NAT("Scn.Step.CharaUtil.DamageInfo.attackOwnerRootId()const") RI(heroes[0].id) NAT("Scn.Step.CharaUtil.DamageInfo.comboCount()const") RI(1)
 NAT("Scn.Step.CharaUtil.DamageInfo.attackCenter()const") { *V(0) = DG(1)->at; } NAT("Scn.Step.CharaUtil.DamageInfo.collidedPos(const ref Hel.Vector3)const") { *V(0) = DG(1)->at; } NAT("Scn.Step.CharaUtil.DamageInfo.isExistTag(string)const") RI(0)
-NAT("Scn.Step.OColl.Hit.createAttackRootOwnerIdListWithElementAny(uint)const") { ((int *)a[0].p)[0] = (a[2].w & (u32)sa_element) != 0; ((int *)a[0].p)[1] = heroes[0].id; } NAT("Scn.Step.OColl.OwnerIdList.count()const") RI(((int *)a[1].p)[0]) NAT("Scn.Step.OColl.OwnerIdList.id(int)const") RI(((int *)a[1].p)[1]) NAT("Scn.Step.OColl.OwnerIdList.id(int)") RI(((int *)a[1].p)[1])
+NAT("Scn.Step.OColl.Hit.createAttackRootOwnerIdListWithElementAny(uint)const") { ((int *)a[0].p)[0] = (a[2].w & (u32)sa_element) != 0; ((int *)a[0].p)[1] = heroes[sa_hitter & 3].id; } NAT("Scn.Step.OColl.OwnerIdList.count()const") RI(((int *)a[1].p)[0]) NAT("Scn.Step.OColl.OwnerIdList.id(int)const") RI(((int *)a[1].p)[1]) NAT("Scn.Step.OColl.OwnerIdList.id(int)") RI(((int *)a[1].p)[1])
  NAT("Scn.Step.CharaUtil.DamageInfo.passRate()const") RF(1)
 NAT("Util.Decimal.isZero()const") RI(DEC(1) == 0) NAT("Util.Decimal.get()const") RF(DEC(1)) NAT("Scn.Step.Chara.GuardCtrl.calcDamage(const ref Util.Decimal,float)const") { DEC(0) = DEC(2) * a[3].f; }
 NAT("Scn.Step.CharaUtil.HitStop.setStop(int,int)") { O(0)->hitstop = a[1].i; } NAT("GObj.HitPoint.dec(const ref Util.Decimal)") { Obj *o = O(0); o->hp -= (int)(DEC(1) + .5f); if (o->hp < o->hp_min) o->hp = o->hp_min; if (o->hp < 0) o->hp = 0; } NAT("GObj.HitPoint.rate()const") RF(O(1)->hp_max ? (f32)O(1)->hp / O(1)->hp_max : 0)
@@ -390,7 +391,7 @@ int sa_pause;      /* how long the hit makes them both pause */
 void sa_damage(Obj *o, int power, V3 at) { if (!o->live || o->dying || o->hp <= 0 || o->invincible > 0) return; if (!has(o->type, "Whispywoods.Whispywoods")) { o->hp -= power; if (o->hp < o->hp_min) o->hp = o->hp_min; } o->dmg.elem = sa_element ? sa_element : 1; o->dmg.blow = 3; o->dmg.stop = sa_pause; o->dmg.power = power; o->dmg.at = at; ev(EV_HURT, o, power, o->hp, 0, at, 1); if (o->on_dmg[0]) { static Fiber *f; char c[128], fn[96]; cp(c, o->on_dmg, 128); int k = s_len(c); while (k && c[k] != '.') k--; cat(fn, c + k + 1, "(Scn.Step.Chara.Obj)", 96); c[k] = 0; Reg r = {.p = o}; vm_call(vm_fn(c, fn), 1, &r); (void)f; } else if (o->hp <= 0) { o->dying = 1; ev(EV_DEAD, o, 1, 0, 0, o->pos, 1); fx_dead(o); } }
 /* the pieces of solid ground he carries with him */
 int land_n; struct Land { int x, y, a, b, shape, off; } land[32]; V2 land_at; int land_off = 1;
-NAT("MColl.MoveGridManager.addGroupNewCreate(int,int,uint,uint,const MColl.LandGridShapeKind)") { land_n = 0; land_off = 0; if (land_n < 32) land[land_n++] = (struct Land){a[2].i, a[3].i, a[4].i, a[5].i, a[6].i}; ((int *)a[0].p)[0] = 1; }
+NAT("MColl.MoveGridManager.addGroupNewCreate(int,int,uint,uint,const MColl.LandGridShapeKind)") { land_n = 0; land_off = 0; land_at = (V2){0, 0}; if (land_n < 32) land[land_n++] = (struct Land){a[2].i, a[3].i, a[4].i, a[5].i, a[6].i}; ((int *)a[0].p)[0] = 1; }
 NAT("MColl.MoveGridManager.addGrid(const ref MColl.MoveGridGroupId,int,int,uint,uint,const MColl.LandGridShapeKind)") { if (land_n < 32) land[land_n++] = (struct Land){a[2].i, a[3].i, a[4].i, a[5].i, a[6].i}; }
 SELF("MColl.MoveGridManager.moveGridGroup(const ref MColl.MoveGridGroupId)") NAT("MColl.MoveGridGroup.setOffsetAndDelta(const ref Hel.Vector2)") { land_at = *(V2 *)a[1].p; } NAT("MColl.MoveGridGroup.setIsDisable(bool)") { land_off = a[1].w; }
 
@@ -474,13 +475,20 @@ static void step(Obj *o) {
     o->age++; o->state_age++; coloured(o); if (o->hitstop > 0) { o->hitstop--; if (o->custom) method(o->custom, o->custom_cls, "onProcAnimDuringHitStop()", (Reg){0}, 1); return; }
     if (o->invincible > 0) o->invincible--;
     change(o); if (o->brain_on && o->bf && o->bf->live) { vm_run(o->bf); change(o); }
-    if (o->sf && o->sf->live) vm_run(o->sf);
-    st(o, "procAnim()"); if (o->custom) method(o->custom, o->custom_cls, "onProcAnim()", (Reg){0}, 1);
+    o->sf_new = 0; if (o->sf && o->sf->live) vm_run(o->sf);
+    st(o, "procAnim()"); if (o->custom) method(o->custom, o->custom_cls, "onProcAnim()", (Reg){0}, 1); if (o->sf_new && o->sf && o->sf->live) { o->sf_new = 0; vm_run(o->sf); }      /* a script the state has just started begins in the same frame, before a pause it asked for */
     anim_effects(o, o->frame, o->frame + o->rate); o->frame += o->rate; if (o->frame >= o->anim_len) { o->anim_end = 1; if (o->anim_loop) { o->looped = 1; while (o->frame >= o->anim_len && o->anim_len > 0) o->frame -= o->anim_len; } else o->frame = o->anim_len; }
     st(o, "procMove()"); o->land = o->wall = 0;
     if (o->use_map) { f32 low = W.ground + (o->center.y > 0 ? 0 : o->radius); if (o->pos.y <= low && o->vel.y <= 0) { o->pos.y = low; o->land = 1; o->air = 0; } else if (o->pos.y > low) o->air = 1; }
     st(o, "procFixPos()"); if (o->custom) method(o->custom, o->custom_cls, "onProcFixPos()", (Reg){0}, 1); turn(&o->rh); turn(&o->rv); turn(&o->rd); turn(&o->rha);
 }
+/* a player in the hands of one of his scripts (thrown into the sky): Star Allies' own state for the player, run here */
+NAT("Scn.Step.Hero.DemoCtrl.setSpecialState(string)") { Obj *h = O(0); char c[160], fn[96]; cp(c, a[1].p, 160); int e = 0; while (c[e] && c[e] != '(') e++; int k = e; while (k && c[k] != '.') k--; cp(fn, c + k + 1, 96); c[k] = 0; Fn *f = vm_fn(c, fn); vm_logf("player state %s %s%s", c, fn, f ? "" : " NOT FOUND"); if (!f || h->hp <= 0) return; Reg r = {.p = h}; vm_call(f, 1, &r); }
+NONE("Scn.Step.Hero.DemoManager.unsetSpecialState()") NONE("Scn.Step.Hero.DemoManager.requestCancelUncommonMove()")
+static void hero_done(Obj *o) { o->next[0] = 0; o->has_next = 1; }
+NAT("Scn.Step.Hero.StateUtil.ChangeStateWaitOrFall(Scn.Step.Hero.Obj)") { hero_done(O(0)); } NAT("Scn.Step.Hero.StateUtil.void ChangeStateWaitOrFall(Scn.Step.Hero.Obj)") { hero_done(O(0)); }
+NONE("Scn.Step.Hero.MoveUtil.DefaultBrake(Scn.Step.Hero.Obj)") NONE("Scn.Step.Hero.MoveUtil.void DefaultBrake(Scn.Step.Hero.Obj)") NONE("Scn.Step.Hero.Script.startExt(string)") NONE("Scn.Step.Hero.MapColl.setIsValid(bool)") NONE("Scn.Step.Hero.WorldCage.setIsValid(bool)") NONE("Scn.Step.Hero.GimmickReactCtrl.setIsValid(bool)") NONE("Scn.Step.Hero.ItemCatcher.setIsValid(bool)") NONE("Scn.Step.Hero.Invincible.setDemoState()") NONE("Scn.Step.Hero.SubAnimCtrl.clear(int)") NONE("Scn.Step.Hero.PlayerNumberCtrl.appearOnce()") SELF("Scn.Step.Hero.SECtrl.getLabel(int)const")
+static void hero_step(Obj *o) { if (!o->live || (!o->state[0] && !o->has_next)) return; if (o->hitstop > 0) { o->hitstop--; return; } change(o); if (!o->state[0]) return; st(o, "procAnim()"); change(o); if (!o->state[0]) return; st(o, "procMove()"); o->land = !o->placed && o->pos.y <= W.ground + .05f; st(o, "procFixPos()"); }
 static int sp_cat, sp_kind; static V3 sp_target;
 Obj *sa_spawn(const char *type, const char *minit, int variation, int model_kind, V3 pos, int right) {
     Obj *o = 0; for (int i = 0; i < 96; i++) if (!pool_o[i].live) { o = &pool_o[i]; break; } if (!o) return 0;
@@ -507,5 +515,5 @@ static void camera(void) {
 }
 void sp_set(int c, int k, V3 t) { sp_cat = c; sp_kind = k; sp_target = t; }
 /* a new fight: nothing of the last one stays */
-void sa_reset(void) { for (int i = 0; i < 96; i++) pool_o[i].live = 0; for (int i = 0; i < 8; i++) quakes[i].live = 0, winds[i].used = 0; u8 *w = (u8 *)&W; for (u64 i = 0; i < sizeof W; i++) w[i] = 0; }
-void sa_frame(void) { W.nev = 0; if (W.white > 0) { W.white -= W.white_down; if (W.white < 0) W.white = 0; } if (W.blur && ++W.blur > 150) W.blur = 0; if (W.stop > 0) { W.stop--; shake(); return; } W.frame++; for (int i = 0; i < 96; i++) if (pool_o[i].live) { step(&pool_o[i]); if (pool_o[i].dying || (i && (pool_o[i].pos.x < W.left - 3 || pool_o[i].pos.x > W.right + 6 || pool_o[i].pos.y < W.ground - 6))) pool_o[i].live = 0; } camera(); shake(); }
+void sa_reset(void) { for (int i = 0; i < 96; i++) pool_o[i].live = 0; for (int i = 0; i < 8; i++) quakes[i].live = 0, winds[i].used = 0; land_n = 0; land_off = 1; land_at = (V2){0, 0}; u8 *w = (u8 *)&W; for (u64 i = 0; i < sizeof W; i++) w[i] = 0; }
+void sa_frame(void) { W.nev = 0; if (W.white > 0) { W.white -= W.white_down; if (W.white < 0) W.white = 0; } if (W.blur && ++W.blur > 150) W.blur = 0; if (W.stop > 0) { W.stop--; shake(); return; } W.frame++; for (int i = 0; i < 96; i++) if (pool_o[i].live) { step(&pool_o[i]); if (pool_o[i].dying || (i && (pool_o[i].pos.x < W.left - 3 || pool_o[i].pos.x > W.right + 6 || pool_o[i].pos.y < W.ground - 6))) pool_o[i].live = 0; } for (int i = 0; i < nhero; i++) hero_step(&heroes[i]); camera(); shake(); }

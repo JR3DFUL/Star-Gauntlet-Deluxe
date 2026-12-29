@@ -4,17 +4,18 @@ import re
 import sys
 
 import cnd
+from which import W
 import fres
 import multi
 from convert_whispy import pack
 from port_scenery import build
 
-SA, DX, OUT = sys.argv[1:4]; G = SA + r'\gfx\Step\Decoration\Grass'; L = r'\gfx\Step\Decoration\Log'; ONE = (0x0f001001, (1, 1, 1, 0, 0, 0, 1, 0, 0, 0))
+SA, DX, OUT = sys.argv[1:4]; D = W['deco']; G = SA + r'\gfx\Step\Decoration' + '\\' + D; L = r'\gfx\Step\Decoration\Log'; ONE = (0x0f001001, (1, 1, 1, 0, 0, 0, 1, 0, 0, 0))
 def save(p, d):
     z = pack(d); os.makedirs(os.path.dirname(OUT + p), exist_ok=True); open(OUT + p, 'wb').write(z); print('  wrote', p, len(d), 'bytes,', len(z), 'packed')
 
 def land():
-    f, M = multi.parts(fres.load(G + r'\GrassLand\Land.bfres.cmp')); m = M['TopL']; tile = re.compile(r'Land\d{4}$'); shapes = []; used = {}
+    f, M = multi.parts(fres.load(G + '\\%sLand\\Land.bfres.cmp' % D)); m = M['TopL']; tile = re.compile(r'Land\d{4}$'); shapes = []; used = {}
     def owner(i):
         while i >= 0 and not tile.match(m.bones[i]): assert not any(m.srt(i)[1][7:]) or not m.bones[i].startswith('_'), m.bones[i]; i = m.parent[i]
         return i
@@ -28,14 +29,14 @@ def land():
     save(L + r'\Land\Land.bfres.cmp', build(fres.load(DX + L + r'\Land\Land.bfres.cmp'), T, ('MLand', 'LogGround02M')))
 
 def props():
-    c = cnd.read(open(SA + r'\map\Step\Etc\Arena\Boss01.cndbin', 'rb').read(), False); names = sorted({v[3].split('/')[-1][:-5] for o in c['objects'] for v in o[3][0][1] if v[0] == 'FileName'})
-    f, M = multi.parts(fres.load(G + r'\GrassLand\Parts.bfres.cmp')); T = [(n, [(n, None, *M[n].srt(0))], [(M[n], i, n) for i in range(len(M[n].shapes))]) for n in names]
+    c = cnd.read(open(SA + '\\map\\Step\\Etc\\Arena\\%s.cndbin' % W['room'], 'rb').read(), False); names = sorted({v[3].split('/')[-1][:-5] for o in c['objects'] for v in o[3][0][1] if v[0] == 'FileName'})
+    f, M = multi.parts(fres.load(G + '\\%sLand\\Parts.bfres.cmp' % D)); T = [(n, [(n, None, *M[n].srt(0))], [(M[n], i, n) for i in range(len(M[n].shapes))]) for n in names]
     save(L + r'\Land\Parts.bfres.cmp', build(fres.load(DX + L + r'\Land\Land.bfres.cmp'), T, ('MLand', 'LogGround02M')))
 
 def background():
-    d = fres.load(G + r'\GrassBg\Bg04.bfres.cmp'); f, B = multi.parts(d); b = next(iter(B.values())); f, M = multi.parts(fres.load(G + r'\GrassBg\Parts.bfres.cmp')); bones, shapes = [('TopL', None, *b.srt(0))], []
+    d = fres.load(G + '\\%sBg\\%s.bfres.cmp' % (D, W['bg'])); f, B = multi.parts(d); b = next(iter(B.values())); f, M = multi.parts(fres.load(G + '\\%sBg\\Parts.bfres.cmp' % D)); bones, shapes = [('TopL', None, *b.srt(0))], []
     for i, n in enumerate(b.bones[1:], 1):
-        k = re.sub(r'L\d+$', '', n)[len('GrassBg'):]; m = M[k]; bones += [('Sa' + n, b.bones[b.parent[i]], *b.srt(i)), (n + '_' + k, 'Sa' + n, *m.srt(0))]
+        k = re.sub(r'L\d+$', '', n)[len(D + 'Bg'):]; m = M[k]; bones += [('Sa' + n, b.bones[b.parent[i]], *b.srt(i)), (n + '_' + k, 'Sa' + n, *m.srt(0))]
         shapes += [(m, j, n + '_' + k) for j in range(len(m.shapes))]
     save(L + r'\Bg\Bg.bfres.cmp', build(fres.load(DX + L + r'\Bg\Bg.bfres.cmp'), [('TopL', bones, shapes)], ('TopL', BGMAT)))
 

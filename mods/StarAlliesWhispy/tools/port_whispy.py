@@ -21,6 +21,8 @@ MATS = {'FaceParts': ('EyeMaskC', 0.01), 'FacePartsMain': ('EyeC', 0.01), 'LeafB
         'LeafStar': ('Leaf3C', 0.7), 'WoodRotation': ('WhispyC', 0.9), 'core': ('Leaf2shadowC', 0.7)}
 KEEP_SA = ('displayFace', 'depthComparisonFunction', 'stencilReadMask', 'stencilWriteMask')      # render settings of the face taken from Star Allies
 PASS = (1, 1, 2, 1, 2, 1, 1, 2)                              # Deluxe pass -> Star Allies pass (1 geometry buffer, 2 depth)
+SEE_THROUGH = set()                                          # materials drawn see-through over the finished picture, by Star Allies' name
+SEEN = ('displayFace', 'renderPass', 'blendEnabled', 'colorBlendFunction', 'sourceColorBlendFactor', 'destinationColorBlendFactor', 'channelMask', 'renderOrder', 'depthWriteEnabled', 'depthComparisonFunction', 'stencilTestEnabled')
 SEE = (0, 1, 2, 1, 2, 0, 1, 2)                               # the same for see-through materials: 0 is Star Allies' own drawing over the finished picture
 DX_BLOCKS = ['shape', 'skeleton', 'material', 'model', 'view', 'light', 'fog', 'sss']
 SA_BLOCK = {'shape': 'shape', 'skeleton': 'bone', 'material': 'material', 'model': 'model', 'view': 'view', 'light': 'light', 'fog': 'fog'}
@@ -257,7 +259,7 @@ def port_archive(dx, sa):
         assert st(0, q[0](D)) == 'TopL_' + nm and st(1, q[1](S)) == 'TopL_' + mat
         db = q[0](D + 0xa8); sb = q[1](S + 0x98); cut = lambda f, p: f[p:p + U('<I', f, p + 0x1c)[0]]
         g0 = next(p for p in range(db, 0, -0x1000) if A[0][p:p + 4] == b'BNSH'); g1 = next(p for p in range(sb, 0, -0x1000) if A[1][p:p + 4] == b'BNSH')
-        bn, facts = port_shader(cut(A[1], g1), cut(A[0], g0), MATS[mat][1]); w.ptr(m, w.string('TopL_' + nm))
+        bn, facts = port_shader(cut(A[1], g1), cut(A[0], g0), MATS[mat][1], SEE if mat in SEE_THROUGH else PASS); w.ptr(m, w.string('TopL_' + nm))
         op = q[0](D + 0x18); r = w.put(A[0][op:op + 0x50]); w.ptr(m + 0x18, r); on = dic(0, q[0](D + 0x20)); w.ptr(m + 0x20, w.table(on))
         for z in range(2): w.ptr(r + 0x28 * z, w.string(on[z])); w.ptr(r + 0x28 * z + 8, w.table(dic(0, q[0](op + 0x28 * z + 8))))
         an = dic(1, q[1](S + 0x30)); at = A[1][q[1](S + 0x28):][:2 * len(an)]; keep = [z for z, x in enumerate(an) if not x.startswith('inst')]
@@ -277,7 +279,7 @@ def port_archive(dx, sa):
             a = w.room(48 * len(L)); w.ptr(s4 + x, a); [w.ptr(a + 48 * z + 8 * y, t) for z, l in enumerate(L) for y, t in enumerate(l)]
         pr = w.room(0x40 * 8); w.ptr(m + 0x88, pr)
         for k in range(8):
-            R = facts[PASS[k]]; p = pr + 0x40 * k; six = lambda V, F: struct.pack('<6i', V, -1, F, -1, -1, -1); fs = dict(R[4][2]); vb, fb = dict(R[0][3]), dict(R[4][3])
+            R = facts[(SEE if mat in SEE_THROUGH else PASS)[k]]; p = pr + 0x40 * k; six = lambda V, F: struct.pack('<6i', V, -1, F, -1, -1, -1); fs = dict(R[4][2]); vb, fb = dict(R[0][3]), dict(R[4][3])
             w.ptr(p, w.put(b''.join(six(-1, fs.get(a, -1)) for a, _ in sy))); w.ptr(p + 16, w.put(b''.join(six(vb.get(SA_SYMBOL[b], -1), fb.get(SA_SYMBOL[b], -1)) for b in DX_BLOCKS))); w.ptr(p + 24, w.put(six(0, -1)))
             mask = sum(1 << loc[s] for _, s in R[0][0] if s >= 0); late.append((p + 32, i, k)); w.ptr(p + 40, m); P('<I6H', w.o, p + 48, mask, 0, len(sy), 0, 8, 1, 0)
         P('<I', w.o, m + 0xd8, len(un)); w.o[m + 0xec], w.o[m + 0xed] = len(an), len(sy); late.append((m + 0xa8, i, None)); late.append(bn)
@@ -338,7 +340,7 @@ def port(dxd, sad):
         def info(d, st_, p, n): return {st_(a): (st_, d, b_, c & 0xffff, c >> 16 & 0xff) for a, b_, c in (U('<QQQ', d, p + 24 * z) for z in range(n))}
         di, si = info(dxd, ds, q(D + 0x10), U('<H', dxd, D + 0x9a)[0]), info(sad, ss, sq(S + 0x18), U('<H', sad, S + 0xa6)[0]); r = room(24 * len(di))
         for z, (k, val) in enumerate(di.items()):
-            st_, d, p, n, ty = si[k] if sm_.startswith('Face') and k in KEEP_SA and k in si else val; ptr(r + 24 * z, string(k)); P('<Q', o, r + 24 * z + 16, n | ty << 16)
+            st_, d, p, n, ty = si[k] if k in si and (k in SEEN if sm_ in SEE_THROUGH else sm_.startswith('Face') and k in KEEP_SA) else val; ptr(r + 24 * z, string(k)); P('<Q', o, r + 24 * z + 16, n | ty << 16)
             ptr(r + 24 * z + 8, w.names([st_(U('<Q', d, p + 8 * y)[0]) for y in range(n)]) if ty == 2 else w.put(d[p:p + 4 * n]))
         ptr(m + 0x10, r); ptr(m + 0x18, table(list(di))); a8, d8 = sq(S + 0x28), q(D + 0x20); g = room(0x48); ptr(g, string(ds(q(d8)))); ptr(g + 8, string('TopL_' + nm))
         an, sn = sa.f.dic(sq(a8 + 0x18)), sa.f.dic(sq(a8 + 0x28)) if nt else []; ptr(g + 0x10, w.names([ss(sq(sq(a8 + 0x10) + 8 * z)) for z in range(len(an))])); ptr(g + 0x18, table(an))

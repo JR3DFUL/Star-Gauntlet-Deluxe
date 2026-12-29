@@ -1,13 +1,17 @@
 /* what else belongs to the fight: the ground he carries, the heart that leaves him, Fire from his burning fruit, where his mouth and eyes are */
 
 /* the solid ground his script sets up around his trunk (6 wide, 16 high, a wedge below) and moves with him: Kirby is kept out of it, to the nearer side */
-static void carried_ground(void) {
-    u64 h = hero_(); Obj *o = &heroes[0]; static int was; if (!h || land_off || o->captor) { was = 0; return; }
+static void carried_ground(Ctx *c) {
+    (void)c;
+    u64 h = hero_(); Obj *o = ME; static int was_[4];
+#define was was_[who]
+    if (!h || land_off || o->captor || o->state[0]) { was = 0; return; }
     f32 *l = &AT(AT(h, 264, u64), 32, f32), x = l[0] + OX, y = l[1] + OY, lo = 1e9f, hi = -1e9f;
     for (int i = 0; i < land_n; i++) { f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
     lo -= .5f; hi += .5f; if (x <= lo || x >= hi) { was = 0; return; }
     int left = x - lo < hi - x || hi > W.right - .5f; if (lo < W.left + .5f) left = 0; f32 to = left ? lo : hi; l[0] = to - OX;
     static int n; if (!was && n++ < 40) api->log("star: %d trunk keeps Kirby out, %d to %d\n", frames_, m_(x), m_(to)); was = 1; }
+#undef was
 
 /* his burning fruit is of ability kind 23 = Fire in Star Allies; Fire is 5 here; nothing else of his gives an ability. The hidden enemy that stands in for a
    thing is of a kind that carries Cutter (enemy +68). The game copies that into Kirby's mouth at the moment of swallowing (0xcf47a8, the enemy's
@@ -18,12 +22,13 @@ static void carried_ground(void) {
 #else
 #define has_fire(t) has(t, "BurstFruit")
 #endif
-static int ability_of(Obj *o) { u64 h = hero_(), m = h ? peek(h + 528) : 0; if (!has_fire(o->type) || has(o->type, "Vine")) return 0;
-    int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == FIRE) return 0; return FIRE; }      /* one is enough: the game mixes at random for three */
+static int ability_in(Obj *o, u64 m) { if (!has_fire(o->type) || has(o->type, "Vine")) return 0;
+    int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == FIRE) return 0; return FIRE; }
+static int ability_of(Obj *o) { u64 h = hero_(); return ability_in(o, h ? peek(h + 528) : 0); }      /* one is enough: the game mixes at random for three */
 static ImportFn orig_swallow;
 static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && q ? peek(q + 40) : 0;
-    if (e) { for (int i = 0; i < 96; i++) if (car[i].id && car[i].made && car[i].e == e) { AT(e, 68, int) = ability_of(&pool_o[i]); car[i].eaten = 1; static int n; if (n++ < 200) api->log("star: %d Kirby swallows %s, ability %d\n", frames_, pool_o[i].type + 27, AT(e, 68, int)); break; }
-        if (striker.made && striker.e == e) AT(e, 68, int) = 0; }
+    if (e) { for (int i = 0; i < 96; i++) if (car[i].id && car[i].made && car[i].e == e) { AT(e, 68, int) = ability_in(&pool_o[i], peek(q + 80)); car[i].eaten = 1; static int n; if (n++ < 200) api->log("star: %d Kirby swallows %s, ability %d\n", frames_, pool_o[i].type + 27, AT(e, 68, int)); break; }
+        for (int i = 0; i < 4; i++) if (striker_[i].made && striker_[i].e == e) AT(e, 68, int) = 0; }
     u64 m = e ? peek(q + 80) : 0; int was = m ? (int)peek(m + 40) : 0; orig_swallow(c); if (e) { static int n; if (n++ < 60) api->log("star: %d in his mouth: %d, then %d; weights %d\n", frames_, was, m ? (int)peek(m + 40) : 0, m ? (int)peek(m + 4696) : 0); } }
 /* what Kirby is doing, in the game's own words */
 static void ability_log(void) { static int lastk = -1, n; if (frames_ < 2) lastk = -1; u64 h = hero_(), a = h ? peek(h + 544) : 0; if (!a) return; int kind = (int)peek(a + 48); if (kind != lastk && n++ < 200) api->log("star: %d Kirby's ability is %d\n", frames_, kind); lastk = kind; }
@@ -74,4 +79,4 @@ static void extras_start(void) {
     for (int i = 0; i < 23; i++) if (!api->hook(G + mouth_at[i], mouth_w, (void *)(u64)i, &mouth_o[i])) api->log("star: mouth function %d not found\n", i);
 #endif
     if (!api->hook(G + 0xcf47a8, swallow, 0, &orig_swallow)) api->log("star: the swallowing function was not found\n"); sa_anims(heart_anims, sizeof heart_anims - 1); sa_node = real_node; }
-static void extras_step(void) { carried_ground(); ability_log(); settings_log(); mouth_log(); }
+static void extras_step(Ctx *c) { each(carried_ground, c); ability_log(); settings_log(); mouth_log(); }

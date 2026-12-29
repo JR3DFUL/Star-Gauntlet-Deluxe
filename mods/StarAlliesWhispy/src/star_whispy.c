@@ -4,6 +4,7 @@
    Positions: Star Allies' arena minus (90, 2) = the ported room. */
 #include "mint_vm.c"
 #include "sa_host.c"
+#define ME (&heroes[who])
 typedef struct { u64 x[32]; } Ctx; typedef void (*ImportFn)(Ctx *c);
 typedef struct { int version; int (*hook)(u64, void (*)(Ctx *, void *), void *, ImportFn *); int (*hook_name)(const char *, void (*)(Ctx *, void *), void *, ImportFn *); int (*unhook)(int); int (*log)(const char *, ...); } KirbyModApi;
 #undef G
@@ -12,12 +13,19 @@ typedef struct { int version; int (*hook)(u64, void (*)(Ctx *, void *), void *, 
 #define AT(p, o, T) (*(T *)((u64)(p) + (o)))
 #define OX 90.0f
 #define OY 2.0f
+#ifdef YGGY      /* Yggy Woods: Star Allies' room Boss04 has the same boss as variation Ex with the other model */
+#define VARIATION 3
+#define MODEL 1
+#else
+#define VARIATION 1
+#define MODEL 0
+#endif
 __declspec(dllimport) void *CreateFileA(const char *, u32, u32, void *, u32, u32, void *); __declspec(dllimport) int ReadFile(void *, void *, u32, u32 *, void *); __declspec(dllimport) u32 GetFileSize(void *, u32 *); __declspec(dllimport) int CloseHandle(void *); __declspec(dllimport) void *VirtualAlloc(void *, u64, u32, u32);
 static const KirbyModApi *api;
 
 /* ---- functions of the game, called the way its own scripts call them: a block of 8-byte arguments, the answer goes in front of it */
-enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, NF };
-static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796f28, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730};
+enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, F_WON, F_TIME, F_ANIMNOW, F_ANIMPLAY, F_SAFE, F_UNSAFE, F_SHIELD, F_FALL, NF };
+static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796d90, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730, 0x796ef8, 0x796d68, 0x7782ac, 0x777a40, 0x76cd38, 0x76cd48, 0x76cc3c, 0x772f78};
 static ImportFn fn[NF]; static u64 argb[16]; static struct { u64 pad[17]; u64 *args; } fakef; static void *fakep = &fakef;
 static void through(Ctx *c, void *u) { fn[(int)(u64)u](c); }
 static u64 call(Ctx *c, int k, int n, const u64 *a) {
@@ -30,11 +38,15 @@ static u64 fl(f32 v) { union { f32 f; u32 u; } q = {v}; return q.u; }
 static u64 file_of(Ctx *c, u64 boss, const char *path) { static u64 res; u64 repos = AT(AT(boss, 0, u64), 80, u64); res = 0; argb[1] = P(&res); call(c, F_GETFILE, 3, (u64[]){repos, P(path), 0}); return res; }
 
 static int m_(f32 f) { return (int)(f * 1000.0f); }
-static u64 the_boss, his_ability, boss_home; static u64 hero_(void) { u64 hm = AT(AT(the_boss, 0, u64), 384, u64); return hm ? AT(hm, 320, u64) : 0; }
+static u64 the_boss, his_ability, boss_home; static int who;      /* the player whose turn it is */
+static u64 player_(int i) { u64 hm = AT(AT(the_boss, 0, u64), 384, u64); return hm && i < 4 && i < AT(hm, 312, int) ? AT(hm, 320 + 8 * i, u64) : 0; } static u64 hero_(void) { return player_(who); }
+static struct Down { int on, over, left, charge, fresh; } down[4];
 /* ---- pictures */
 typedef struct { int id; u64 loc, model, anim, motion; char shown[96]; int bad; char pre[32]; int eye, tinted, nplay, started; } Pic; static Pic pic[96];
 typedef struct { u64 loc, model, anim; char name[32]; int busy, ncol, naura; u64 col[16][3], aura[16][3]; int npar; struct { const char *name; u64 ref[3]; f32 def, now; } par[24]; } Spare; static Spare spare[160]; static int nspare;       /* models are kept and used again: the game's own lists stay as they are */
 static u64 callback, group; static Obj *whispy; static int running, frames_, errs;
+/* is this still his fight? The players are asked every frame, he resets the count every frame; a pause stops both, leaving the room only him */
+static int idle; static u64 known[4]; static int here_(void) { return running && idle < 240; }
 static const char *tail(const char *s) { const char *r = s; for (; *s; s++) if (*s == '/') r = s + 1; return r; }
 /* the tint each material of the game can take: where it is kept */
 static void colours(Ctx *c, Spare *s) {
@@ -75,7 +87,7 @@ static int make(Ctx *c, Pic *p, Obj *o) {
     int dee = has(o->type, "Waddledee"); if (dee) cp(p->pre, "SA_", 32); if (own || dee) { cp(file, dee ? "Step/Chara/StarWaddledee/Model" : "Step/Chara/WhispyWoods/Model", 96); cp(name, "TopL", 32); } else { cp(file, "Step/Weapon/Whispy/Breath/Model", 96); cp(name, tail(o->model_path), 32); if (has(o->entry, "Vine")) cat(name, name, "Vine", 32); }
     for (int i = 0; i < nspare; i++) if (!spare[i].busy && s_eq(spare[i].name, dee ? "Dee" : name)) { spare[i].busy = 1; p->loc = spare[i].loc; p->model = spare[i].model; p->anim = spare[i].anim; goto got; }
     if (nspare >= 160) return 0; u64 f = file_of(c, the_boss, file); if (!f) { api->log("star: file not loaded: %s\n", file); return 0; }
-    static const char *known[] = {"TopL", "AirBall", "Apple", "Cherry", "CherryGold", "BurstFruitBig", "BurstFruitBigVine", "BurstFruit", "BurstFruitVine", "DarkAirBall", "Tear", "DropStar", "DropStarMini", "DarkStar", 0}; int ok = 0; for (int i = 0; known[i]; i++) ok |= s_eq(known[i], name); if (!ok) { api->log("star: no picture yet for %s (%s %s)\n", o->type, o->model_path, o->entry); return 0; }
+    static const char *known[] = {"TopL", "AirBall", "Apple", "Cherry", "CherryGold", "BurstFruitBig", "BurstFruitBigVine", "BurstFruit", "BurstFruitVine", "DarkAirBall", "Tear", "DropStar", "DropStarMini", "DarkStar", "Blado", 0}; int ok = 0; for (int i = 0; known[i]; i++) ok |= s_eq(known[i], name); if (!ok) { api->log("star: no picture yet for %s (%s %s)\n", o->type, o->model_path, o->entry); return 0; }
     static V3 zero; u64 r = call(c, F_RECIPE, 0, 0); call(c, F_ENTRY, 2, (u64[]){r, P(name)}); call(c, F_SLOTS, 2, (u64[]){r, 1 + (o->sub_slots > 0 ? o->sub_slots : own)});
     if (o->anim_mem > 0) call(c, F_ANIMMEM, 2, (u64[]){r, o->anim_mem});      /* his long animations need more room than usual: without it they are not played at all */
     api->log("star: %s asks for %d bytes per animation, %d on top\n", o->type + 15, o->anim_mem, o->sub_slots);
@@ -158,17 +170,20 @@ static int put_carrier(Ctx *c, Carrier *k, V3 p, int ability) {
 }
 /* his attacks with a reach of their own (growing puffs, leftover fire, his landing): where one of his boxes meets Kirby, a hidden carrier is put
    on Kirby, so that the game itself hurts him, with its flinch and its moment of safety */
-static Carrier striker; static Obj *struck_by; static int struck_at;
+static Carrier striker_[4]; static Obj *struck_by_[4]; static int struck_at_[4];
+#define striker striker_[who]
+#define struck_by struck_by_[who]
+#define struck_at struck_at_[who]
 static void strikes(Ctx *c) {
-    static int idle, wait; if (frames_ < 5) { striker = (Carrier){0}; idle = wait = 0; } u64 h = hero_(); Obj *k = &heroes[0], *by = 0; if (!h) return; f32 x = k->pos.x, y = k->pos.y + .5f; int safe = (int)(peek(peek(h + 560) + 24) & 255);
+    static int idle_[4], wait_[4]; int wait = wait_[who]; if (frames_ < 5) { striker = (Carrier){0}; idle_[who] = wait_[who] = 0; return; } u64 h = hero_(); Obj *k = ME, *by = 0; if (!h) return; if (down[who].on || k->state[0]) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; } f32 x = k->pos.x, y = k->pos.y + .5f; int safe = (int)(peek(peek(h + 560) + 24) & 255);
     for (int i = 0; i < 96 && !by; i++) { Obj *o = &pool_o[i]; if (!o->live || o->dying || car[i].pull) continue;      /* what he is swallowing does not hurt him */
         for (int b = 0; b < 9 && !by; b++) { Branch *t = b < 8 ? &o->atk[b] : &o->root; if (t->is_hit || !t->active || t->power <= 0 || t->power >= 999) continue;
             for (int q = 0; q < t->n && q < 8; q++) { f32 cx = o->pos.x + o->center.x, cy = o->pos.y + o->center.y, dx = x < cx + t->box[q].lo.x ? cx + t->box[q].lo.x - x : x > cx + t->box[q].hi.x ? x - cx - t->box[q].hi.x : 0, dy = y < cy + t->box[q].lo.y ? cy + t->box[q].lo.y - y : y > cy + t->box[q].hi.y ? y - cy - t->box[q].hi.y : 0; if (dx * dx + dy * dy < .16f) { by = o; break; } } } }
     if (striker.made && !alive(&striker)) striker = (Carrier){0};
     if (by && !safe && !k->captor) {
-        idle = 0; if (!striker.made && frames_ >= wait) { striker.id = 1; put_carrier(c, &striker, (V3){x - OX, k->pos.y - OY, 0}, 0); { u64 q = striker.made ? peek(striker.e + 544) : 0; if (q && peek(q + 40) == striker.e) { if (AT(q, 48, u8) & 1) plain(c, F_INHALE, q, 0, 0); } } wait = frames_ + 15; static int n; if (n++ < 40) api->log("star: %d %s reaches Kirby at %d %d\n", frames_, by->type + 27, m_(x), m_(k->pos.y)); sa_attacked(by); struck_by = by; struck_at = frames_; }
+        idle_[who] = 0; if (!striker.made && frames_ >= wait) { striker.id = 1; put_carrier(c, &striker, (V3){x - OX, k->pos.y - OY, 0}, 0); { u64 q = striker.made ? peek(striker.e + 544) : 0; if (q && peek(q + 40) == striker.e) { if (AT(q, 48, u8) & 1) plain(c, F_INHALE, q, 0, 0); } } wait_[who] = frames_ + 15; static int n; if (n++ < 40) api->log("star: %d %s reaches Kirby at %d %d\n", frames_, by->type + 27, m_(x), m_(k->pos.y)); sa_attacked(by); struck_by = by; struck_at = frames_; }
         if (striker.made) { f32 *l = &AT(AT(striker.e, 200, u64), 32, f32); l[0] = x - OX; l[1] = k->pos.y - OY; AT(AT(AT(striker.e, 224, u64), 16, u64), 261, u8) = 0; }
-    } else if (striker.made && (safe || idle++ > 2)) { lose(c, &striker); striker = (Carrier){0}; }
+    } else if (striker.made && (safe || idle_[who]++ > 2)) { lose(c, &striker); striker = (Carrier){0}; }
 }
 static int ability_of(Obj *o);
 /* what his scripts say about inhaling, given to the stand-in: the resist level (0 = caught at once, as any small enemy; his air balls, and fruit that cools
@@ -227,13 +242,13 @@ static void unseen(Carrier *k) { if (!k->made || !k->e || !alive(k)) return; u64
 /* what the cutter ring starts for itself (0xd06a60...): its trail (effect 238, the pale yellow swooshes) and its spinning sound; when it ends
    (0xd06b10) effect 239 and a crash sound. None of it belongs to his things. */
 static ImportFn orig_trail, orig_spin, orig_crash; static int hushed;
-static void no_trail(Ctx *c, void *u) { (void)u; if (running && c->x[30] == G + 0xd06a78) { if (hushed++ < 3) api->log("star: %d a stand-in starts without the cutter's trail (effect %d)\n", frames_, (int)(u32)c->x[1]);
+static void no_trail(Ctx *c, void *u) { (void)u; if (here_() && c->x[30] == G + 0xd06a78) { if (hushed++ < 3) api->log("star: %d a stand-in starts without the cutter's trail (effect %d)\n", frames_, (int)(u32)c->x[1]);
 #ifndef KEEP_TRAIL    /* test only: the trail as it was */
         return;
 #endif
         } orig_trail(c); }
-static void no_spin(Ctx *c, void *u) { (void)u; if (running && c->x[30] == G + 0xd06adc) return; orig_spin(c); }
-static void no_crash(Ctx *c, void *u) { (void)u; if (running) { static int n; if (n++ < 3) api->log("star: %d a stand-in ends without the cutter's crash\n", frames_); c->x[0] = 1; return; } orig_crash(c); }
+static void no_spin(Ctx *c, void *u) { (void)u; if (here_() && c->x[30] == G + 0xd06adc) return; orig_spin(c); }
+static void no_crash(Ctx *c, void *u) { (void)u; if (here_()) { static int n; if (n++ < 3) api->log("star: %d a stand-in ends without the cutter's crash\n", frames_); c->x[0] = 1; return; } orig_crash(c); }
 #ifdef DRAW_LOG       /* test only: who draws models, from which frame on, and whether one of them is a stand-in's */
 static ImportFn orig_add; static void add_w(Ctx *c, void *u) { (void)u; if (running) { static struct { u32 from; int n; } t[300]; static int tn; u32 f = (u32)(c->x[30] - G); int i = 0; while (i < tn && t[i].from != f) i++;
     if (i == tn && tn < 300) { t[tn++].from = f; api->log("draw: from frame %d on: caller %x\n", frames_, f); } if (i < tn) t[i].n++;
@@ -254,11 +269,17 @@ static void listed(Ctx *c, void *u) {
 static u8 *slurp(const char *path, int *n) { void *f = CreateFileA(path, 0x80000000u, 1, 0, 3, 0, 0); if (f == (void *)-1) return 0; u32 got = 0, z = GetFileSize(f, 0); u8 *b = VirtualAlloc(0, z + 16, 0x3000, 4); int ok = b && ReadFile(f, b, z, &got, 0); CloseHandle(f); *n = (int)got; return ok ? b : 0; }
 __declspec(dllimport) int VirtualFree(void *, u64, u32); static void unslurp(u8 *b) { VirtualFree(b, 0, 0x8000); } static int mcmp_(const void *a, const void *b, int n) { const u8 *x = a, *y = b; for (int i = 0; i < n; i++) if (x[i] != y[i]) return 1; return 0; }
 static int beaten;
+#define REVIVE 70      /* ChargeFrameKind.Revive, SettingInitializer */
+#include "players.c"
 #include "sound.c"
 static u64 light_manager(void) { u64 d = the_boss ? AT(AT(the_boss, 0, u64), 288, u64) : 0; if (!d) return 0; u64 im = AT(d, 352, u8) && AT(d, 344, u64) ? AT(d, 344, u64) : d + 16; return AT(im, 104, u64); }
 #include "light.c"
 #include "fx.c"
-static int held, lost;       /* what the game took from Kirby in this frame */
+static int held_[4], lost_[4];
+#define held held_[who]
+#define lost lost_[who]
+static int hitter(void) { for (int i = 0; i < nhero; i++) { u64 h = player_(i), q = h ? peek(h + 496) : 0; int n = q ? (int)peek(q) : 0; if (n >= 1 && n <= 30) return i; } return 0; }      /* who has just hit him: the one who pauses */
+//       /* what the game took from Kirby in this frame */
 #include "pain.c"
 /* what his script asks of sound, music and camera */
 static u64 bgm; static ImportFn orig_bgm;
@@ -271,7 +292,7 @@ static void hear(Ctx *c) {
         case EV_SE_STOP: sound_stop(id, 0); break;
         case EV_BGM: want_music = W.ev[i].a == 2147483647 ? -1 : W.ev[i].a & 0xffffff; break;
         case EV_DEAD: sound_stop(id, 1); break;
-        case EV_CHEW: take(c, W.ev[i].a); break;
+        case EV_CHEW: who = W.ev[i].o ? (int)(W.ev[i].o - heroes) & 3 : 0; take(c, W.ev[i].a); who = 0; break;
         case EV_STOP: call(c, F_STOP, 2, (u64[]){AT(AT(the_boss, 0, u64), 160, u64), (u64)W.ev[i].a}); stop_end = drawn_ + W.ev[i].a; api->log("star: %d everything stands still for %d\n", frames_, W.ev[i].a); break;
         case EV_LIGHT: light_signal(W.ev[i].name); break;
         } }
@@ -284,6 +305,12 @@ static void say(const char *s) { static int n; if (has(s, "no variable") || has(
 #endif
 static int ready, plan[16][2], nplan;
 #include "extras.c"
+#ifdef PAD2      /* test only: a second controller out of a file: fight frame, buttons, stick (0 none, 1 left, 2 right, 3 towards player 1), ... from that frame on */
+static int pad2[64][3], npad2; static ImportFn orig_npad;
+static void npad(Ctx *c, void *u) { (void)u; u64 st = c->x[0], id = c->x[1]; int who_ = AT(id, 0, int); orig_npad(c); static int n; if (n++ < 3) api->log("star: pad %d is read\n", who_); if (who_ != 1) return; int b = 0, x = 0; if (running) for (int i = 0; i < npad2; i++) if (frames_ >= pad2[i][0]) b = pad2[i][1], x = pad2[i][2];
+    static int was; if (b != was) api->log("star: %d pad 2 holds %d\n", frames_, was = b); AT(st, 8, u64) = (u64)b; if (x == 3) { f32 d = heroes[0].pos.x - heroes[1].pos.x; x = d > 1 ? 2 : d < -1 ? 1 : 0; } AT(st, 16, int) = x == 1 ? -32767 : x == 2 ? 32767 : 0; AT(st, 20, int) = 0; }
+static void pad2_load(void) { int n = 0, v = 0, in = 0, k = 0; u8 *b = slurp("C:\\Games\\StarAllies\\fight\\test_pad2.txt", &n); if (b) for (int i = 0; i <= n; i++) { if (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + b[i] - '0', in = 1; else if (in) { if (k < 192) pad2[k / 3][k % 3] = v; k++; v = in = 0; } } npad2 = k / 3; if (!api->hook(G + 0x110a6a0, npad, 0, &orig_npad)) api->log("star: pads not found\n"); else api->log("star: pad 2 has %d steps\n", npad2); }
+#endif
 static int load(void) {
     static const char *L[] = {"dump\\romfs\\mint\\App.bin", "dump\\romfs\\mint\\Default.bin", "dump\\romfs\\mint\\Step.bin", "notes\\names.txt", "notes\\anims.txt"}; vm_log = say;
     for (int i = 0; i < 5; i++) { char p[128]; int n = 0; cat(p, "C:\\Games\\StarAllies\\", L[i], 128); u8 *b = slurp(p, &n); if (!b) { api->log("star: cannot read %s\n", p); return 0; } if (i < 3) api->log("star: %s, %d scripts\n", L[i], vm_load(b, n)); else if (i == 3) vm_names((char *)b, n); else { sa_register(); sa_anims((char *)b, n); } }
@@ -310,9 +337,10 @@ static void light_dump(void) {
 #endif
 
 /* ---- the fight */
-static void heroes_in(void) {
-    u64 h = hero_(); heroes[0].live = h != 0; if (!h) return; f32 *l = &AT(AT(h, 264, u64), 32, f32); Obj *o = &heroes[0]; V3 was = o->pos; o->hero = 1; o->id = 1; o->pos = (V3){l[0] + OX, l[1] + OY, 0}; o->vel = (V3){o->pos.x - was.x, o->pos.y - was.y, 0}; o->center = (V3){0, .5f, 0}; o->radius = .5f; { int now = AT(AT(h, 592, u64), 0, int); static int n; lost = frames_ > 5 && now < o->hp ? o->hp - now : 0; if (lost && n++ < 40) api->log("star: %d Kirby hurt for %d, %d left, at %d %d\n", frames_, o->hp - now, now, m_(o->pos.x), m_(o->pos.y)); o->hp = now; } o->hp_max = AT(AT(h, 592, u64), 4, int); if (o->vel.x > .01f) o->right = 1; if (o->vel.x < -.01f) o->right = 0; o->air = o->pos.y > W.ground + .1f; o->age++;
+static void hero_in(void) {
+    u64 h = hero_(); ME->live = h != 0; if (!h) return; f32 *l = &AT(AT(h, 264, u64), 32, f32); Obj *o = ME; V3 was = o->pos; o->hero = 1; o->id = who + 1; o->pos = (V3){l[0] + OX, l[1] + OY, o->state[0] ? l[2] : 0}; o->vel = (V3){o->pos.x - was.x, o->pos.y - was.y, 0}; o->center = (V3){0, .5f, 0}; o->radius = .5f; { int now = AT(AT(h, 592, u64), 0, int); static int n; lost = frames_ > 5 && now < o->hp ? o->hp - now : 0; if (lost && n++ < 40) api->log("star: %d Kirby hurt for %d, %d left, at %d %d\n", frames_, o->hp - now, now, m_(o->pos.x), m_(o->pos.y)); o->hp = now; } o->hp_max = AT(AT(h, 592, u64), 4, int); if (o->vel.x > .01f) o->right = 1; if (o->vel.x < -.01f) o->right = 0; o->air = o->pos.y > W.ground + .1f; o->age++;
 }
+static void heroes_in(void) { u64 hm = AT(AT(the_boss, 0, u64), 384, u64); nhero = hm ? AT(hm, 312, int) : 0; if (nhero > 4) nhero = 4; for (who = 0; who < 4; who++) { if (who < nhero) hero_in(); else heroes[who].live = 0; } who = 0; }
 static u64 camera_(void) { return AT(AT(AT(the_boss, 0, u64), 144, u64), 16, u64); }
 static void hold(void) {
     u64 cam = camera_(), lock = AT(AT(AT(the_boss, 0, u64), 144, u64), 24, u64); f32 x = W.cam_target.x + W.quake.x - OX, y = W.cam_target.y + W.quake.y - OY, h = W.cam_height / 2, w = h * AT(cam, 200, f32);
@@ -327,31 +355,39 @@ static void begin(Ctx *c) {
     api->log("star: Waddle Dee files %d %d\n", file_of(c, the_boss, "Step/Chara/StarWaddledee/Model") != 0, file_of(c, the_boss, "Step/Chara/StarWaddledee/Motion") != 0);
     sound_start(); light_start(); fx_begin(c); dof_make(c);
     f32 hx = AT(the_boss, 52, f32), hy = AT(the_boss, 56, f32); 
-    W.ground = hy + OY; W.left = 95; W.right = 117; W.mode_arena = 1; W.cam_target = (V3){hx + OX - 8, hy + OY + 3.5f, 0}; W.cam_height = 12; nhero = 1; heroes_in();
-    sp_set(105, 10, (V3){hx + OX, hy + OY, 0}); whispy = sa_spawn("Scn.Step.Chara.Whispywoods.Whispywoods", "Normal", 1, 0, (V3){hx + OX, hy + OY, 0}, 0); running = whispy != 0;
+    W.ground = hy + OY; W.left = 95; W.right = 117; W.mode_arena = 1; W.cam_target = (V3){hx + OX - 8, hy + OY + 3.5f, 0}; W.cam_height = 12; m_set(heroes, 0, sizeof heroes); for (int i = 0; i < 4; i++) { heroes[i].rh.o = heroes[i].rv.o = heroes[i].rd.o = heroes[i].rha.o = &heroes[i]; } heroes_in();
+    sp_set(105, 10, (V3){hx + OX, hy + OY, 0}); whispy = sa_spawn("Scn.Step.Chara.Whispywoods.Whispywoods", "Normal", VARIATION, MODEL, (V3){hx + OX, hy + OY, 0}, 0); running = whispy != 0;
     { u32 *h = AT(the_boss, 1032, u32 *); last_hp = h ? (int)h[0] : 0; unit = h && h[1] ? (f32)whispy->hp_max / (f32)h[1] : 1; api->log("star: Deluxe gives him %d of %d health\n", last_hp, h ? (int)h[1] : 0); }
     api->log("star: fight on, home %d %d, hero hp %d of %d, his hp %d\n", m_(hx), m_(hy), heroes[0].hp, heroes[0].hp_max, whispy ? whispy->hp : -1);
 }
-static void wind(void) {
-    u64 h = hero_(); Obj *o = &heroes[0]; if (!h || o->captor) return; f32 x = o->pos.x, y = o->pos.y + .5f, *l = &AT(AT(h, 264, u64), 32, f32);
+static void wind(Ctx *c) {
+    (void)c;
+    u64 h = hero_(); Obj *o = ME; if (!h || o->captor || o->state[0]) return; f32 x = o->pos.x, y = o->pos.y + .5f, *l = &AT(AT(h, 264, u64), 32, f32);
     for (int i = 0; i < 8; i++) if (winds[i].used && x >= winds[i].box.lo.x && x <= winds[i].box.hi.x && y >= winds[i].box.lo.y && y <= winds[i].box.hi.y) { l[0] += winds[i].v.x; static int n; if (n++ % 60 == 0 && n < 400) api->log("star: wind %d on Kirby at %d\n", m_(winds[i].v.x), m_(x)); }
 }
 /* in his mouth: Kirby stays where the script holds him, unseen */
 static void mouth(Ctx *c) {
-    u64 h = hero_(); Obj *o = &heroes[0]; if (!h) return;
+    u64 h = hero_(); Obj *o = ME; if (!h) return;
     if (o->captor) { f32 *l = &AT(AT(h, 264, u64), 32, f32); l[0] = o->captor->pos.x + o->cap_off.x - OX; l[1] = o->captor->pos.y + o->cap_off.y - OY; if (!held) api->log("star: Kirby is in his mouth\n"); held = 1; call(c, F_KSHOW, 2, (u64[]){h, 0}); }
-    else if (held) { held = 0; call(c, F_KSHOW, 2, (u64[]){h, 1}); call(c, F_HURT, 3, (u64[]){h, (u64)((3 * heroes[0].hp_max + 22) / 45), 0});      /* AttackPower.Vomit */ api->log("star: spat out\n"); }
+    else if (held) { held = 0; call(c, F_KSHOW, 2, (u64[]){h, 1}); call(c, F_HURT, 3, (u64[]){h, (u64)((3 * o->hp_max + 22) / 45), 0});      /* AttackPower.Vomit */ api->log("star: spat out\n"); }
 }
 /* his health: the game takes it off its own counter, Star Allies' script decides what follows */
 static void health(void) {
     u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; int cur = (int)h[0];
-    if (cur < last_hp && whispy->hp > 0) { int d = (int)((last_hp - cur) * unit + .5f); api->log("star: hit for %d, %d left\n", d, whispy->hp - d); { int kind = (int)(peek(peek(hero_() + 544) + 48) & 0xffffffff); sa_element = kind == 5 || kind == 29 ? 4 : 1; } sa_pause = pause_of(d); api->log("star: %d pause %d, Kirby %d\n", frames_, sa_pause, (int)(peek(peek(hero_() + 496)) & 0xffff)); sa_damage(whispy, d, (V3){heroes[0].pos.x, heroes[0].pos.y + .5f, 0}); }
+    if (cur < last_hp && whispy->hp > 0) { int d = (int)((last_hp - cur) * unit + .5f); api->log("star: hit for %d, %d left\n", d, whispy->hp - d); who = sa_hitter = hitter(); { int kind = (int)(peek(peek(hero_() + 544) + 48) & 0xffffffff); sa_element = kind == 5 || kind == 29 ? 4 : 1; }
+#ifdef FIRE1
+    sa_element = 4;
+#endif
+    sa_pause = pause_of(d); api->log("star: %d pause %d, Kirby %d\n", frames_, sa_pause, (int)(peek(peek(hero_() + 496)) & 0xffff)); V3 from = {ME->pos.x, ME->pos.y + .5f, 0}; who = 0; sa_damage(whispy, d, from); }
     if (whispy->hp > 0) AT(h, 8, int) = 1;                       /* the game may not end him before his script does */
     last_hp = cur;
 }
                                                                /* test only: hits at given frames, from a file that is not there in normal play */
 static void planned(void) { for (int i = 0; i < nplan; i++) if (plan[i][0] == frames_) { u32 *h = AT(the_boss, 1032, u32 *); int d = (int)(plan[i][1] / unit); h[0] = (int)h[0] - d < 1 ? 1 : h[0] - d; if (plan[i][1] >= 1000) sa_damage(whispy, 9999, whispy->pos); } }
-static void over(Ctx *c) { static int done; for (int i = 0; i < W.nev; i++) if (W.ev[i].what == EV_CLEAR && !done) { done = 1; beaten = 1; light_back(); want_music = -1; u32 *h = AT(the_boss, 1032, u32 *); h[2] = 0; h[0] = 0; api->log("star: he is beaten, over to the game\n"); call(c, F_OVER, 1, (u64[]){the_boss}); } if (frames_ < 5) done = beaten = 0; }
+/* the arena's own controller, a part of the boss manager */
+static u64 arena(void) { return peek(peek(the_boss) + 408) + 616; }
+static void over(Ctx *c) { static int done, fell; for (int i = 0; i < W.nev; i++) if (W.ev[i].what == EV_CLEAR && !done) { done = 1; beaten = 1; light_back(); want_music = -1; u32 *h = AT(the_boss, 1032, u32 *); h[2] = 0; h[0] = 0; api->log("star: %d he is beaten, over to the game\n", frames_); call(c, F_OVER, 2, (u64[]){arena(), 1}); }      /* what every boss of the game does when it is done dying: ArenaCtrl.setNextScene */
+    if (frames_ < 5) done = beaten = fell = 0; if (!fell && whispy->hp <= 0 && has(whispy->state, "StateDead")) { fell = 1; call(c, F_WON, 1, (u64[]){the_boss}); call(c, F_TIME, 1, (u64[]){arena()}); api->log("star: %d he falls, the clock stops\n", frames_); } }
 static void each_frame(Ctx *c, void *u) {
     u64 boss = AT(c->x[0], 8, u64); (void)u; orig_each(c); if (boss != the_boss || !ready) return;
     u64 cm = AT(AT(boss, 888, u64), 16, u64); AT(cm, 261, u8) = 1;
@@ -359,21 +395,34 @@ static void each_frame(Ctx *c, void *u) {
     if (running && frames_ == 260) light_dump();
 #endif
 #ifdef ATK_DUMP
-    if (running && (frames_ % 20 == 0 || (frames_ < 1000 && frames_ > 380)) && frames_ < 5000) for (int i = 1; i < 96; i++) if (pool_o[i].live) api->log("pos: %d %s %d %s at %d %d r %d c %d hits %d attacks %d vis %d\n", frames_, pool_o[i].type + 27, pool_o[i].id, pool_o[i].state + 15, m_(pool_o[i].pos.x), m_(pool_o[i].pos.y), m_(pool_o[i].radius), m_(pool_o[i].center.y), pool_o[i].body_hits, pool_o[i].body_attacks, pool_o[i].visible);
+    if (running && frames_ < 5000) for (int i = 1; i < 96; i++) if (pool_o[i].live && (frames_ % 20 == 0 || (frames_ < 1000 && frames_ > 280) || has(pool_o[i].type, "Waddledee"))) api->log("pos: %d %s %d %s at %d %d r %d c %d hits %d attacks %d vis %d\n", frames_, pool_o[i].type + 27, pool_o[i].id, pool_o[i].state + 15, m_(pool_o[i].pos.x), m_(pool_o[i].pos.y), m_(pool_o[i].radius), m_(pool_o[i].center.y), pool_o[i].body_hits, pool_o[i].body_attacks, pool_o[i].visible);
+    if (running && frames_ < 1000) for (int i = 1; i < 96; i++) { Obj *o = &pool_o[i]; if (o->live && o->inst && frames_ % 8 == 0) api->log("mtx: %d %s %d %s %d %d %d / %d %d %d / %d %d %d\n", frames_, o->type + 27, o->id, o->state + 15, m_(o->mtx[0][0]), m_(o->mtx[0][1]), m_(o->mtx[0][2]), m_(o->mtx[1][0]), m_(o->mtx[1][1]), m_(o->mtx[1][2]), m_(o->mtx[2][0]), m_(o->mtx[2][1]), m_(o->mtx[2][2])); }
     if (running && frames_ % 20 == 0) api->log("pos: %d Kirby at %d %d hp %d\n", frames_, m_(heroes[0].pos.x), m_(heroes[0].pos.y), heroes[0].hp);
+    if (running && frames_ % 20 == 0) for (int i = 1; i < nhero; i++) { u64 h = player_(i); api->log("pos: %d player %d at %d %d hp %d fallen %d down %d left %d charge %d\n", frames_, i + 1, m_(heroes[i].pos.x), m_(heroes[i].pos.y), heroes[i].hp, h ? fallen_(h) : -1, down[i].on, down[i].left, down[i].charge); }
+    if (running && frames_ % 20 == 0 && down[0].on) api->log("pos: %d player 1 down, left %d charge %d fallen %d\n", frames_, down[0].left, down[0].charge, fallen_(player_(0)));
+#ifdef LOSE1
+    static int lost1; if (running && !lost1 && frames_ == 650) { lost1 = 1; AT(AT(player_(0), 592, u64), 0, int) = 0; api->log("star: %d test: Kirby has no health\n", frames_); }
 #endif
-    if (!running) return; frames_++; boss_home = AT(the_boss, 0, u64); { u64 h = hero_(); his_ability = h ? peek(h + 544) : 0; }
+#ifdef FIRE1
+    if (running && frames_ % 20 == 0) { f32 v; const char *n; for (int k = 0; (n = sa_material(whispy, k, &v)); k++) if (v != 0) api->log("burn: %d %s %d state %s hp %d\n", frames_, n, m_(v), whispy->state + 15, whispy->hp); }
+#endif
+#ifdef PAD2
+    static int hs; if (running && nhero != hs) api->log("star: %d players: %d\n", frames_, hs = nhero);
+    if (running && nhero > 1 && frames_ == 900) { AT(AT(player_(0), 592, u64), 0, int) = 0; api->log("star: %d test: player 1 has no health\n", frames_); }
+#endif
+#endif
+    if (!running) return; idle = 0; for (int i = 0; i < 4; i++) known[i] = player_(i); frames_++; boss_home = AT(the_boss, 0, u64); { u64 h = hero_(); his_ability = h ? peek(h + 544) : 0; }
     /* Deluxe's Helper Magolor throws Kirby ability stars when he is hurt: not part of this fight. The game's own switch for it (Boss.Manager.setIsActiveOtasukeMahoroa) */
-    { u64 bm = peek(boss_home + 408); if (bm && (int)peek(bm + 424) == 1 && AT(bm, 1893, u8) == 1) { AT(bm, 1893, u8) = 0; api->log("star: %d Helper Magolor stays out of this fight\n", frames_); } } if (W.stop > 0) { W.stop = stop_end - drawn_; if (W.stop < 0) W.stop = 0; } heroes_in(); pain(c); planned();
+    { u64 bm = peek(boss_home + 408); if (bm && (int)peek(bm + 424) == 1 && AT(bm, 1893, u8) == 1) { AT(bm, 1893, u8) = 0; api->log("star: %d Helper Magolor stays out of this fight\n", frames_); } } if (W.stop > 0) { W.stop = stop_end - drawn_; if (W.stop < 0) W.stop = 0; } heroes_in(); each(pain, c); planned();
 #ifdef TEST_STAR
     if (frames_ >= 200 && frames_ % 100 == 0) { f32 *l = &AT(AT(hero_(), 264, u64), 32, f32); l[0] = 108.5f - OX; }
     if (frames_ >= 200 && frames_ % 50 == 0) { V3 at = {heroes[0].pos.x + 2.5f, W.ground + 1, 0}; Obj *o = sa_create(53, 1, 1, 0, 0, at, at); static int n; if (n++ < 5) api->log("test: star made %d\n", o != 0); }
 #endif
-    health(); sa_frame(); screen_start(c); over(c); hear(c); light_step(); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } wind(); extras_step(); mouth(c); carriers(c); strikes(c);
+    health(); sa_frame(); screen_start(c); over(c); hear(c); light_step(); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } each(wind, c); extras_step(c); each(mouth, c); carriers(c); each(strikes, c); each(throw_, c); each(fallen, c);
     pictures(c); fx_step(c);
     static char last[128]; if (!s_eq(last, whispy->state)) { cp(last, whispy->state, 128); api->log("star: %d %s at %d %d, camera %d %d high %d\n", frames_, last + 27, m_(whispy->pos.x), m_(whispy->pos.y), m_(W.cam_target.x), m_(W.cam_target.y), m_(W.cam_height)); }
 }
-static void wait_begin(Ctx *c, void *u) { the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); running = 0; frames_ = 0;
+static void wait_begin(Ctx *c, void *u) { the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); running = 0; frames_ = 0; idle = 0; for (int i = 0; i < 4; i++) known[i] = 0;
     sa_reset(); whispy = 0; beaten = 0; screen_reset(); want_music = -1; sound_stop(-1, 0); nspare = 0; glow_reset(); for (int i = 0; i < 96; i++) { pic[i].id = 0; pic[i].model = pic[i].loc = 0; pic[i].bad = 0; car[i] = (Carrier){0}; }
     u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static ImportFn orig_model; static void t_model(Ctx *c, void *u) { orig_model(c); }
@@ -395,5 +444,9 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
 #ifndef NO_HIDE
     if (!a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show)) a->log("star: drawing of enemies not found\n");
 #endif
-    fx_hooks(); depth_hooks(); ready = load(); a->log("star: scripts %d, functions missing %d, hooks %d %d %d %d %d %d\n", ready, bad, a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin), a->hook(G + 0xab649c, wait_step, 0, &orig_wait), a->hook(G + 0xab2c20, each_frame, 0, &orig_each), a->hook(G + 0x793a3c, t_model, 0, &orig_model), a->hook(G + 0x878208, listed, 0, &orig_list), a->hook(G + 0xb102f4, t_bgm, 0, &orig_bgm));
+    if (!a->hook(G + 0xe721e0, dead_check, 0, &orig_dead)) a->log("star: how a player falls was not found\n"); fx_hooks(); depth_hooks();
+#ifdef PAD2
+    pad2_load();
+#endif
+    ready = load(); a->log("star: scripts %d, functions missing %d, hooks %d %d %d %d %d %d\n", ready, bad, a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin), a->hook(G + 0xab649c, wait_step, 0, &orig_wait), a->hook(G + 0xab2c20, each_frame, 0, &orig_each), a->hook(G + 0x793a3c, t_model, 0, &orig_model), a->hook(G + 0x878208, listed, 0, &orig_list), a->hook(G + 0xb102f4, t_bgm, 0, &orig_bgm));
 }

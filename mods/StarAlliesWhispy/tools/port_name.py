@@ -7,6 +7,7 @@ import msbt
 
 DX, OUT = sys.argv[1:3]
 OLD, ADD = 'Whispy Woods'.encode('utf-16-le'), ' \u2605 Star Allies'.encode('utf-16-le')
+NAME = 'Yggy Woods'.encode('utf-16-le') if os.environ.get('SA_BOSS') == 'yggy' else OLD
 KEYS = {'Step.msbt': ('CharaWhispy',), 'Omen.msbt': ('Whispywoods',)}
 n = 0
 for p in glob.glob(DX + r'\msg\Ark\**\*.msbt', recursive=True):
@@ -15,7 +16,7 @@ for p in glob.glob(DX + r'\msg\Ark\**\*.msbt', recursive=True):
         continue
     b = open(p, 'rb').read()
     t = msbt.read(b)
-    new = {k: t[k].replace(OLD, OLD + ADD) for k in keys if k in t and OLD in t[k]}
+    new = {k: t[k].replace(OLD, NAME + ADD) for k in keys if k in t and OLD in t[k]}
     if new:
         d = msbt.replace(b, new)
         assert all(msbt.read(d)[k] == new.get(k, v) for k, v in t.items())

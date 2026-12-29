@@ -8,6 +8,7 @@ import struct
 import sys
 
 import cnd
+from which import W as WHICH
 import fres
 import room
 import texs
@@ -15,9 +16,9 @@ from convert_whispy import pack
 
 U = struct.unpack_from
 SA, DX, OUT = sys.argv[1:4]
-G = SA + r'\gfx\Step\Decoration\Grass'
+G = SA + r'\gfx\Step\Decoration' + '\\' + WHICH['deco']
 L = r'\gfx\Step\Decoration\Log'
-X0, Y0, W, H = 90, 2, 32, 16
+(X0, Y0), W, H = WHICH['at'], 32, 16
 MARGIN = 14                                                  # props this far outside the room are still kept
 UP = '../'
 
@@ -35,29 +36,29 @@ def value(c, name, key):
 
 
 def the_room():
-    sb = open(SA + r'\map\Step\Etc\Arena\Boss01.dat', 'rb').read()
+    sb = open(SA + '\\map\\Step\\Etc\\Arena\\%s.dat' % WHICH['room'], 'rb').read()
     p = r'\map\Step\Other\Arena\Boss01'
     r = room.read(open(DX + p + '.bin', 'rb').read())
-    w, h = U('<2I', sb, 0x1648)
-    assert (w, h) == (127, 22)
+    g = U('<I', sb, 0x20)[0] + 4; w, h = U('<2I', sb, g); k = U('<I', sb, U('<I', sb, 0x28)[0] + 8)[0] + 8      # the grid of solid ground, and the middle layer of ground pieces
+    assert WHICH['room'] != 'Boss01' or (w, h, g, k) == (127, 22, 0x1648, 0x4268)
     solid, tile = [], []
     for y in range(H):
         for x in range(W):
             i = (Y0 + y) * w + min(X0 + x, w - 1)
-            a, _, kind, _ = sb[0x1650 + 4 * i:][:4]
-            n, = U('<H', sb, 0x4268 + 4 * i)
+            a, _, kind, _ = sb[g + 8 + 4 * i:][:4]
+            n, = U('<H', sb, k + 4 * i)
             wall = x < 4 or x >= W - 4
             solid.append(1 if wall and not kind else kind | a << 8)
             tile.append(0xff00ffff if n == 0xffff else 0xff110000 | n)
     none = [0xff00ffff] * (W * H)
     r.update(size=(W, H), solid=solid, layers=[none, tile, none], e=[0xffff] * (W * H))
-    r['boss'] = [1, 1, 0, 0, -1, 0, 1824 - 16 * X0, 96 - 16 * Y0, 0]
-    r['points'] = [[5, 1624 - 16 * X0, 96 - 16 * Y0] + [0] * 13]
+    r['boss'] = [1, 1, 0, 0, -1, 0, WHICH['boss'][0] - 16 * X0, WHICH['boss'][1] - 16 * Y0, 0]
+    r['points'] = [[5, WHICH['start'][0] - 16 * X0, WHICH['start'][1] - 16 * Y0] + [0] * 13]
     d = room.write(r)
     out(p + '.bin', d)
     assert room.read(d)['layers'][1] == tile
 
-    s = cnd.read(open(SA + r'\map\Step\Etc\Arena\Boss01.cndbin', 'rb').read(), False)
+    s = cnd.read(open(SA + '\\map\\Step\\Etc\\Arena\\%s.cndbin' % WHICH['room'], 'rb').read(), False)
     c = cnd.read(open(DX + p + '.cndbin', 'rb').read(), True)
 
     def put(n, k, v): value(c, n, k)[3] = v
@@ -71,7 +72,7 @@ def the_room():
         V['FileName'][3] = UP * 3 + 'Graphics/Step/Decoration/Log/Land/NW4F/Parts/' + V['FileName'][3].split('/')[-1]
         objs.append([o[0], o[1], o[2], [['Basic', o[3][0][1]]]])
     c['objects'] = objs
-    put('@BgPosition', 'Translate', fl(17 - X0, 6.5 - Y0, -33))
+    put('@BgPosition', 'Translate', fl(WHICH['bgpos'][0] - X0, WHICH['bgpos'][1] - Y0, WHICH['bgpos'][2]))
     for k in ('BgRotate', 'CameraMoveRateH', 'CameraMoveRateV'):
         put('@BgPosition', k, fl(0, 0, 0))
     put('@VolumetricFogParam', 'Enabled', bytes(4))
@@ -105,7 +106,7 @@ def the_room():
                 except StopIteration:
                     pass
     value(c, '@Dof', 'DofParam')[3] = 'None'
-    value(c, '@ColorGrading', 'ColorGradingParam')[3] = 'Log'      # carries Star Allies' tables: port_grading.py
+    value(c, '@ColorGrading', 'ColorGradingParam')[3] = 'Log' if WHICH['room'] == 'Boss01' else 'None'      # carries Star Allies' tables: port_grading.py
     out(q, cnd.write(c))
     print('  settings taken over:', n)
 
@@ -113,7 +114,7 @@ def the_room():
 def light():
     """The light set Star Allies uses at the arena (its zone "Default") and its two light pictures."""
     dx = bytearray(fres.load(DX + L + r'\Light.bfres.cmp'))
-    sa = fres.load(G + r'\GrassLight\LightBoss.bfres.cmp')
+    sa = fres.load(G + '\\%sLight\\%s.bfres.cmp' % (WHICH['deco'], WHICH['light']))
     s = cnd.read(sa[sa.find(b'XBIN'):], False)
     at = dx.find(b'XBIN')
     c = cnd.read(bytes(dx[at:]), True)
@@ -122,7 +123,7 @@ def light():
             '@DirectionalLightLand': 'landDirect_Default', '@AmbientLightGeneral': 'charaAmbient_Default', '@DirectionalLightGeneral': 'charaDirect_Default'}
     n = 0
     for x in c['sections']:
-        y = src.get(zone.get(x[0], x[0]))
+        y = src.get(zone.get(x[0], x[0]) if WHICH['zones'] else x[0])
         if y:
             V = {v[0]: v for v in y[3][0][1]}
             for _, D in x[3]:

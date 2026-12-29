@@ -1,6 +1,6 @@
 """port_shadowmap.py <base LandProp.cndbin> <out file> : puts Star Allies' own shadow map settings of the Whispy arena into the room's land settings (same names and meaning in both games)"""
-import sys, os; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import cnd
-SA = r'C:\Games\StarAllies\dump\romfs\map\Step\Etc\Arena\Boss01.cndbin'
+import sys, os; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import cnd; from which import W
+SA = 'C:\\Games\\StarAllies\\dump\\romfs\\map\\Step\\Etc\\Arena\\%s.cndbin' % W['room']
 def port(base, out):
     c = cnd.read(open(base, 'rb').read(), True); s = cnd.read(open(SA, 'rb').read(), False)
     V = next({v[0]: v for _, D in x[3] for v in D} for a in ('sections', 'objects') for x in s[a] if x[0] == '@ShadowMap'); n = 0
