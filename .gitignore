@@ -22,3 +22,18 @@ graphify-out/
 *.xci
 prod.keys
 title.keys
+
+# mods: only our own code; everything made from a game file stays on the PC
+/mods/**/romfs/
+/mods/**/romfs.off/
+/mods/**/*_curve.h
+/mods/**/fx_anim.h
+/mods/**/fx_table.h
+/mods/**/names.txt
+/mods/**/anims.txt
+/mods/**/*.bin
+/mods/**/*.dll
+/mods/**/*.off
+/mods/**/*.lib
+/mods/**/*.obj
+/mods/**/last_run.txt

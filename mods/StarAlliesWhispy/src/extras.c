@@ -1,0 +1,77 @@
+/* what else belongs to the fight: the ground he carries, the heart that leaves him, Fire from his burning fruit, where his mouth and eyes are */
+
+/* the solid ground his script sets up around his trunk (6 wide, 16 high, a wedge below) and moves with him: Kirby is kept out of it, to the nearer side */
+static void carried_ground(void) {
+    u64 h = hero_(); Obj *o = &heroes[0]; static int was; if (!h || land_off || o->captor) { was = 0; return; }
+    f32 *l = &AT(AT(h, 264, u64), 32, f32), x = l[0] + OX, y = l[1] + OY, lo = 1e9f, hi = -1e9f;
+    for (int i = 0; i < land_n; i++) { f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
+    lo -= .5f; hi += .5f; if (x <= lo || x >= hi) { was = 0; return; }
+    int left = x - lo < hi - x || hi > W.right - .5f; if (lo < W.left + .5f) left = 0; f32 to = left ? lo : hi; l[0] = to - OX;
+    static int n; if (!was && n++ < 40) api->log("star: %d trunk keeps Kirby out, %d to %d\n", frames_, m_(x), m_(to)); was = 1; }
+
+/* his burning fruit is of ability kind 23 = Fire in Star Allies; Fire is 5 here; nothing else of his gives an ability. The hidden enemy that stands in for a
+   thing is of a kind that carries Cutter (enemy +68). The game copies that into Kirby's mouth at the moment of swallowing (0xcf47a8, the enemy's
+   receiver in x0): it is put right in the enemy itself, so nothing wrong ever gets into his mouth */
+#define FIRE 5
+#ifdef ALL_FIRE            /* test only: every apple as if it carried Fire */
+#define has_fire(t) (has(t, "Apple") || has(t, "BurstFruit"))
+#else
+#define has_fire(t) has(t, "BurstFruit")
+#endif
+static int ability_of(Obj *o) { u64 h = hero_(), m = h ? peek(h + 528) : 0; if (!has_fire(o->type) || has(o->type, "Vine")) return 0;
+    int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == FIRE) return 0; return FIRE; }      /* one is enough: the game mixes at random for three */
+static ImportFn orig_swallow;
+static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && q ? peek(q + 40) : 0;
+    if (e) { for (int i = 0; i < 96; i++) if (car[i].id && car[i].made && car[i].e == e) { AT(e, 68, int) = ability_of(&pool_o[i]); car[i].eaten = 1; static int n; if (n++ < 200) api->log("star: %d Kirby swallows %s, ability %d\n", frames_, pool_o[i].type + 27, AT(e, 68, int)); break; }
+        if (striker.made && striker.e == e) AT(e, 68, int) = 0; }
+    u64 m = e ? peek(q + 80) : 0; int was = m ? (int)peek(m + 40) : 0; orig_swallow(c); if (e) { static int n; if (n++ < 60) api->log("star: %d in his mouth: %d, then %d; weights %d\n", frames_, was, m ? (int)peek(m + 40) : 0, m ? (int)peek(m + 4696) : 0); } }
+/* what Kirby is doing, in the game's own words */
+static void ability_log(void) { static int lastk = -1, n; if (frames_ < 2) lastk = -1; u64 h = hero_(), a = h ? peek(h + 544) : 0; if (!a) return; int kind = (int)peek(a + 48); if (kind != lastk && n++ < 200) api->log("star: %d Kirby's ability is %d\n", frames_, kind); lastk = kind; }
+
+/* where his bones really are, from the picture as it was last drawn (numbers: his script's, then the ported model's) */
+static void real_node(Obj *o, int index, const char *name, V3 *out) {
+    if (o != whispy) return; static const int map[][2] = {{7, 16}, {13, 20}}; int b = -1; for (int i = 0; i < 2; i++) if (map[i][0] == index) b = map[i][1]; if (b < 0) return;
+    for (int i = 0; i < 96; i++) if (pic[i].id == o->id && pic[i].model && !pic[i].bad) { u64 mt = peek(peek(pic[i].model + 48 + 248) + 32); if (!mt) return; V3 p; u64 got = 0;
+        if (!ReadProcessMemory((void *)-1, (void *)(mt + 64 * b + 48), &p, 12, &got) || got != 12) return; p.x += OX; p.y += OY; f32 dx = p.x - o->pos.x, dy = p.y - o->pos.y;
+        static int n; int ok = dx > -9 && dx < 9 && dy > -1 && dy < 14; if (n++ < 12) api->log("star: %d bone %d at %d %d %d, script stand-in %d %d%s\n", frames_, b, m_(p.x), m_(p.y), m_(p.z), m_(out->x), m_(out->y), ok ? "" : " NOT USED"); if (ok) *out = p; return; } }
+
+/* the heart's animations: name, frames, repeats (Star Allies' own file) */
+static char heart_anims[] =
+    "Step/Enemy/DarkStar\tDown\t60\t0\n"
+    "Step/Enemy/DarkStar\tDownLeft\t60\t0\n"
+    "Step/Enemy/DarkStar\tDownRight\t60\t0\n"
+    "Step/Enemy/DarkStar\tEscape\t93\t0\n"
+    "Step/Enemy/DarkStar\tGoAway\t200\t0\n"
+    "Step/Enemy/DarkStar\tLanding\t24\t0\n"
+    "Step/Enemy/DarkStar\tLandingLeft\t24\t0\n"
+    "Step/Enemy/DarkStar\tLandingRight\t24\t0\n"
+    "Step/Enemy/DarkStar\tMain\t340\t0\n"
+    "Step/Enemy/DarkStar\tPonKonEscape\t180\t0\n"
+    "Step/Enemy/DarkStar\tPonKonWait\t100\t1\n"
+    "Step/Enemy/DarkStar\tWait\t60\t1\n"
+    "Step/Enemy/DarkStar\tWakeUp\t34\t0\n"
+    "Step/Enemy/DarkStar\tWakeUpLeft\t34\t0\n"
+    "Step/Enemy/DarkStar\tWakeUpRight\t34\t0\n"
+    "Step/Enemy/DarkStar\tWeakMove\t90\t1\n";
+/* the game's settings, as its own function hands them out; "Auto Swallow" is one of them */
+static ImportFn settings_o; static u64 settings_p; static void settings_w(Ctx *c, void *u) { (void)u; settings_o(c); settings_p = c->x[0]; }
+static void settings_log(void) { static int last = -1; if (!settings_p) return; int v = AT(settings_p, 12053, u8); if (v != last) api->log("star: %d Auto Swallow is %d\n", frames_, v); last = v; }
+#ifdef BONE_DUMP
+/* test only: which piece of the game empties his mouth, and when */
+static const u32 mouth_at[] = {0x764d34, 0x96d520, 0xa40700, 0xa47480, 0xa77c3c, 0xd173ac, 0xe278a8, 0xe29208, 0xe49ba8, 0xe503c8, 0xe58154, 0xe5bb18, 0xe63808, 0xeab13c, 0xeab908, 0xeac74c, 0xeb27ac, 0xeb2924, 0xecab0c, 0xef4880, 0xf79040, 0xf7db88, 0x104eba0}; static ImportFn mouth_o[23];
+static u64 mouth_(void) { u64 h = hero_(); return h ? peek(h + 528) : 0; }
+static ImportFn fxs_o[2]; static void fxs_w(Ctx *c, void *u) { if (running) { static struct { u32 id, from; int n; } t[400]; static int tn; u32 id = (u32)c->x[1], from = (u32)(c->x[30] - G); int i = 0; while (i < tn && (t[i].id != id || t[i].from != from)) i++; if (i == tn && tn < 400) { t[tn].id = id; t[tn++].from = from; }
+    if (i < tn && t[i].n++ < 4) { u64 p = c->x[2]; f32 x = 0, y = 0; u64 v = u ? 0 : peek(p); if (!u) { x = *(f32 *)&v; y = ((f32 *)&v)[1]; } api->log("halo: %d game effect %d by %x (%d) at %d %d, Kirby %d %d\n", frames_, id, from, (int)(u64)u, m_(x + OX), m_(y + OY), m_(heroes[0].pos.x), m_(heroes[0].pos.y)); } } fxs_o[(u64)u](c); }
+static void mouth_w(Ctx *c, void *u) { u64 m = running ? mouth_() : 0; int a = m ? (int)peek(m + 40) : 0; u64 from = c->x[30]; mouth_o[(u64)u](c); int b = m ? (int)peek(m + 40) : 0; static int n; if (a != b && n++ < 80) { u64 pd = peek(peek(hero_() + 304) + 24); api->log("star: %d mouth %d to %d in %x, called from %x; buttons just pressed %x\n", frames_, a, b, mouth_at[(u64)u], (unsigned)(from - G), pd ? (unsigned)peek(pd + 5696) & 0xffff : 0); } }
+static void mouth_log(void) { u64 m = mouth_(); if (!m) return; static int l[3]; int v[3] = {(int)peek(m + 40), (int)peek(m + 4388), (int)peek(m + 4696)}; if (v[0] != l[0] || v[1] != l[1] || v[2] != l[2]) { static int n; if (n++ < 200) api->log("star: %d mouth holds %d, abilities %d, weight %d\n", frames_, v[0], v[1], v[2]); } l[0] = v[0]; l[1] = v[1]; l[2] = v[2]; }
+#else
+#define mouth_log()
+#endif
+static void extras_start(void) {
+    if (!api->hook(G + 0x10fdc20, settings_w, 0, &settings_o)) api->log("star: the settings were not found\n");
+#ifdef BONE_DUMP
+    api->hook(G + 0x8470b0, fxs_w, 0, &fxs_o[0]); api->hook(G + 0xaff124, fxs_w, (void *)1, &fxs_o[1]);
+    for (int i = 0; i < 23; i++) if (!api->hook(G + mouth_at[i], mouth_w, (void *)(u64)i, &mouth_o[i])) api->log("star: mouth function %d not found\n", i);
+#endif
+    if (!api->hook(G + 0xcf47a8, swallow, 0, &orig_swallow)) api->log("star: the swallowing function was not found\n"); sa_anims(heart_anims, sizeof heart_anims - 1); sa_node = real_node; }
+static void extras_step(void) { carried_ground(); ability_log(); settings_log(); mouth_log(); }

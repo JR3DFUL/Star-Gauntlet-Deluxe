@@ -1,0 +1,60 @@
+/* Star Allies' own music and sounds. Music: the original .bfstm, decoded here, with its own loop. Sounds: waves made from the original archive by render_se.py.
+   Follows Redream's volume (config\graphics.ini) and SSBU_AUDIO_MUTE; silent while the game stands still. */
+__declspec(dllimport) void *LoadLibraryA(const char *); __declspec(dllimport) void *GetProcAddress(void *, const char *); __declspec(dllimport) void *CreateThread(void *, u64, u32 (*)(void *), void *, u32, u32 *); __declspec(dllimport) void Sleep(u32); __declspec(dllimport) u32 GetEnvironmentVariableA(const char *, char *, u32); __declspec(dllimport) u32 GetTickCount(void);
+typedef struct { char *data; u32 len, rec; u64 user; u32 flags, loops; void *next; u64 res; } WaveHdr;
+#pragma pack(push, 1)
+typedef struct { u16 tag, ch; u32 rate, bps; u16 align, bits, extra; } WaveFmt;
+#pragma pack(pop)
+#define SND "C:\\Games\\StarAllies\\"
+#define SFRAMES 480
+typedef struct { int id, frames; short *pcm; int asked; } Wave; static Wave waves[96]; static volatile int nwaves;
+typedef struct { volatile int on; Wave *w; int at, loop, owner; f32 g, fade; } Voice; static Voice voices[24];
+static struct { u8 *b; u8 *data; int ch, loop, start, end, blocks, bsize, bsamp, lpad; short co[2][16], l1[2], l2[2]; int lps[2]; int block, at, n; short buf[2][16384]; int y1[2], y2[2]; } mus;
+static volatile int want_music = -1, now_music = -1, last_tick, quiet = 1; static volatile f32 master = 1, mus_gain, mus_fade = 1; static int mus_vol; static u8 *music_list; static int music_len;
+static short rd16(const u8 *p) { return (short)(p[0] | p[1] << 8); } static u32 rdu32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24; }
+static void block_in(int k) {
+    int last = k == mus.blocks - 1, start = k * mus.bsamp, n = last ? mus.end - start : mus.bsamp; if (n > 16384) n = 16384;
+    for (int c = 0; c < mus.ch; c++) { const u8 *p = mus.data + (u64)k * mus.bsize * mus.ch + c * (last ? mus.lpad : mus.bsize); int y1 = mus.y1[c], y2 = mus.y2[c], i = 0;
+        while (i < n) { int h = *p++, sc = 1 << (h & 15), a = mus.co[c][(h >> 4 & 7) * 2], b = mus.co[c][(h >> 4 & 7) * 2 + 1]; for (int j = 0; j < 14 && i < n; j++) { int x = p[j >> 1]; x = j & 1 ? x & 15 : x >> 4; if (x > 7) x -= 16; int v = (x * sc * 2048 + 1024 + a * y1 + b * y2) >> 11; v = v > 32767 ? 32767 : v < -32768 ? -32768 : v; mus.buf[c][i++] = (short)v; y2 = y1; y1 = v; } p += 7; }
+        mus.y1[c] = y1; mus.y2[c] = y2; }
+    mus.block = k; mus.n = n;
+}
+static int music_open(int id) {
+    char path[160]; int i = 0, n = music_len, vol = 0; const u8 *t = music_list; path[0] = 0;
+    while (i < n) { int v = 0; while (i < n && t[i] >= '0' && t[i] <= '9') v = v * 10 + t[i++] - '0'; i++; int w = 0; while (i < n && t[i] >= '0' && t[i] <= '9') w = w * 10 + t[i++] - '0'; i++; int s = i; while (i < n && t[i] != '\r' && t[i] != '\n') i++; if (v == id) { const char *a = SND "dump\\romfs\\snd\\"; int k = 0; while (a[k]) { path[k] = a[k]; k++; } for (int q = s; q < i && k < 158; q++) path[k++] = t[q]; path[k] = 0; vol = w; break; } while (i < n && (t[i] == '\r' || t[i] == '\n')) i++; }
+    if (!path[0]) return 0; int len; u8 *b = slurp(path, &len); if (!b) return 0; u8 *info = 0, *dat = 0; int ns = rd16(b + 16); for (int k = 0; k < ns; k++) { u32 ty = (u16)rd16(b + 20 + 12 * k), o = rdu32(b + 24 + 12 * k); if (ty == 0x4000) info = b + o + 8; if (ty == 0x4002) dat = b + o + 8; }
+    if (!info || !dat) return 0; u8 *s = info + rdu32(info + 4), *ct = info + rdu32(info + 20); if (s[0] != 2 || s[2] < 1 || s[2] > 2) { api->log("star: music %d is of another kind (%d, %d parts)\n", id, s[0], s[2]); return 0; }
+    mus.b = b; mus.loop = s[1]; mus.ch = s[2]; mus.start = rdu32(s + 8); mus.end = rdu32(s + 12); mus.blocks = rdu32(s + 16); mus.bsize = rdu32(s + 20); mus.bsamp = rdu32(s + 24); mus.lpad = rdu32(s + 36); mus.data = dat + rdu32(s + 52);
+    for (int c = 0; c < mus.ch; c++) { u8 *ci = ct + rdu32(ct + 4 + 8 * c + 4), *ad = ci + rdu32(ci + 4); for (int k = 0; k < 16; k++) mus.co[c][k] = rd16(ad + 2 * k); mus.y1[c] = rd16(ad + 34); mus.y2[c] = rd16(ad + 36); mus.l1[c] = rd16(ad + 40); mus.l2[c] = rd16(ad + 42); }
+    mus_vol = vol; mus_gain = vol / 127.f; mus_fade = 1; mus.at = 0; block_in(0); api->log("star: music %d on, %d s, again from %d s\n", id, mus.end / 48000, mus.start / 48000); return 1;
+}
+static void mix(short *o) {
+    static f32 L[SFRAMES], R[SFRAMES]; for (int i = 0; i < SFRAMES; i++) L[i] = R[i] = 0;
+    if (want_music != now_music) { if (now_music >= 0 && mus_fade > 0) mus_fade -= .02f; else { now_music = -1; int w = want_music; if (w < 0 || !music_open(w)) { if (w >= 0) want_music = -1; } else now_music = w; } }
+    if (now_music >= 0) for (int i = 0; i < SFRAMES; i++) { if (mus.at >= mus.n) { int k = mus.block + 1; mus.at = 0; if (k >= mus.blocks) { if (!mus.loop) { now_music = want_music = -1; break; } k = mus.start / mus.bsamp; for (int c = 0; c < 2; c++) { mus.y1[c] = mus.l1[c]; mus.y2[c] = mus.l2[c]; } block_in(k); mus.at = mus.start - k * mus.bsamp; } else block_in(k); } f32 g = mus_gain * mus_fade; L[i] += mus.buf[0][mus.at] * g; R[i] += mus.buf[mus.ch - 1][mus.at] * g; mus.at++; }
+    for (int v = 0; v < 24; v++) { Voice *x = &voices[v]; if (!x->on || !x->w->pcm) continue; for (int i = 0; i < SFRAMES; i++) { if (x->at >= x->w->frames) { if (x->loop) x->at = x->w->frames / 3; else { x->on = 0; break; } } if (x->fade < 1) { x->fade -= 1.f / 4800; if (x->fade <= 0) { x->on = 0; break; } } f32 g = x->g * x->fade; L[i] += x->w->pcm[2 * x->at] * g; R[i] += x->w->pcm[2 * x->at + 1] * g; x->at++; } }
+    /* many effects at once: turned down smoothly instead of cut off */
+    static f32 lim = 1; f32 top = 1; for (int i = 0; i < SFRAMES; i++) { f32 a = L[i] < 0 ? -L[i] : L[i], b = R[i] < 0 ? -R[i] : R[i]; if (a > top) top = a; if (b > top) top = b; }
+    f32 want = top * .8f > 30000 ? 30000 / (top * .8f) : 1, from = lim; lim = want < lim ? want : lim + (want - lim) * .06f;
+    for (int i = 0; i < SFRAMES; i++) for (int c = 0; c < 2; c++) { f32 g = want < from ? (i < 64 ? from + (lim - from) * i / 64 : lim) : from + (lim - from) * i / SFRAMES, v = (c ? R[i] : L[i]) * g * master * .8f; o[2 * i + c] = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
+}
+static void read_volume(void) { int n; u8 *b = slurp("C:\\Games\\KirbyRedream\\build\\config\\graphics.ini", &n); if (!b) return; for (int i = 0; i + 8 < n; i++) if ((!i || b[i - 1] == '\n') && !mcmp_(b + i, "volume", 6)) { int k = i + 6; while (k < n && (b[k] == ' ' || b[k] == '=')) k++; int v = 0, d = 0; while (k < n && b[k] >= '0' && b[k] <= '9') { v = v * 10 + b[k++] - '0'; d = 1; } master = d ? (v > 100 ? 100 : v) / 100.f : 1; } unslurp(b); }
+static u32 player(void *u) {
+    int muted = GetEnvironmentVariableA("SSBU_AUDIO_MUTE", 0, 0) != 0; void *mm = muted ? 0 : LoadLibraryA("winmm.dll"); u32 (*op)(void **, u32, WaveFmt *, u64, u64, u32) = mm ? GetProcAddress(mm, "waveOutOpen") : 0; u32 (*pre)(void *, WaveHdr *, u32) = mm ? GetProcAddress(mm, "waveOutPrepareHeader") : 0; u32 (*wr)(void *, WaveHdr *, u32) = mm ? GetProcAddress(mm, "waveOutWrite") : 0;
+    static short pcm[8][SFRAMES * 2]; static WaveHdr h[8]; void *dev = 0; WaveFmt f = {1, 2, 48000, 192000, 4, 16, 0}; if (op && op(&dev, 0xffffffff, &f, 0, 0, 0)) dev = 0; api->log("star: sound %s\n", muted ? "muted (test run)" : dev ? "on" : "has no device"); f32 peak = 0; int beat = 0;
+    if (dev) for (int i = 0; i < 8; i++) { h[i].data = (char *)pcm[i]; h[i].len = sizeof pcm[i]; pre(dev, &h[i], sizeof h[i]); h[i].flags |= 1; }
+    for (int i = 0;; i = (i + 1) & 7) {
+        if (beat++ % 200 == 0) read_volume(); for (int k = 0; k < nwaves; k++) if (waves[k].asked == 1) { waves[k].asked = 2; char p[64]; const char *a = SND "snd\\"; int q = 0, v = waves[k].id, t = 1; while (a[q]) { p[q] = a[q]; q++; } while (v / t > 9) t *= 10; while (t) { p[q++] = '0' + v / t % 10; t /= 10; } p[q++] = '.'; p[q++] = 'r'; p[q++] = 'a'; p[q++] = 'w'; p[q] = 0; int n = 0; short *b = (short *)slurp(p, &n); waves[k].frames = n / 4; waves[k].pcm = b; if (!b) api->log("star: no wave for sound %d\n", waves[k].id); }
+        if (dev) while (!(h[i].flags & 1)) Sleep(1); else Sleep(10);
+        if ((int)(GetTickCount() - (u32)last_tick) > 150) { for (int k = 0; k < SFRAMES * 2; k++) pcm[i][k] = 0; } else { mix(pcm[i]); for (int k = 0; k < SFRAMES * 2; k++) if (pcm[i][k] > peak) peak = pcm[i][k]; }
+        if (beat % 1000 == 0 && peak > 0) { api->log("star: loudest in 10 s: %d %%\n", (int)(peak / 327.67f)); peak = 0; }
+        if (dev) { h[i].flags &= ~1u; wr(dev, &h[i], sizeof h[i]); }
+    }
+    return 0;
+}
+static void sound_start(void) { static int once; if (once) return; once = 1; music_list = slurp(SND "snd\\music.txt", &music_len); CreateThread(0, 0, player, 0, 0, 0); }
+static void sound_play(int id, int owner, f32 g) {
+    id &= 0xffffff; Wave *w = 0; for (int i = 0; i < nwaves; i++) if (waves[i].id == id) w = &waves[i]; if (!w) { if (nwaves >= 96) return; w = &waves[nwaves]; w->id = id; w->asked = 1; nwaves++; }
+    for (int i = 0; i < 24; i++) if (!voices[i].on) { voices[i].w = w; voices[i].at = 0; voices[i].loop = id == 1717 || id == 1723 || id == 1725; voices[i].owner = owner; voices[i].g = g; voices[i].fade = 1; voices[i].on = 1; return; }
+}
+static void sound_stop(int owner, int loops_only) { for (int i = 0; i < 24; i++) if (voices[i].on && (owner < 0 || voices[i].owner == owner) && (!loops_only || voices[i].loop) && voices[i].fade == 1) voices[i].fade = .999f; }

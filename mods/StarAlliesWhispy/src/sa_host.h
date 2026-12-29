@@ -1,0 +1,44 @@
+/* The engine side that Star Allies' boss scripts expect. Holds the fight's objects; the game (or the test) reads them each frame. */
+#pragma once
+#include "mint_vm.h"
+typedef struct { f32 x, y, z; } V3; typedef struct { f32 x, y; } V2; typedef struct { V2 lo, hi; } Box2; typedef struct { V3 lo, hi; } Box3; typedef struct { i32 cur, total; } Count;
+typedef struct Obj Obj;
+typedef struct { Obj *o; f32 rate, cur, target; f32 rate0, target0; } Rot;
+typedef struct { Obj *o; int kind; } Fx;
+typedef struct { Obj *o; int is_hit, n, active; Box3 box[8]; int power; f32 blow_speed; int blow_type, blow_frames, elem; } Branch;
+#define NSCRIPT 80
+struct Obj {
+    int hero, live, dying; char type[96];             /* "Scn.Step.Chara.Whispywoods.AirBall" */
+    int kind, variation, model_kind, category, age, id;
+    V3 pos, base, vel, center, view_off, moved; int right, air;
+    int hp, hp_max, hp_min, invincible; f32 radius;
+    char state[128]; u8 sbuf[2][1024]; int cur; char next[128]; int has_next, started; u64 state_age;
+    char scr[NSCRIPT][128]; char aname[48][32]; Fiber *sf, *bf; int script; int brain_on; char brain[64];
+    int anim; f32 frame, rate; int anim_end, looped; int sub[4]; f32 anim_len; int anim_loop;
+    Rot rh, rd, rv, rha; Fx fx[4]; f32 scale_base, scale_model, scale_state, scale; int visible;
+    Branch atk[8], hit[8], root; int body_hits, body_attacks; char on_dmg[128], on_atk[128];
+    void *custom; char custom_cls[128]; int trig[16]; u32 signal; int angry, angry_hp; f32 angry_rate; char angry_fn[128];
+    int hitstop, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow, nururi; V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age;
+    int can_capture, vac_res, vac_off, anim_mem, sub_slots, nplay; f32 blend; char anim_name[64], entry[32];                         /* what is played, which model of the file */
+    struct { int elem, blow, stop, power; V3 at; } dmg; int hurt_wait;      /* the last hit taken */
+    V3 shk, shdir; Fiber *shf;                        /* shaken by a hit: his ShakeScript */
+    struct { Fiber *f; int live; f32 r, g, b, a, rate; } flash;       /* coloured by a hit: his FlashScript */
+    struct { int on, end; f32 frame, len; char name[64]; int node[8], n; } eye;      /* an animation on some bones only */
+    V3 nscale[2];                                     /* stretched bones 0 and 1 (0 = as it is) */
+    Obj *captor; V3 cap_off; u32 cap_sig, sets; f32 resist; int dead_fx, dead_se, dead_quake, chewed;                       /* swallowed: who holds this hero, where */
+};
+typedef struct { char cls[128]; u8 buf[1024]; int prio, live, started, ending, blend, seq, age, left; V3 target, front; f32 height, w; } Filter;
+typedef struct {
+    f32 ground, left, right;                          /* arena floor and edges */
+    Box2 view; V3 cam_target; f32 cam_height; int cam_blend, cam_prio, cam_seq, cam_set; V3 cam_front, cam_base; f32 cam_base_h; Filter filt[12];
+    int mode_arena, frame; u32 seed;
+    /* what happened this frame, for the game to carry out */
+    struct { int what; int a, b; f32 x, y, z, s; char name[64]; Obj *o; } ev[256]; int nev; V3 quake; int stop; f32 white, white_down; int blur; V3 blur_at;     /* everything stands still; white picture; blur at his defeat */
+} World;
+enum { EV_SE = 1, EV_SE_STOP, EV_BGM, EV_BGM_FADE, EV_EFFECT, EV_EFFECT_END, EV_QUAKE, EV_LIGHT, EV_PANEL, EV_CREATE, EV_DEAD, EV_HITSTOP, EV_CLEAR, EV_CINEMA, EV_SHAKE, EV_ITEM, EV_CAPTURE, EV_RELEASE, EV_HURT, EV_STOP, EV_CHEW };
+typedef struct { int used; Box3 box; V3 v; } Wind; extern Wind winds[8]; extern World W; extern Obj pool_o[96]; extern Obj heroes[4]; extern int nhero;
+void sa_register(void); void sp_set(int, int, V3);
+Obj *sa_spawn(const char *type, const char *minit, int variation, int model_kind, V3 pos, int right);
+void sa_reset(void);
+void sa_anims(const char *text, int n);               /* "<motion path>\t<name>\t<frames>\t<loop>" lines */
+void sa_frame(void); const char *sa_material(Obj *o, int i, f32 *v); void sa_damage(Obj *o, int power, V3 at); void sa_attacked(Obj *o);
