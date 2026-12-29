@@ -35,6 +35,7 @@ static void fx_begin(Ctx *c) {
     for (int i = 0; i < ns; i++) { u64 s = fx_slot(i); if (AT(s, 176, u64)) api->log("fx: slot %d id %d %s\n", i, AT(s, 8, int), (char *)s + 13); }
 #endif
     for (int t = 0; t < NTAB; t++) {                                                 /* the files */
+        if ((!story_want && s_eq(fx_tab[t].file, "StarAllies/Farewell")) || (!story_want && !friend_want && s_eq(fx_tab[t].file, "StarAllies/HeroCommon"))) continue;      /* only where they can play */
         int f = 0; while (f < fx_nfile && !s_eq(fx_file[f].name, fx_tab[t].file)) f++; if (f < fx_nfile) continue; if (f >= NFILE) { api->log("fx: too many files\n"); break; }
         int s = -1; for (int i = 0; i < ns; i++) if (s_eq((char *)fx_slot(i) + 13, fx_tab[t].file)) s = i;
         if (s < 0) for (int pass = 0; pass < 2 && s < 0; pass++) for (int i = ns - 1; i >= 0; i--) if (!AT(fx_slot(i), 176, u64) && (pass || !AT(fx_slot(i), 12, u8))) { int mine = 0; for (int g = 0; g < fx_nfile; g++) mine |= fx_file[g].slot == i; if (!mine) { s = i; break; } }

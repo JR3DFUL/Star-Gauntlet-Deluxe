@@ -39,7 +39,14 @@ class Watch(door.Watch):
                 print('  Whispy file: ' + text[:200], flush=True)
 
 
+# --story: the fight as in the story (its light, Friend Hearts: hold X, let go to throw); --friend: player two is Star Allies' Parasol Waddle Dee
+OPTIONS = {'--story': 'SA_STORY', '--friend': 'SA_FRIEND'}
+
+
 def main():
+    for word, name in OPTIONS.items():
+        os.environ[name] = '1' if word in sys.argv else '0'
+    sys.argv[1:] = [a for a in sys.argv[1:] if a not in OPTIONS]
     if not switch(True):
         print('The Whispy files are missing: %s' % OFF)
         return 1

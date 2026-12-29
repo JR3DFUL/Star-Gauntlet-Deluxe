@@ -16,7 +16,8 @@ f32 m_cos(f32 x) { return m_sin(x + PI / 2); }
 static f32 at1(f32 z) { f32 q = z * z; return z * (0.99997726f + q * (-0.33262347f + q * (0.19354346f + q * (-0.11643287f + q * (0.05265332f - q * 0.01172120f))))); }
 f32 m_atan2(f32 y, f32 x) { if (x == 0 && y == 0) return 0; f32 r = ab(x) >= ab(y) ? at1(y / x) : (y / x > 0 ? 1 : -1) * PI / 2 - at1(x / y); if (ab(x) >= ab(y)) { if (x < 0) r += y < 0 ? -PI : PI; return r; } f32 g = PI / 2 - at1(ab(x) / ab(y)); if (x < 0) g = PI - g; return y < 0 ? -g : g; }
 static u32 rnd(void) { W.seed = W.seed * 1664525u + 1013904223u; return W.seed >> 8; } static f32 rnf(void) { return (f32)(rnd() & 0xffff) / 65536.f; }
-static void ev(int what, Obj *o, int a, int b, const char *name, V3 p, f32 s) { if (W.nev >= 256) return; typeof(&W.ev[0]) e = &W.ev[W.nev++]; e->what = what; e->o = o; e->a = a; e->b = b; e->x = p.x; e->y = p.y; e->z = p.z; e->s = s; cp(e->name, name, 64); }
+extern const char *vm_last, *vm_from; static int is_obj(void *o); void (*ev_bad)(int, const char *, const char *);
+static void ev(int what, Obj *o, int a, int b, const char *name, V3 p, f32 s) { if (o && !is_obj(o)) { if (ev_bad) ev_bad(what, vm_last, vm_from); o = 0; } if (W.nev < 0) W.nev = 0; if (W.nev >= 256) return; typeof(&W.ev[0]) e = &W.ev[W.nev++]; e->what = what; e->o = o; e->a = a; e->b = b; e->x = p.x; e->y = p.y; e->z = p.z; e->s = s; cp(e->name, name, 64); }
 #define NOP3 ((V3){0, 0, 0})
 
 /* one line per engine function: NAT(tag, "name as the scripts know it") { a[0].. } */
@@ -48,6 +49,12 @@ NAT("Hel.Math.RadToDeg(float)") RF(a[1].f * 180 / PI)
 NAT("Hel.Math.IsZero(float)") RI(ab(a[1].f) < 1e-6f)
 NAT("Hel.Math.NonZeroSign(float)") RF(a[1].f < 0 ? -1.f : 1.f)
 NAT("Hel.Math.SinDeg(float)") RF(m_sin(a[1].f * PI / 180))
+/* the rest of the numbers: nobody may get a quiet zero from these */
+static f32 flo(f32 x) { f32 r = (f32)(i32)x; return r > x ? r - 1 : r; } static f32 m_asin(f32 x) { x = x > 1 ? 1 : x < -1 ? -1 : x; return m_atan2(x, sq(1 - x * x)); }
+NAT("Hel.Math.Sqrt(float)") RF(sq(a[1].f)) NAT("Hel.Math.ArcTan2Deg(float,float)") RF(m_atan2(a[1].f, a[2].f) * 180 / PI) NAT("Hel.Math.ArcTan2Rad(float,float)") RF(m_atan2(a[1].f, a[2].f)) NAT("Hel.Math.CosDeg(float)") RF(m_cos(a[1].f * PI / 180)) NAT("Hel.Math.CosRad(float)") RF(m_cos(a[1].f)) NAT("Hel.Math.SinRad(float)") RF(m_sin(a[1].f))
+NAT("Hel.Math.TanRad(float)") RF(m_sin(a[1].f) / m_cos(a[1].f)) NAT("Hel.Math.TanDeg(float)") RF(m_sin(a[1].f * PI / 180) / m_cos(a[1].f * PI / 180)) NAT("Hel.Math.ArcSinRad(float)") RF(m_asin(a[1].f)) NAT("Hel.Math.ArcSinDeg(float)") RF(m_asin(a[1].f) * 180 / PI) NAT("Hel.Math.ArcCosRad(float)") RF(PI / 2 - m_asin(a[1].f)) NAT("Hel.Math.ArcCosDeg(float)") RF(90 - m_asin(a[1].f) * 180 / PI)
+NAT("Hel.Math.Floor(float)") RF(flo(a[1].f)) NAT("Hel.Math.Ceil(float)") RF(-flo(-a[1].f)) NAT("Hel.Math.PI()") RF(PI) NAT("Hel.Math.EPSILON()") RF(1e-5f) NAT("Hel.Math.Abs(int)") RI(a[1].i < 0 ? -a[1].i : a[1].i) NAT("Hel.Math.Sign(float)") RF(a[1].f > 0 ? 1 : a[1].f < 0 ? -1 : 0) NAT("Hel.Math.Sign(int)") RI(a[1].i > 0 ? 1 : a[1].i < 0 ? -1 : 0) NAT("Hel.Math.NonZeroSign(int)") RI(a[1].i < 0 ? -1 : 1)
+NAT("Hel.Math.Equals(float,float)") RI(ab(a[1].f - a[2].f) < 1e-5f) NAT("Hel.Math.Equals(float,float,float)") RI(ab(a[1].f - a[2].f) <= a[3].f) NAT("Hel.Math.IsZero(float,float)") RI(ab(a[1].f) <= a[2].f) NAT("Hel.Math.Repeat(float,float)") RF(a[2].f > 0 ? a[1].f - flo(a[1].f / a[2].f) * a[2].f : 0) NAT("Hel.Math.Clamp(uint,uint,uint)") { a[0].w = a[1].w < a[2].w ? a[2].w : a[1].w > a[3].w ? a[3].w : a[1].w; }
 static f32 herm(f32 t) { t = t < 0 ? 0 : t > 1 ? 1 : t; return t; }
 NAT("Hel.InterpUtil.HermiteMaxToMin(float)") { f32 t_ = herm(a[1].f); RF(t_ * (2 - t_)) }      /* fast start, slow end */
 NAT("Hel.InterpUtil.HermiteMinToMax(float)") { f32 t_ = herm(a[1].f); RF(t_ * t_) }             /* slow start, fast end */
@@ -132,7 +139,7 @@ NAT("Mint.Array.clear()") { AR(0)->n = 0; }
 NAT("Mint.Array.add(register)") { Arr *r = AR(0); grow(r, r->n + 1); set_item(r, r->n++, a[1]); }
 NAT("Mint.Array.insert(int,register)") { Arr *r = AR(0); int i = a[1].i; grow(r, r->n + 1); for (int k = r->n * r->sz - 1; k >= i * r->sz; k--) r->d[k + r->sz] = r->d[k]; r->n++; set_item(r, i, a[2]); }
 NAT("Mint.Array.opIndexSet(int,register)") { Arr *r = AR(0); if (a[1].i < r->n) set_item(r, a[1].i, a[2]); }
-NAT("Mint.Array.opIndexGet(int)") { Arr *r = AR(1); int i = a[2].i; if (i < 0 || i >= r->n) { vm_logf("list place %d of %d", i, r->n); a[0].u = 0; vm_errors++; return; } u8 *p = r->d + i * r->sz; if (r->ref) { if (a[0].p) m_cpy(a[0].p, p, r->sz); } else if (r->sz == 8) a[0].u = *(u64 *)p; else a[0].u = *(u32 *)p; }
+NAT("Mint.Array.opIndexGet(int)") { Arr *r = AR(1); int i = a[2].i; if ((u64)r < 0x10000 || (u64)r >> 47) { static int n; if (n++ < 20) vm_logf("not a list, asked by %s", vm_from); a[0].u = 0; vm_errors++; return; } if (i < 0 || i >= r->n) { vm_logf("list place %d of %d", i, r->n); a[0].u = 0; vm_errors++; return; } u8 *p = r->d + i * r->sz; if (r->ref) { if (a[0].p) m_cpy(a[0].p, p, r->sz); } else if (r->sz == 8) a[0].u = *(u64 *)p; else a[0].u = *(u32 *)p; }
 NAT("Mint.Array.removeAtIndex(int)") { Arr *r = AR(0); int i = a[1].i; if (i < r->n) { m_cpy(r->d + i * r->sz, r->d + (i + 1) * r->sz, (r->n - i - 1) * r->sz); r->n--; } }
 NONE("Mint.VM.MonitorEnter(object)") NONE("Mint.VM.MonitorExit(object)")
 NAT("Mint.FixedString.readPtr()const") { a[0] = a[1]; }
@@ -141,7 +148,7 @@ NAT("Util.Decimal.this(int)") { *(f32 *)a[0].p = (f32)a[1].i; }
 NAT("Util.Decimal.opMul(float)const") { *(f32 *)a[0].p = *(f32 *)a[1].p * a[2].f; }
 /* random */
 NAT("Scn.Step.Core.Random.rand(int)") RI(a[2].i > 0 ? rnd() % a[2].w : 0)
-NAT("Scn.Step.Core.Random.rand(int,int)") RI(a[2].i + (i32)(a[3].i >= a[2].i ? rnd() % (u32)(a[3].i - a[2].i + 1) : 0))
+NAT("Scn.Step.Core.Random.rand(int,int)") RI(a[2].i + (i32)(a[3].i > a[2].i ? rnd() % (u32)(a[3].i - a[2].i) : 0))   /* the second number itself is never drawn */
 NAT("Scn.Step.Core.Random.randAF()") RF(rnf())
 NAT("Scn.Step.Core.Random.randNF()") RF(rnf() * 2 - 1)
 NAT("Scn.Step.Core.Random.randF(float,float)") RF(a[2].f + (a[3].f - a[2].f) * rnf())
@@ -213,7 +220,7 @@ typedef struct { char path[96], name[48]; f32 len; int loop; } AnimInfo; static 
 void sa_anims(const char *s, int n) { const char *e = s + n; while (s < e && nai < 700) { AnimInfo *q = &ai[nai]; int k = 0; while (s < e && *s != '\t') { if (k < 95) q->path[k++] = *s; s++; } q->path[k] = 0; s++; k = 0; while (s < e && *s != '\t') { if (k < 47) q->name[k++] = *s; s++; } q->name[k] = 0; s++; f32 v = 0; while (s < e && *s >= '0' && *s <= '9') v = v * 10 + *s++ - '0'; q->len = v; s++; q->loop = s < e && *s == '1'; while (s < e && *s != '\n') s++; s++; nai++; } }
 extern const char *vm_enum(const char *cls, int v);
 static void look(Obj *o) { char c[128]; cat(c, o->type, ".AnimKind", 128); const char *nme = vm_enum(c, o->anim); if (o->anim >= 0 && o->anim < 48 && o->aname[o->anim][0]) nme = o->aname[o->anim]; o->anim_len = 1; o->anim_loop = 0; cp(o->anim_name, nme, 64); if (!nme) return; AnimInfo *any = 0; for (int i = 0; i < nai; i++) if (s_eq(ai[i].name, nme) && (!o->anim_path[0] || s_eq(ai[i].path, o->anim_path) || s_eq(ai[i].path, o->model_path))) { any = &ai[i]; break; } if (any) { o->anim_len = any->len; o->anim_loop = any->loop; } else vm_logf("animation length not known: %s %s", o->anim_path, nme); }
-static void play(Obj *o, int k, f32 blend) { o->blend = blend; o->nplay++; o->anim = k; o->frame = 0; o->anim_end = 0; o->looped = 0; o->rate = 1; if (!o->hero) look(o); }
+static void hero_look(Obj *o); static void play(Obj *o, int k, f32 blend) { o->blend = blend; o->nplay++; o->anim = k; o->frame = 0; o->anim_end = 0; o->looped = 0; o->rate = 1; if (!o->hero) look(o); else hero_look(o); }
 NAT("GObj.Anim.play(int)") { play(O(0), a[1].i, 0); } NAT("GObj.Anim.play(int,float)") { play(O(0), a[1].i, NOBLEND a[2].f); }
 NAT("GObj.Anim.currentAnimEntryIndex()const") RI(O(1)->anim) NAT("GObj.Anim.frame()const") RF(O(1)->frame) NAT("GObj.Anim.totalFrame()const") RI(O(1)->anim_len) NAT("GObj.Anim.frameRate()const") RF(O(1)->rate)
 NAT("GObj.Anim.setFrame(float)") { O(0)->frame = a[1].f; O(0)->anim_end = 0; } NAT("GObj.Anim.setFrameRate(float)") { O(0)->rate = a[1].f; } NAT("GObj.Anim.isAnimEnd()const") RI(O(1)->anim_end) NAT("GObj.Anim.isAnimEnd(int)const") RI(a[2].i ? !O(1)->eye.on || O(1)->eye.end : O(1)->anim_end) NAT("GObj.Anim.isLooped()const") RI(O(1)->looped)
@@ -251,10 +258,10 @@ static void mat_forget(Obj *o) { for (int k = 0; k < nmv; k++) if (mv[k].o == o)
 /* health and collision */
 NAT("GObj.HitPoint.getMax()const") { *(f32 *)a[0].p = (f32)O(1)->hp_max; } NAT("GObj.HitPoint.isDead()const") RI(O(1)->hp <= 0) NAT("GObj.HitPoint.set(int)") { O(0)->hp = a[1].i; } NAT("GObj.HitPoint.resetMinLimit()") { O(0)->hp_min = 0; } NAT("GObj.HitPoint.setMinLimit(int)") { O(0)->hp_min = a[1].i; } NAT("GObj.HitPoint.get()const") { *(f32 *)a[0].p = (f32)O(1)->hp; } NAT("Util.Decimal.integerPart()const") RI((int)*(f32 *)a[1].p)
 NAT("Scn.Step.Chara.BodyCollStateCtrl.setInvincible(int,int)") { O(0)->invincible = a[2].i; }
-NAT("Scn.Step.OColl.BodyColl.setStateNormal()") { O(0)->body_hits = O(0)->body_attacks = 1; } NAT("Scn.Step.OColl.BodyColl.setStateHitOnly()") { O(0)->body_hits = 1; O(0)->body_attacks = 0; } NAT("Scn.Step.OColl.BodyColl.clearNode()") { O(0)->root.n = 0; }
+NAT("Scn.Step.OColl.BodyColl.setStateNormal()") { O(0)->body_hits = O(0)->body_attacks = 1; } NAT("Scn.Step.OColl.BodyColl.setStateHitOnly()") { O(0)->body_hits = 1; O(0)->body_attacks = 0; } NAT("Scn.Step.OColl.BodyColl.clearNode()") { O(0)->root.n = 0; O(0)->no_body = 1; }
 NAT("Scn.Step.OColl.Hit.setIsActive(bool)") { O(0)->body_hits = a[1].w; } NAT("Scn.Step.OColl.Attack.setIsActive(bool)") { O(0)->body_attacks = a[1].w; }
 NAT("OColl.NodeRecipe.Create(const ref Hel.Geo.Aabb3)") { *B3(0) = *B3(1); } static void add_box(Branch *b, Box3 *q) { if (b->n < 8) b->box[b->n++] = *q; b->active = 1; }
-NAT("Scn.Step.OColl.BodyColl.addNode(const ref OColl.NodeRecipe)") { add_box(&O(0)->root, a[1].p); }
+NAT("Scn.Step.OColl.BodyColl.addNode(const ref OColl.NodeRecipe)") { add_box(&O(0)->root, a[1].p); O(0)->no_body = 0; }
 NAT("Scn.Step.OColl.Attack.clearNodeAll()") { for (int i = 0; i < 8; i++) O(0)->atk[i].n = 0; } NAT("Scn.Step.OColl.Attack.attackDataRoot()") { a[0].p = &O(1)->root; } NAT("Scn.Step.OColl.Attack.attackDataRootDefault()") { a[0].p = &O(1)->root; } NONE("Scn.Step.OColl.Attack.resetAttackDataToDefault()") NONE("Scn.Step.OColl.Attack.resetBranchAttackData()")
 NAT("Scn.Step.OColl.Attack.branch(int)") { *(Branch **)a[0].p = &O(1)->atk[a[2].w & 7]; } NAT("Scn.Step.OColl.Hit.branch(int)") { *(Branch **)a[0].p = &O(1)->hit[a[2].w & 7]; O(1)->hit[a[2].w & 7].is_hit = 1; }
 #define BR(i) (*(Branch **)a[i].p)
@@ -262,7 +269,7 @@ NAT("Scn.Step.OColl.AttackBranchProxy.addNode(const ref OColl.NodeRecipe)") { ad
 NAT("Scn.Step.OColl.HitBranchProxy.addNode(const ref OColl.NodeRecipe)") { add_box(BR(0), a[1].p); } NAT("Scn.Step.OColl.HitBranchProxy.clearNode()") { BR(0)->n = 0; } NAT("Scn.Step.OColl.HitBranchProxy.hitData()") { a[0].p = BR(1); }
 #define BD ((Branch *)a[0].p)
 NAT("OColl.AttackData.setPower(int)") { BD->power = a[1].i; } NAT("OColl.AttackData.setBlowSpeed(float)") { BD->blow_speed = a[1].f; } NAT("OColl.AttackData.setBlowType(int)") { BD->blow_type = a[1].i; } NAT("OColl.AttackData.setBlowDuration(int)") { BD->blow_frames = a[1].i; } NAT("OColl.AttackData.setElement(uint)") { BD->elem = a[1].i; }
-NONE("OColl.AttackData.setBlowAngle(const ref Hel.Util.Angle,const ref Hel.Util.Angle)") NONE("OColl.AttackData.setDenudeLv(int)") NONE("OColl.AttackData.setEffectType(int)") NONE("OColl.AttackData.setGuardBreakRate(float)") NONE("OColl.AttackData.setInvincibleBreakLv(int)") NONE("OColl.AttackData.setTargetTeam(uint)") NONE("OColl.HitData.setDoNotRecordToAttackResult(bool)") NONE("OColl.HitData.setElement(int,uint,uint)") NONE("OColl.HitData.setResistLv(int)") NONE("OColl.CenterSpot.setIsIgnoringRoot(bool)")
+NONE("OColl.AttackData.setDenudeLv(int)") NONE("OColl.AttackData.setEffectType(int)") NONE("OColl.AttackData.setGuardBreakRate(float)") NONE("OColl.AttackData.setInvincibleBreakLv(int)") NONE("OColl.AttackData.setTargetTeam(uint)") NONE("OColl.HitData.setDoNotRecordToAttackResult(bool)") /* which attacks reach it: (element AND mask) compared with a value; ElementCmpOp 0 always, 1 equal, 2 not equal, 3 never */ NAT("OColl.HitData.setElement(int,uint,uint)") { Branch *b = a[0].p; b->e_op = a[1].i; b->e_mask = a[2].w; b->e_value = a[3].w; } NONE("OColl.HitData.setResistLv(int)") NONE("OColl.CenterSpot.setIsIgnoringRoot(bool)")
 NAT("Scn.Step.Chara.ObjCollReactor.setCustomEntryPointOnAttack(string)") { cp(O(0)->on_atk, a[1].p, 128); } NAT("Scn.Step.Chara.ObjCollReactor.setCustomEntryPointOnDamage(string)") { cp(O(0)->on_dmg, a[1].p, 128); } NONE("Scn.Step.Chara.ObjCollReactor.setIsPopCopySourceFromTinkleDamage(bool)") NAT("Scn.Step.Chara.ObjCollReactor.isUseHitEffect()const") RI(1)
 NAT("GObj.HitStop.setStop(int)") { O(0)->hitstop = a[1].i; } NAT("Scn.Step.CharaUtil.HitStop.setStop(int)") { O(0)->hitstop = a[1].i; } NAT("Scn.Step.CharaUtil.HitStop.resetStop()") { O(0)->hitstop = 0; }
 /* no signal is -1: 0 is a signal of its own (the vine dies on it, the tear ends) */
@@ -412,7 +419,7 @@ NAT("#08f098d3") { Obj *o = O(1); Box3 b = *B3(6); int n = 0; for (int i = 0; i 
 NAT("Scn.Step.CharaUtil.CaptureAttacker.setConstraintOffset(const ref Hel.Vector3)") { V3 q = *V(1); EACH(O(0)) h->cap_off = q; } NAT("Scn.Step.CharaUtil.CaptureAttacker.setSignal(uint)") { u32 q = a[1].w; EACH(O(0)) { h->cap_sig = q; if (q == 14) { ev(EV_CHEW, h, h->chewed ? 1 : 2, 0, 0, h->pos, 1); h->chewed = 1; } } }     /* AttackPower.ChewingFirst, AttackPower.Chewing */
 NAT("Scn.Step.CharaUtil.CaptureAttacker.releaseCapture()") { EACH(O(0)) { ev(EV_RELEASE, h, (int)(h - heroes), h->cap_sig, 0, h->pos, 1); h->captor = 0; h->chewed = 0; } } NAT("Scn.Step.CharaUtil.CaptureAttacker.resistPower()const") { f32 q = 0; EACH(O(1)) q += h->resist; RF(q) }
 NAT("Hel.Axis3.this(const ref Hel.Vector3,const ref Hel.Vector3,const ref Hel.Vector3)") { Ax3 x = {{*V(1), *V(2), *V(3)}}; *(Ax3 *)a[0].p = x; } NAT("#5014e3c4") { Ax3 x = {{*V(1), *V(2), *V(3)}}; *(Ax3 *)a[0].p = x; }
-NAT("Scn.Step.Chara.Obj.changeVariation(int)") { O(0)->variation = a[1].i; } NAT("Scn.Step.Chara.Obj.isAvailableScript()const") RI(1) ZERO("Scn.Step.CharaUtil.StateFlag.isValid()const")
+NAT("Scn.Step.Chara.Obj.changeVariation(int)") { O(0)->variation = a[1].i; } NAT("Scn.Step.Chara.Obj.isAvailableScript()const") RI(1)
 
 /* apples and cherries are drawn many at once: the scripts hand over one matrix per fruit and frame */
 NAT("App.PerformanceControllerUtil.IsNeedToUpdateForDraw()") RI(1)
@@ -429,7 +436,11 @@ NAT("Scn.Step.CharaUtil.ModelRotCtrlSet.calcRotMatrix(const ref Hel.Vector3)cons
 /* animations every enemy has: the shared list's name looked up in his own list */
 static int own_anim(Obj *o, int k) { const char *n = vm_enum("Scn.Step.Chara.CommonAnimKind", k); char c[128]; if (!n) return -1; cat(c, o->type, ".AnimKind", 128); for (int v = 0; v < 80; v++) { const char *m = vm_enum(c, v); if (m && s_eq(m, n)) return v; } return -1; }
 SELF("#17a37e83") NAT("#c9de016b") RI(own_anim(O(1), a[2].i) >= 0) NAT("#e1482fd7") RI(own_anim(O(1), a[2].i))
-NAT("Scn.Step.Chara.Whispywoods.Apple.Utility.AddInstance(Scn.Step.Chara.Obj,const ref Hel.Matrix34)") { m_cpy(O(0)->mtx, a[1].p, 48); O(0)->mtx_age = O(0)->age; O(0)->inst = 1; }
+NAT("Scn.Step.Chara.Whispywoods.Apple.Utility.AddInstance(Scn.Step.Chara.Obj,const ref Hel.Matrix34)") { m_cpy(O(0)->mtx, a[1].p, 48); O(0)->mtx_age = O(0)->age; O(0)->inst = 1; O(0)->mtx_sc = 1; }
+/* Yggy's saw blades are drawn as a group the same way: place, turn about the middle, size */
+NAT("Scn.Step.Chara.Whispywoods.Blado.Utility.ProcFixPosWhileInstancing(Scn.Step.Chara.Obj)") { Obj *o = O(0); V3 e[3], p = o->center; sa_turned(o, e); f32 q[3] = {p.x, p.y, p.z}, w[3] = {o->pos.x, o->pos.y, o->pos.z};
+    for (int i = 0; i < 3; i++) { f32 *x = (f32 *)&e[0]; for (int j = 0; j < 3; j++) o->mtx[i][j] = x[3 * j + i]; o->mtx[i][3] = w[i] + q[i] - (o->mtx[i][0] * q[0] + o->mtx[i][1] * q[1] + o->mtx[i][2] * q[2]); }
+    o->mtx_sc = o->scale * o->scale_model * o->scale_base; o->mtx_age = o->age; o->inst = 1; }
 static u64 holder[512];
 NAT("Scn.Step.Gimmick.ManagerHolder.managerObject()const") { for (int i = 0; i < 64; i++) holder[i] = (u64)&W; a[0].p = holder; } NONE("Scn.Step.Gimmick.ManagerHolder.createMaster(string)")
 
@@ -446,16 +457,16 @@ static int has(const char *s, const char *w) { for (; *s; s++) { int i = 0; whil
 static u64 nothing[512];
 static void g_part(Fiber *t, Reg *a) { if ((u8 *)a[0].p >= t->stk && (u8 *)a[0].p < t->stk + NSTK) return; a[0].p = nothing; }
 static void g_zero(Fiber *t, Reg *a) { a[0].u = 0; }
-static NativeFn guess(const char *n) {
+static NativeFn auto_(const char *n); static NativeFn guess(const char *n) {
     static const char *out[] = {"Kibidango", "HelperAI", "AIManager", "AIOrder", "App.", "Resident", "Ui.", "HelperGo", "ScoreManager", "Credit", "Hid.", "PauseCtrl", "BossHandicap", "GimmickReact", "Halftone", "InstancingShadow", "BillboardWalk", "Nururi", "PressDead", 0};
     const char *l = n; for (const char *p = n; *p && *p != '('; p++) if (*p == '.') l = p + 1; int q = (l[0] == 'i' && l[1] == 's') || (l[0] == 'h' && l[1] == 'a' && l[2] == 's') || (l[0] == 'c' && l[1] == 'a' && l[2] == 'n') || (l[0] == 'c' && l[1] == 'o' && l[2] == 'u');
-    for (int i = 0; out[i]; i++) if (has(n, out[i])) return q ? g_zero : g_part; return 0;
+    for (int i = 0; out[i]; i++) if (has(n, out[i])) return q ? g_zero : g_part; return auto_(n);
 }
 
 /* the fight's clock */
-static const char *skip[] = {"Scn.Step.Hero.HelperAI", "Scn.Step.Chara.HelperAI", "Scn.Step.Chara.KibidangoReact", "Scn.Step.CreditUtil", "Scn.Step.Hero.DemoUtil", 0};
-void sa_register(void) { vm_guess = guess; vm_skip = skip; for (const NatRec *r = &nat_first; r < &nat_last; r++) if (r->n) vm_native(r->n, r->f); static const struct { const char *n; int o; } FD[] = {{"Hel.Vector2.x", 0}, {"Hel.Vector2.y", 4}, {"Hel.Vector2i.x", 0}, {"Hel.Vector2i.y", 4}, {"Hel.Vector3.x", 0}, {"Hel.Vector3.y", 4}, {"Hel.Vector3.z", 8}, {"Hel.Axis3.left", 0}, {"Hel.Axis3.up", 12}, {"Hel.Axis3.front", 24}, {"#df896231", 0}, {"#80524450", 4}, {"#409457c6", 100}, {"#4d0e516a", 104}, {"#049f2d42", 96}};
-    for (int i = 0; i < 15; i++) vm_field(FD[i].n, FD[i].o); if (!W.seed) W.seed = 12345; W.cam_height = 12; }
+static const char *skip[] = {"Scn.Step.Hero.HelperAI", "Scn.Step.Chara.HelperAI", "Scn.Step.Chara.KibidangoReact", "Scn.Step.CreditUtil", "Scn.Step.Hero.DemoUtil", "Scn.Step.Hero.FriendCopy", 0};
+void sa_register(void) { vm_guess = guess; vm_skip = skip; for (const NatRec *r = &nat_first; r < &nat_last; r++) if (r->n) vm_native(r->n, r->f); static const struct { const char *n; int o; } FD[] = {{"Hel.Vector2.x", 0}, {"Hel.Vector2.y", 4}, {"Hel.Vector2i.x", 0}, {"Hel.Vector2i.y", 4}, {"Hel.Vector3.x", 0}, {"Hel.Vector3.y", 4}, {"Hel.Vector3.z", 8}, {"Hel.Axis3.left", 0}, {"Hel.Axis3.up", 12}, {"Hel.Axis3.front", 24}, {"#663ac8f0", 4}, {"#df896231", 0}, {"#80524450", 4}, {"#78a7cfd7", 12}, {"#7ba9fb4c", 0}, {"#3e4a104f", 0}, {"#332b741d", 0}, {"#bf6702a3", 4}, {"#409457c6", 100}, {"#4d0e516a", 104}, {"#049f2d42", 96}};
+    for (int i = 0; i < (int)(sizeof FD / sizeof *FD); i++) vm_field(FD[i].n, FD[i].o); if (!W.seed) W.seed = 12345; W.cam_height = 12; }
 static void method(void *self, const char *cls, const char *fn, Reg x, int n) { Fn *f = vm_fn(cls, fn); if (!f) return; Reg a[2] = {{.p = self}, x}; vm_call(f, n, a); }
 static void st(Obj *o, const char *fn) { if (o->state[0]) method(o->sbuf[o->cur], o->state, fn, (Reg){0}, 1); }
 static void change(Obj *o) { int guard = 0; while (o->has_next && guard++ < 8) { o->has_next = 0; char nx[128]; cp(nx, o->next, 128); st(o, "onEnd()"); if (o->has_next) continue; o->cur ^= 1; cp(o->state, nx, 128); o->state_age = 0; o->brain_on = 0; if (o->custom) method(o->custom, o->custom_cls, "onStateChanged()", (Reg){0}, 1); st(o, "onStart()"); } }
@@ -485,15 +496,18 @@ static void step(Obj *o) {
 /* a player in the hands of one of his scripts (thrown into the sky): Star Allies' own state for the player, run here */
 NAT("Scn.Step.Hero.DemoCtrl.setSpecialState(string)") { Obj *h = O(0); char c[160], fn[96]; cp(c, a[1].p, 160); int e = 0; while (c[e] && c[e] != '(') e++; int k = e; while (k && c[k] != '.') k--; cp(fn, c + k + 1, 96); c[k] = 0; Fn *f = vm_fn(c, fn); vm_logf("player state %s %s%s", c, fn, f ? "" : " NOT FOUND"); if (!f || h->hp <= 0) return; Reg r = {.p = h}; vm_call(f, 1, &r); }
 NONE("Scn.Step.Hero.DemoManager.unsetSpecialState()") NONE("Scn.Step.Hero.DemoManager.requestCancelUncommonMove()")
-static void hero_done(Obj *o) { o->next[0] = 0; o->has_next = 1; }
+static int own_hero(Obj *o); static void own_run(Obj *o, const char *c, const char *f); static void hero_done(Obj *o) { if (own_hero(o)) { own_run(o, "Scn.Step.Hero.StateUtil", "ChangeStateWaitOrFall(Scn.Step.Hero.Obj)"); return; } o->next[0] = 0; o->has_next = 1; }
 NAT("Scn.Step.Hero.StateUtil.ChangeStateWaitOrFall(Scn.Step.Hero.Obj)") { hero_done(O(0)); } NAT("Scn.Step.Hero.StateUtil.void ChangeStateWaitOrFall(Scn.Step.Hero.Obj)") { hero_done(O(0)); }
-NONE("Scn.Step.Hero.MoveUtil.DefaultBrake(Scn.Step.Hero.Obj)") NONE("Scn.Step.Hero.MoveUtil.void DefaultBrake(Scn.Step.Hero.Obj)") NONE("Scn.Step.Hero.Script.startExt(string)") NONE("Scn.Step.Hero.MapColl.setIsValid(bool)") NONE("Scn.Step.Hero.WorldCage.setIsValid(bool)") NONE("Scn.Step.Hero.GimmickReactCtrl.setIsValid(bool)") NONE("Scn.Step.Hero.ItemCatcher.setIsValid(bool)") NONE("Scn.Step.Hero.Invincible.setDemoState()") NONE("Scn.Step.Hero.SubAnimCtrl.clear(int)") NONE("Scn.Step.Hero.PlayerNumberCtrl.appearOnce()") SELF("Scn.Step.Hero.SECtrl.getLabel(int)const")
-static void hero_step(Obj *o) { if (!o->live || (!o->state[0] && !o->has_next)) return; if (o->hitstop > 0) { o->hitstop--; return; } change(o); if (!o->state[0]) return; st(o, "procAnim()"); change(o); if (!o->state[0]) return; st(o, "procMove()"); o->land = !o->placed && o->pos.y <= W.ground + .05f; st(o, "procFixPos()"); }
+static int own_hero(Obj *o); static void own_run(Obj *o, const char *c, const char *f) { Fn *g = vm_fn(c, f); Reg r = {.p = o}; if (g) vm_call(g, 1, &r); }      /* a Star Allies player runs the script itself */
+#define BRAKE { if (own_hero(O(0))) own_run(O(0), "Scn.Step.Hero.MoveUtil", "DefaultBrake(Scn.Step.Hero.Obj)"); }
+NAT("Scn.Step.Hero.MoveUtil.DefaultBrake(Scn.Step.Hero.Obj)") BRAKE NAT("Scn.Step.Hero.MoveUtil.void DefaultBrake(Scn.Step.Hero.Obj)") BRAKE NONE("Scn.Step.Hero.Script.startExt(string)") NAT("Scn.Step.Hero.MapColl.setIsValid(bool)") { O(0)->use_map = a[1].w != 0; } NONE("Scn.Step.Hero.WorldCage.setIsValid(bool)") NONE("Scn.Step.Hero.GimmickReactCtrl.setIsValid(bool)") NONE("Scn.Step.Hero.ItemCatcher.setIsValid(bool)") NONE("Scn.Step.Hero.Invincible.setDemoState()") NONE("Scn.Step.Hero.PlayerNumberCtrl.appearOnce()")
+static void hx_step_of(Obj *o); static int revived_(Obj *o); static void hero_step(Obj *o) { if (o->has_next && !own_hero(o) && has(o->next, "Damage.StateReviveHelper2")) { o->has_next = 0; if (revived_(o)) return; } if (own_hero(o)) { if (o->live) hx_step_of(o); return; } if (!o->live || (!o->state[0] && !o->has_next)) return; if (o->hitstop > 0) { o->hitstop--; return; } change(o); if (!o->state[0]) return; st(o, "procAnim()"); change(o); if (!o->state[0]) return; st(o, "procMove()"); o->land = !o->placed && o->pos.y <= W.ground + .05f; st(o, "procFixPos()"); }
 static int sp_cat, sp_kind; static V3 sp_target;
+static void ht_new(Obj *o);
 Obj *sa_spawn(const char *type, const char *minit, int variation, int model_kind, V3 pos, int right) {
     Obj *o = 0; for (int i = 0; i < 96; i++) if (!pool_o[i].live) { o = &pool_o[i]; break; } if (!o) return 0;
     Fiber *s = o->sf, *b = o->bf, *sh = o->shf, *ff = o->flash.f; mat_forget(o); m_set(o, 0, sizeof *o); o->sf = s; o->bf = b; o->shf = sh; o->flash.f = ff; o->dead_quake = -1; if (sh) sh->live = 0; if (s) s->live = 0; if (b) b->live = 0; cp(o->type, type, 96); o->live = 1; o->id = ++next_id; o->category = sp_cat; o->kind = sp_kind; o->target_at = sp_target; o->variation = variation; o->model_kind = model_kind; o->pos = o->base = pos; o->right = right; o->hp = o->hp_max = 1; o->visible = 1; o->scale = o->scale_base = o->scale_model = o->scale_state = 1; o->rate = 1; o->use_map = 1; o->body_hits = o->body_attacks = 1; o->radius = .5f; o->air = 1; o->anim_len = 1; o->signal = 0xffffffffu;
-    for (int i = 0; i < 4; i++) o->fx[i] = (Fx){o, i}; o->rh.o = o->rv.o = o->rd.o = o->rha.o = o;
+    for (int i = 0; i < 4; i++) o->fx[i] = (Fx){o, i}; o->rh.o = o->rv.o = o->rd.o = o->rha.o = o; ht_new(o);
     char c[128]; Reg r = {.p = o}; Reg md[2] = {{.p = o}, {.p = &W}}; char g[128]; cat(c, type, ".ModelDesc", 128); cat(g, "Init", minit ? minit : "", 60); cat(g, g, "(Scn.Step.CharaUtil.ModelDesc,Scn.Step.Component)", 128); Fn *f = vm_fn(c, g); if (f) vm_call(f, 2, md); else vm_logf("no model setup for %s %s", type, g);
     cat(c, type, ".Setting", 128); f = vm_fn(c, "Init(Scn.Step.Chara.SettingData)"); if (f) vm_call(f, 1, &r); f = vm_fn(c, "InitAfterCreateModule(Scn.Step.Chara.Obj)"); if (f) vm_call(f, 1, &r);
     cat(c, type, ".Brain", 128); run_named(o, &o->bf, vm_fn(c, "Exec(Scn.Step.Chara.Obj)") ? c : "", "Exec(Scn.Step.Chara.Obj)");
@@ -516,4 +530,10 @@ static void camera(void) {
 void sp_set(int c, int k, V3 t) { sp_cat = c; sp_kind = k; sp_target = t; }
 /* a new fight: nothing of the last one stays */
 void sa_reset(void) { for (int i = 0; i < 96; i++) pool_o[i].live = 0; for (int i = 0; i < 8; i++) quakes[i].live = 0, winds[i].used = 0; land_n = 0; land_off = 1; land_at = (V2){0, 0}; u8 *w = (u8 *)&W; for (u64 i = 0; i < sizeof W; i++) w[i] = 0; }
-void sa_frame(void) { W.nev = 0; if (W.white > 0) { W.white -= W.white_down; if (W.white < 0) W.white = 0; } if (W.blur && ++W.blur > 150) W.blur = 0; if (W.stop > 0) { W.stop--; shake(); return; } W.frame++; for (int i = 0; i < 96; i++) if (pool_o[i].live) { step(&pool_o[i]); if (pool_o[i].dying || (i && (pool_o[i].pos.x < W.left - 3 || pool_o[i].pos.x > W.right + 6 || pool_o[i].pos.y < W.ground - 6))) pool_o[i].live = 0; } for (int i = 0; i < nhero; i++) hero_step(&heroes[i]); camera(); shake(); }
+static int rv_act[4]; void sa_frame(void) { W.nev = 0; if (W.white > 0) { W.white -= W.white_down; if (W.white < 0) W.white = 0; } if (W.blur && ++W.blur > 150) W.blur = 0; if (W.stop > 0) { W.stop--; shake(); return; } W.frame++; for (int i = 0; i < 96; i++) if (pool_o[i].live) { step(&pool_o[i]); if (pool_o[i].dying || (i && (pool_o[i].pos.x < W.left - 3 || pool_o[i].pos.x > W.right + 6 || pool_o[i].pos.y < W.ground - 6))) pool_o[i].live = 0; } for (int i = 0; i < 4; i++) rv_act[i] = 0; for (int i = 0; i < nhero; i++) hero_step(&heroes[i]); camera(); shake(); }
+
+#include "hero_host.c"
+#include "heart.c"
+static void ht_new(Obj *o); static int own_hero(Obj *o) { return o >= heroes && o < heroes + 4 && hxs[o - heroes].on; } static void hx_step_of(Obj *o) { hx_step(&hxs[o - heroes]); } static int revived_(Obj *o) { hx_up[o - heroes] = 1; return 1; }
+static int is_obj(void *o) { u8 *p = o; if (p >= (u8 *)pool_o && p < (u8 *)(pool_o + 96)) return (p - (u8 *)pool_o) % sizeof(Obj) == 0; if (p >= (u8 *)heroes && p < (u8 *)(heroes + 4)) return (p - (u8 *)heroes) % sizeof(Obj) == 0;
+    for (int i = 0; i < 4; i++) { for (int k = 0; k < 2; k++) if (p == (u8 *)&hxs[i].attack[k]) return 1; for (int k = 0; k < 5; k++) if (p == (u8 *)&hxs[i].gear[k]) return 1; } return 0; }

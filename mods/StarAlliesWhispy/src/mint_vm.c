@@ -166,6 +166,7 @@ int vm_run(Fiber *t) {
         case 0x27: { Reg c = {0}; c.f = -r[x].f; r[z] = c; break; }
         case 0x28: I2(a.i < b.i) case 0x29: I2(a.i <= b.i) case 0x2a: I2(a.w < b.w) case 0x2b: I2(a.w <= b.w) case 0x2c: I2(a.i == b.i) case 0x2d: I2(a.i != b.i)
         case 0x2e: I2(a.f < b.f) case 0x2f: I2(a.f <= b.f) case 0x30: I2(a.f == b.f) case 0x31: I2(a.f != b.f)
+        case 0x32: { Reg c = {0}; c.w = r[x].i < 0; r[z] = c; break; } case 0x33: { Reg c = {0}; c.w = r[x].i <= 0; r[z] = c; break; }      /* what opCmp answered: smaller, smaller or equal */
         case 0x34: I2(!a.w == !b.w) case 0x35: I2(!a.w != !b.w) case 0x36: I2(a.u == b.u) case 0x37: I2(a.u != b.u)
         case 0x38: I2(s_eq(x < 128 ? a.p : (void *)(m->sdata + (x - 128) * 4), y < 128 ? b.p : (void *)(m->sdata + (y - 128) * 4)))
         case 0x39: I2(!s_eq(x < 128 ? a.p : (void *)(m->sdata + (x - 128) * 4), y < 128 ? b.p : (void *)(m->sdata + (y - 128) * 4)))

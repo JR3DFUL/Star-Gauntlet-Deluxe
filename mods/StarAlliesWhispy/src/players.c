@@ -1,3 +1,4 @@
+static int own_(int i);
 /* up to four players. The functions that deal with one of them work on `who`; each() goes through all */
 #define ME (&heroes[who])
 static void each(void (*f)(Ctx *), Ctx *c) { for (who = 0; who < nhero; who++) f(c); who = 0; }
@@ -11,7 +12,7 @@ static int fallen_(u64 h) { u64 d = peek(h + 624); return d ? AT(d, 8, u8) : 0; 
    the place it sets, the turning, and for as long as it lasts no controls and no harm. The way down is the game's own fall */
 static int thrown[4];
 static void throw_(Ctx *c) {
-    u64 h = hero_(); Obj *o = ME; if (!h) return; if (frames_ < 5) thrown[who] = 0; int on = o->state[0] != 0;
+    u64 h = hero_(); Obj *o = ME; if (!h || own_(who)) return; if (frames_ < 5) thrown[who] = 0; int on = o->state[0] != 0;
     if (on && (fallen_(h) || o->hp <= 0 || down[who].on)) { o->state[0] = 0; on = 0; }
     if (!on && !thrown[who]) return; u64 m = peek(peek(h + 304) + 24); f32 *l = &AT(AT(h, 264, u64), 32, f32), *r = m ? &AT(m, 5784, f32) : 0;
     if (on && !thrown[who]) { thrown[who] = 1; safe_(c, h, 1); call(c, F_FALL, 1, (u64[]){h}); api->log("star: %d player %d is thrown up, from %d %d\n", frames_, who + 1, m_(o->pos.x), m_(o->pos.y)); }
@@ -28,14 +29,15 @@ static void dead_check(Ctx *c, void *u) { (void)u; idle++; u64 d = c->x[0], h = 
     if (whispy && whispy->hp <= 0) { AT(AT(h, 592, u64), 0, int) = 1; return; }      /* nobody falls any more once he is beaten */
     if (!down[i].on) { if (!standing()) { orig_dead(c); return; } down[i].on = 1; down[i].left = i ? 1200 : 720; down[i].charge = 0; down[i].fresh = 1; api->log("star: %d player %d falls, %d others stand\n", frames_, i + 1, standing()); } }
 static int won_(void) { return whispy && whispy->hp <= 0; }
-static void helped(Ctx *c, u64 h, struct Down *q) { AT(AT(h, 592, u64), 0, int) = 1; ME->hp = 1; q->on = 0; safe_(c, h, 0); call(c, F_SHIELD, 2, (u64[]){peek(h + 560), 120}); controls(h, 1); }
+/* half his health, as StateCureHelper gives it */
+static void helped(Ctx *c, u64 h, struct Down *q) { int n = (AT(AT(h, 592, u64), 4, int) + 1) / 2; if (own_(who)) { ME->hp = (ME->hp_max + 1) / 2; hx_run(who, "Scn.Step.Hero.Damage.StateReviveHelper2", "ChangeState(Scn.Step.Hero.Obj)"); } else ME->hp = n; AT(AT(h, 592, u64), 0, int) = n; hx_down[who] = hx_up[who] = 0; if (own_(who)) { q->on = 0; return; } q->on = 0; safe_(c, h, 0); call(c, F_SHIELD, 2, (u64[]){peek(h + 560), 120}); controls(h, 1); }
 static void fallen(Ctx *c) {
     u64 h = hero_(); if (frames_ < 5) { down[who] = (struct Down){0}; return; } struct Down *q = &down[who]; if (!q->on || !h) return; Obj *o = ME;
-    if (q->fresh) { q->fresh = 0; safe_(c, h, 1); }
+    if (q->fresh) { q->fresh = 0; safe_(c, h, 1); hx_down[who] = 1; hx_up[who] = 0; if (own_(who)) hx_run(who, "Scn.Step.Hero.DeadCheck", "ChangeStateDeadRevivable(Scn.Step.Hero.Obj)"); }
     if (fallen_(h)) { q->on = q->over = 0; return; }
     if (won_()) { if (!q->over) { helped(c, h, q); api->log("star: %d player %d gets up, the boss is beaten\n", frames_, who + 1); } return; }
-    if (q->over) return; controls(h, 0); pose(c, h, 116);      /* Faint */
-    int by = -1; for (int i = 0; i < nhero; i++) { u64 f = player_(i); if (i == who || !f || down[i].on || heroes[i].captor || heroes[i].air || heroes[i].hp <= 0) continue; f32 x = heroes[i].pos.x - o->pos.x, y = heroes[i].pos.y - o->pos.y, far = q->charge ? 3 : 2; if (x * x + y * y < far * far && AT(peek(f + 400), 268, u32) & 0x400) by = i; }
-    if (by >= 0) { if (q->left < 240) q->left = 240; q->charge++; } else { q->charge = 0; q->left--; }
-    if (q->charge >= REVIVE) { helped(c, h, q); api->log("star: %d player %d is helped up by %d\n", frames_, who + 1, by + 1); return; }
-    if (q->left <= 0 || !standing()) { q->over = 1; safe_(c, h, 0); controls(h, 1); api->log("star: %d player %d is lost%s\n", frames_, who + 1, q->left <= 0 ? ", time is up" : ", nobody stands"); } }
+    if (q->over) return; controls(h, 0); if (!own_(who)) pose(c, h, 116);      /* Faint */
+    int by = -1; for (int i = 0; i < nhero; i++) { u64 f = player_(i); if (i == who || !f || down[i].on || heroes[i].captor || heroes[i].air || heroes[i].hp <= 0) continue; f32 x = heroes[i].pos.x - o->pos.x, y = heroes[i].pos.y - o->pos.y, far = q->charge ? 3 : 2; if (x * x + y * y < far * far && (own_(i) ? has(heroes[i].state, "StateCureHelper") : (AT(peek(f + 400), 268, u32) & 0x400) != 0)) by = i; }
+    if (by >= 0) { if (q->left < 240) q->left = 240; q->charge++; } else { q->charge = 0; q->left--; } hxs[who].charge[7].max = REVIVE; if (!own_(who) || by < 0 || !own_(by)) hxs[who].charge[7].v = q->charge;
+    if (hx_up[who] || (q->charge >= REVIVE && !own_(by))) { helped(c, h, q); api->log("star: %d player %d is helped up by %d\n", frames_, who + 1, by + 1); return; }
+    if (q->left <= 0 || !standing()) { q->over = 1; hx_down[who] = 0; safe_(c, h, 0); controls(h, 1); api->log("star: %d player %d is lost%s\n", frames_, who + 1, q->left <= 0 ? ", time is up" : ", nobody stands"); } }

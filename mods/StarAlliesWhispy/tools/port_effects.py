@@ -12,7 +12,8 @@ def pack(d):
     """as Deluxe packs its effect files: the unpacked size, then an lz4 frame of independent 1 MB blocks (its model files use zstd)"""
     return struct.pack('<I', len(d)) + lz4.frame.compress(d, compression_level=9, block_size=lz4.frame.BLOCKSIZE_MAX1MB, block_linked=False, content_checksum=False, store_size=False)
 N = 0xffffffff; U = lambda d, f, o: struct.unpack_from('<' + f, d, o); P = struct.pack_into
-SHELL = r'ptcl\Step\Chara\KirbyFighter.ptcl.cmp'; SHAPES = r'ptcl\Step\Chara\KirbyCommon.ptcl.cmp'
+SHELL = r'ptcl\Step\Chara\KirbyFighter.ptcl.cmp'; BIG = r'ptcl\Step\Chara\Mahoroa.ptcl.cmp';       # BIG has room for 276 shaders
+SHAPES = r'ptcl\Step\Chara\KirbyCommon.ptcl.cmp'
 BLOCKS = ('emitter_option', 'View', 'Dynamic', 'Static', 'Field', 'Reserved', 'Plugin')
 
 
@@ -147,7 +148,7 @@ ANIM = {'FRND': (18,), 'FRN1': (7,), 'FMAG': (8,), 'FCOV': (8,), 'FSPN': (6, 43)
 SAME = ('EAA0', 'EAA1', 'EAC0', 'EAC1', 'EAER', 'EAES', 'EAET', 'EAGV', 'EAOV', 'EASL', 'EASS', 'EATR', 'EP01', 'FCLN', 'FCOL')
 # CADP names the small model a particle is drawn with; these have another place or name in Deluxe (Leaf.bfres is made by port_fxmodels.py)
 MODEL = {b'Step/Effect/EffectPrimitives/NW4F/Leaf/TopL.fmdb': b'Step/Effect/EffectPrimitives/NW4F/Leaf/Leaf01.fmdb', b'Common/ParticlePointLight/NW4F/TopL.fmdb': b'Step/Effect/Common/NW4F/ParticlePointLight/TopL.fmdb'}
-SIZE = {'FRND': 212, 'FRN1': 168, 'FMAG': 180, 'FCOV': 172, 'FSPN': 316, 'CADP': 1040, 'EP04': 76}
+SIZE = {'FRND': 212, 'FRN1': 168, 'FMAG': 180, 'FCOV': 172, 'FSPN': 316, 'CADP': 1040, 'EP04': 76, 'EP02': 84}
 def part(m, b):
     if m in SAME: return b
     w = [b[i:i + 4] for i in range(0, len(b), 4)]; z = bytes(4)
@@ -159,6 +160,7 @@ def part(m, b):
             if t in MODEL: w[i:i + 32] = [MODEL[t].ljust(128, b'\0')[k:k + 4] for k in range(0, 128, 4)]
         w = w[:1] + [z, z] + w[1:]
     elif m == 'EP04': assert w[19] == z; w = w[:19]
+    elif m == 'EP02': w = w[:11] + [z, z] + w[11:]                       # the ribbon: Deluxe knows two settings more, 0 in its own files
     else: raise ValueError('no rule for the part ' + m)
     r = b''.join(w); r += bytes(max(0, SIZE[m] - len(r))); assert len(r) == SIZE[m], (m, len(r)); return r
 
@@ -209,7 +211,7 @@ def convert(d, romfs, names=None):
         mine = ids(d, T['G3PR'][1] + 0x20); r = mine + [x for x in ids(k, g[1] + 0x20)[len(mine):] if x[:8] not in {y[:8] for y in mine}]; own = len(ids(k, g[1] + 0x20)); i = 0
         while len(r) < own: i += 1; r.append(struct.pack('<QI', 0x5A110000 + i, 8) + bytes(8))        # shapes nobody asks for keep an entry
         e = b''.join(x[:8] + struct.pack('<I', len(x) + 4 if j < len(r) - 1 else 0) + x[8:] for j, x in enumerate(r)); block('G3PR', sec('G3NT', len(e), N, 0x20 + len(e), N, 0x20, 0) + e, fr, 1)
-    k = load(SHELL); g = next(t for t in fx.top(k) if t[0] == 'GRSN'); arc, ns, log = archive(body('GRSN'), k[g[1] + g[3]:g[1] + g[3] + g[2]]); block('GRSN', b'', arc, 0, True)
+    k = load(SHELL if len(bnsh.variations(bytearray(body('GRSN')))) <= 125 else BIG); g = next(t for t in fx.top(k) if t[0] == 'GRSN'); arc, ns, log = archive(body('GRSN'), k[g[1] + g[3]:g[1] + g[3] + g[2]]); block('GRSN', b'', arc, 0, True)
     P('<I', out, 0x1c, len(out)); return bytes(out), info, ns, log
 
 

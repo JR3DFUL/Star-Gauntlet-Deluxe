@@ -5,11 +5,11 @@ static void carried_ground(Ctx *c) {
     (void)c;
     u64 h = hero_(); Obj *o = ME; static int was_[4];
 #define was was_[who]
-    if (!h || land_off || o->captor || o->state[0]) { was = 0; return; }
-    f32 *l = &AT(AT(h, 264, u64), 32, f32), x = l[0] + OX, y = l[1] + OY, lo = 1e9f, hi = -1e9f;
+    if (!h || land_off || o->captor || (own_(who) ? !o->use_map : o->state[0] != 0)) { was = 0; return; }
+    f32 *l = &AT(AT(h, 264, u64), 32, f32), x = own_(who) ? o->pos.x : l[0] + OX, y = own_(who) ? o->pos.y : l[1] + OY, lo = 1e9f, hi = -1e9f;
     for (int i = 0; i < land_n; i++) { f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
     lo -= .5f; hi += .5f; if (x <= lo || x >= hi) { was = 0; return; }
-    int left = x - lo < hi - x || hi > W.right - .5f; if (lo < W.left + .5f) left = 0; f32 to = left ? lo : hi; l[0] = to - OX;
+    int left = x - lo < hi - x || hi > W.right - .5f; if (lo < W.left + .5f) left = 0; f32 to = left ? lo : hi; l[0] = to - OX; if (own_(who)) { o->pos.x = to; o->wall = 1; if ((o->vel.x > 0) == left) o->vel.x = 0; }
     static int n; if (!was && n++ < 40) api->log("star: %d trunk keeps Kirby out, %d to %d\n", frames_, m_(x), m_(to)); was = 1; }
 #undef was
 
@@ -34,7 +34,9 @@ static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && 
 static void ability_log(void) { static int lastk = -1, n; if (frames_ < 2) lastk = -1; u64 h = hero_(), a = h ? peek(h + 544) : 0; if (!a) return; int kind = (int)peek(a + 48); if (kind != lastk && n++ < 200) api->log("star: %d Kirby's ability is %d\n", frames_, kind); lastk = kind; }
 
 /* where his bones really are, from the picture as it was last drawn (numbers: his script's, then the ported model's) */
+static int friend_node(Obj *o, const char *name, V3 *out);
 static void real_node(Obj *o, int index, const char *name, V3 *out) {
+    if (friend_node(o, name, out)) return;
     if (o != whispy) return; static const int map[][2] = {{7, 16}, {13, 20}}; int b = -1; for (int i = 0; i < 2; i++) if (map[i][0] == index) b = map[i][1]; if (b < 0) return;
     for (int i = 0; i < 96; i++) if (pic[i].id == o->id && pic[i].model && !pic[i].bad) { u64 mt = peek(peek(pic[i].model + 48 + 248) + 32); if (!mt) return; V3 p; u64 got = 0;
         if (!ReadProcessMemory((void *)-1, (void *)(mt + 64 * b + 48), &p, 12, &got) || got != 12) return; p.x += OX; p.y += OY; f32 dx = p.x - o->pos.x, dy = p.y - o->pos.y;

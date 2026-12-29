@@ -27,7 +27,7 @@ static void light_step(void) {
     for (int i = 0; i < 6; i++) if (la[i].live) {
         const f32 *t = zones + la[i].zone * 39 + (i >> 1) * 13 + (i & 1 ? 6 : 0); f32 v[7], k = (f32)++la[i].f / la[i].total; int n = i & 1 ? 7 : 6; if (k > 1) k = 1;
         for (int j = 0; j < n; j++) v[j] = la[i].from[j] + (t[j] - la[i].from[j]) * k; light_write(s[0], i, v); light_write(s[1], i, v);
-        if (la[i].f >= la[i].total) { la[i].live = 0; if (i == 3) { f32 *b = &AT(AT(AT(AT(light_manager(), 32, u64), 24, u64), 2424, u64), 584, f32); api->log("star: land light now %d %d %d, the picture gets %d %d %d\n", (int)(v[0] * v[3] * 1000), (int)(v[1] * v[3] * 1000), (int)(v[2] * v[3] * 1000), (int)(b[0] * 1000), (int)(b[1] * 1000), (int)(b[2] * 1000)); } if (la[i].n) light_go(i, la[i].n); }
+        if (la[i].f >= la[i].total) { la[i].live = 0; if (i == 3) { api->log("star: land light now %d %d %d\n", (int)(v[0] * v[3] * 1000), (int)(v[1] * v[3] * 1000), (int)(v[2] * v[3] * 1000)); } if (la[i].n) light_go(i, la[i].n); }
     }
 }
 static void light_start(void) { int n = 0; if (!zones) { zones = (f32 *)slurp("C:\\Games\\StarAllies\\fight\\light.bin", &n); if (n != 624) zones = 0; } lit = 0; for (int i = 0; i < 6; i++) la[i].live = 0; api->log("star: lights %d\n", zones != 0); }

@@ -5,7 +5,7 @@ typedef struct { f32 x, y, z; } V3; typedef struct { f32 x, y; } V2; typedef str
 typedef struct Obj Obj;
 typedef struct { Obj *o; f32 rate, cur, target; f32 rate0, target0; } Rot;
 typedef struct { Obj *o; int kind; } Fx;
-typedef struct { Obj *o; int is_hit, n, active; Box3 box[8]; int power; f32 blow_speed; int blow_type, blow_frames, elem; } Branch;
+typedef struct { Obj *o; int is_hit, n, active; Box3 box[8]; int power; f32 blow_speed; int blow_type, blow_frames, elem; int serial, stop1, stop2, set; f32 angle, angle_r; int e_op; u32 e_mask, e_value; } Branch;
 #define NSCRIPT 80
 struct Obj {
     int hero, live, dying; char type[96];             /* "Scn.Step.Chara.Whispywoods.AirBall" */
@@ -16,9 +16,9 @@ struct Obj {
     char scr[NSCRIPT][128]; char aname[48][32]; Fiber *sf, *bf; int script; int brain_on; char brain[64];
     int anim; f32 frame, rate; int anim_end, looped; int sub[4]; f32 anim_len; int anim_loop;
     Rot rh, rd, rv, rha; Fx fx[4]; f32 scale_base, scale_model, scale_state, scale; int visible;
-    Branch atk[8], hit[8], root; int body_hits, body_attacks; char on_dmg[128], on_atk[128];
+    Branch atk[8], hit[8], root; int body_hits, body_attacks, no_body; char on_dmg[128], on_atk[128];
     void *custom; char custom_cls[128]; int trig[16]; u32 signal; int angry, angry_hp; f32 angry_rate; char angry_fn[128];
-    int hitstop, sf_new, placed, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow, nururi; V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age;
+    int hitstop, sf_new, placed, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow, nururi; V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age; f32 mtx_sc;
     int can_capture, vac_res, vac_off, anim_mem, sub_slots, nplay; f32 blend; char anim_name[64], entry[32];                         /* what is played, which model of the file */
     struct { int elem, blow, stop, power; V3 at; } dmg; int hurt_wait;      /* the last hit taken */
     V3 shk, shdir; Fiber *shf;                        /* shaken by a hit: his ShakeScript */
