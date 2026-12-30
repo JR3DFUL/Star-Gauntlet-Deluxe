@@ -111,7 +111,7 @@ static int make(Ctx *c, Pic *p, Obj *o) {
     if (!dee && has(o->type, "Waddledee")) dee = 1, fm = cast[0].model, fa = cast[0].motion, fn = cast[0].pool; if (!dee && has(o->type, "Gordo")) dee = 1, fm = "Step/Chara/StarGordo/Model", fa = "Step/Chara/StarGordo/Motion", fn = "GordoFolk"; if (dee) cp(p->pre, "SA_", 32); if (own || dee) { cp(file, dee ? fm : "Step/Chara/WhispyWoods/Model", 96); cp(name, "TopL", 32); } else { cp(file, star_item ? "Step/Chara/StarItems/Model" : "Step/Weapon/Whispy/Breath/Model", 96); cp(name, tail(o->model_path), 32); if (has(o->entry, "Vine")) cat(name, name, "Vine", 32); }
     for (int i = 0; i < nspare; i++) if (!spare[i].busy && s_eq(spare[i].name, dee ? fn : name)) { spare[i].busy = 1; p->loc = spare[i].loc; p->model = spare[i].model; p->anim = spare[i].anim; goto got; }
     if (nspare >= 256) return 0; if (o->hero) o->anim_mem = 0; u64 f = file_of(c, the_boss, file); if (!f) { api->log("star: file not loaded: %s\n", file); return 0; }
-    static const char *known[] = {"TopL", "AirBall", "Apple", "Cherry", "CherryGold", "BurstFruitBig", "BurstFruitBigVine", "BurstFruit", "BurstFruitVine", "DarkAirBall", "Tear", "DropStar", "DropStarMini", "DarkStar", "Blado", 0}; int ok = star_item; for (int i = 0; known[i]; i++) ok |= s_eq(known[i], name); if (has(o->type, "RestFire") || has(o->type, "AbilityFighter.")) return 0;      /* only an effect in the original too: fx.c, ride_put */
+    static const char *known[] = {"TopL", "AirBall", "Apple", "Cherry", "CherryGold", "BurstFruitBig", "BurstFruitBigVine", "BurstFruit", "BurstFruitVine", "DarkAirBall", "Tear", "DropStar", "DropStarMini", "DarkStar", "Blado", 0}; int ok = star_item; for (int i = 0; known[i]; i++) ok |= s_eq(known[i], name); if (has(o->type, "RestFire") || (has(o->type, "Kibidango") && !o->model_path[0]) || has(o->type, "AbilityFighter.")) return 0;      /* only an effect in the original too: fx.c, ride_put */
     if (!ok) { api->log("star: no picture yet for %s (%s %s)\n", o->type, o->model_path, o->entry); return 0; }
     static V3 zero; u64 r = call(c, F_RECIPE, 0, 0); call(c, F_ENTRY, 2, (u64[]){r, P(name)}); call(c, F_SLOTS, 2, (u64[]){r, 1 + (o->sub_slots > 0 ? o->sub_slots : own)});
     if (o->anim_mem > 0) call(c, F_ANIMMEM, 2, (u64[]){r, o->anim_mem});      /* his long animations need more room than usual: without it they are not played at all */
@@ -472,6 +472,7 @@ static void pass_on(Ctx *c, void *u) { (*(ImportFn *)u)(c); }
 #include "gear.c"
 #include "gift.c"
 #include "depth.c"
+#include "bg_place.h"
 #ifdef PAD2
 #include "bot.c"
 #endif
@@ -691,7 +692,7 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     if (!a->hook(G + 0xada9b4, no_lock, 0, &orig_lock)) a->log("star: the camera's lock was not found\n");
     if (!a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show)) a->log("star: drawing of enemies not found\n");
 #endif
-    if (!a->hook(G + 0xe721e0, dead_check, 0, &orig_dead)) a->log("star: how a player falls was not found\n"); fx_hooks(); depth_hooks(); ui_hooks(); if (!a->hook(G + 0xf9873c, gauge, 0, &orig_gauge)) a->log("star: his health bar was not found\n");
+    if (!a->hook(G + 0xe721e0, dead_check, 0, &orig_dead)) a->log("star: how a player falls was not found\n"); fx_hooks(); depth_hooks(); if (!bg_place_hook()) a->log("star: the background's place not found\n"); ui_hooks(); if (!a->hook(G + 0xf9873c, gauge, 0, &orig_gauge)) a->log("star: his health bar was not found\n");
 options(); a->log("star: story mode %d, Star Allies partner %d\n", story_want, friend_want);
 #ifdef PAD2
     pad2_load();

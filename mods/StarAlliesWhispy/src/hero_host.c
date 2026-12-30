@@ -12,6 +12,8 @@ typedef struct {
     f32 rt[3][4], nrt[3][4]; int rt_on, nrt_on, fix_due; const char *nrt_at; int back, back_n; u32 back_who[8];
     /* his voices when he is hurt (voice.c), and how far his step was in the last animation of his feet */
     u32 vo[9][8]; int vo_n[9]; f32 foot; int foot_anim, run_dust;
+    /* his upper body looks at the place of a scene (Hero.ModelUpperBodyRotCtrl): 1 looks, 2 goes back, for how long, and where it looked last */
+    int look, look_n, look_life, look_up; V3 look_d;
     /* little health left (Hero.Pinch): the share of his health, now and before; who forbids that it shows (a bit each), and whether it showed */
     f32 part, part_was; u32 pinch_no; int pinch_on;
 } HX; static void demo_ask(HX *h); static void foot_step(HX *h);
@@ -88,12 +90,12 @@ NAT("Scn.Step.Hero.SECtrl.getLabel(int)const") { HX *h = HO(1); int k = a[2].w &
 NAT("Scn.Step.Hero.Script.prevScriptIndex()const") RI(HO(1)->prev_script)
 static int split_script(const char *n, char *c) {      /* "ParasolSwing": Scn.Step.Hero.Parasol.AnimScriptSwing; "Walk": Scn.Step.Hero.Common.AnimScriptWalk */
     cat(c, "Scn.Step.Hero.Common.AnimScript", n, 128); if (vm_cls(c)) return 1; cat(c, "Scn.Step.Hero.Damage.AnimScript", n, 128); if (vm_cls(c)) return 1; for (int k = 1; n[k]; k++) if (n[k] >= 'A' && n[k] <= 'Z') { char g[64]; cp(g, n, k + 1); cat(c, "Scn.Step.Hero.", g, 128); cat(c, c, ".AnimScript", 128); cat(c, c, n + k, 128); if (vm_cls(c)) return 1; } return 0; }
-static void hx_fx_script(Obj *o); static void script_go(Fiber *t, HX *h, int kind); NAT("Scn.Step.Hero.Script.start(int)") { script_go(t, HO(0), a[1].i); }
-static void script_go(Fiber *t, HX *h, int kind) { Reg a[2] = {{.u = 0}, {.u = (u32)kind}}; if (!h->on) return; Obj *o = h->me; hx_fx_script(o); h->prev_script = o->script; o->script = a[1].i; const char *n = vm_enum("Scn.Step.Hero.AnimScriptKind", a[1].i); char c[128], fn[96]; cp(fn, "Exec(Scn.Step.Hero.Obj)", 96); int ok = 0; const char *own = a[1].w < 655 ? h->script[a[1].w] : 0; if (own && own[0]) { static char told[655]; if (a[1].w < 655 && !told[a[1].w]) { told[a[1].w] = 1; vm_logf("hero: script %d is %s", a[1].i, own); } cp(c, own, 128); if (vm_cls(c)) ok = 1; else { int k = s_len(c); while (k && c[k] != '.') k--; cat(fn, c + k + 1, "(Scn.Step.Hero.Obj)", 96); c[k] = 0; ok = vm_cls(c) != 0; if (!ok) { char l[128]; cat(l, "Scn.Step.Hero.", c, 128); if (vm_cls(l)) { cp(c, l, 128); ok = 1; } } if (!ok) cp(fn, "Exec(Scn.Step.Hero.Obj)", 96); } } if (!ok && n) ok = split_script(n, c); if (!ok) { vm_logf("hero: no script %d %s", a[1].i, n ? n : ""); if (o->sf) o->sf->live = 0; return; }
+static void hx_script_new(Obj *o); static void script_go(Fiber *t, HX *h, int kind); NAT("Scn.Step.Hero.Script.start(int)") { script_go(t, HO(0), a[1].i); }
+static void script_go(Fiber *t, HX *h, int kind) { Reg a[2] = {{.u = 0}, {.u = (u32)kind}}; if (!h->on) return; Obj *o = h->me; hx_script_new(o); h->prev_script = o->script; o->script = a[1].i; const char *n = vm_enum("Scn.Step.Hero.AnimScriptKind", a[1].i); char c[128], fn[96]; cp(fn, "Exec(Scn.Step.Hero.Obj)", 96); int ok = 0; const char *own = a[1].w < 655 ? h->script[a[1].w] : 0; if (own && own[0]) { static char told[655]; if (a[1].w < 655 && !told[a[1].w]) { told[a[1].w] = 1; vm_logf("hero: script %d is %s", a[1].i, own); } cp(c, own, 128); if (vm_cls(c)) ok = 1; else { int k = s_len(c); while (k && c[k] != '.') k--; cat(fn, c + k + 1, "(Scn.Step.Hero.Obj)", 96); c[k] = 0; ok = vm_cls(c) != 0; if (!ok) { char l[128]; cat(l, "Scn.Step.Hero.", c, 128); if (vm_cls(l)) { cp(c, l, 128); ok = 1; } } if (!ok) cp(fn, "Exec(Scn.Step.Hero.Obj)", 96); } } if (!ok && n) ok = split_script(n, c); if (!ok) { vm_logf("hero: no script %d %s", a[1].i, n ? n : ""); if (o->sf) o->sf->live = 0; return; }
     for (int k = 0; k < 2; k++) for (int b = 0; b < 8; b++) h->attack[k].atk[b].n = 0; m_set(o->trig, 0, sizeof o->trig); run_named(o, &o->sf, c, fn); o->sf_new = 1; if (t == o->sf) t->live = 0; abil(h, "onScriptChanged()"); }
 /* a script given by its full name: what the boss does to a player (HeroAnimScriptBlowUp) */
 NAT("Scn.Step.Hero.Script.startExt(string)") { HX *h = HO(0); if (!h->on || !a[1].p) return; Obj *o = h->me; char c[160], fn[96]; cp(c, a[1].p, 160); int e = 0; while (c[e] && c[e] != '(') e++; int k = e; while (k && c[k] != '.') k--; cp(fn, c + k + 1, 96); c[k] = 0;
-    if (!vm_fn(c, fn)) { vm_logf("hero: no script %s %s", c, fn); return; } h->prev_script = o->script; o->script = -1;
+    if (!vm_fn(c, fn)) { vm_logf("hero: no script %s %s", c, fn); return; } hx_script_new(o); h->prev_script = o->script; o->script = -1;
     for (int q = 0; q < 2; q++) for (int b = 0; b < 8; b++) h->attack[q].atk[b].n = 0; m_set(o->trig, 0, sizeof o->trig); run_named(o, &o->sf, c, fn); o->sf_new = 1; if (t == o->sf) t->live = 0; abil(h, "onScriptChanged()"); }
 static void look_(HX *h, Obj *o, const char *nme, const char *path) { o->anim_len = 1; o->anim_loop = 0; cp(o->anim_name, nme, 64); for (int i = 0; i < nai; i++) if (s_eq(ai[i].name, nme) && s_eq(ai[i].path, path)) { o->anim_len = ai[i].len; o->anim_loop = ai[i].loop; return; } vm_logf("hero: animation length not known: %s %s", path, nme); }
 static const char *entry_(HX *h, int k) { if (k >= 0 && k < 700 && h->entry[k][0]) return h->entry[k]; const char *n = vm_enum("Scn.Step.Hero.AnimKind", k); return n ? n : ""; }
@@ -146,7 +148,7 @@ UD("opCmp(int)const") RI(cmp_(DEC(1), (f32)a[2].i)) UD("opCmp(float)const") RI(c
 UD("opAdd(const ref Util.Decimal)const") { f32 v = DEC(1) + DEC(2); DEC(0) = v; } UD("opSub(const ref Util.Decimal)const") { f32 v = DEC(1) - DEC(2); DEC(0) = v; } UD("opMul(const ref Util.Decimal)const") { f32 v = DEC(1) * DEC(2); DEC(0) = v; }
 NAT("Scn.Step.Hero.Target.setIsRightDir(bool)") { O(0)->right = a[1].w != 0; }
 /* seen or not: hide() gives a ticket, show(ticket) takes it back */
-/* two lists of who hides him: a plain hide() holds until his next state (sa 228b30 calls 22e380 on every change), hidePerm() until it is taken back */
+/* two lists of who hides him: a plain hide() holds until his next script (sa 228a24, called when one starts, calls 22e380), hidePerm() until it is taken back */
 static u32 hx_hid[8]; static u32 hx_perm[8]; static void hid_(Obj *o) { o->visible = !hx_hid[hidx(o)]; } static void hides_over(Obj *o) { int i = hidx(o); hx_hid[i] &= hx_perm[i]; hid_(o); } static u32 hide_(Obj *o) { u32 *m = &hx_hid[hidx(o)]; for (int i = 0; i < 31; i++) if (!(*m >> i & 1)) { *m |= 1u << i; hid_(o); return i + 1; } return 0; }
 NAT("Scn.Step.Hero.VisibilityCtrl.isVisible()const") RI(O(1)->visible) NAT("Scn.Step.Hero.VisibilityCtrl.hide()") { a[0].u = hide_(O(1)); } NAT("Scn.Step.Hero.VisibilityCtrl.hidePerm()") { Obj *o = O(1); u32 k = hide_(o); if (k) hx_perm[hidx(o)] |= 1u << (k - 1); a[0].u = k; }
 #define SHOW_ { Obj *o = O(0); if (a[1].w) { hx_hid[hidx(o)] &= ~(1u << (a[1].w - 1)); hx_perm[hidx(o)] &= ~(1u << (a[1].w - 1)); } hid_(o); }
@@ -160,6 +162,13 @@ static void hx_let(Obj *o, int k) { FxReq *q = fx_ask(2, 0, 0, o->pos, 1); q->o 
 static void hx_fx_state(Obj *o) { hx_let(o, 2); move_reset(move_of(3 * (hidx(o) & 3))); }
 static void hx_fx_script(Obj *o) { for (int k = 3; k < 10; k++) hx_let(o, k); HX *h = &hxs[hidx(o) & 3]; for (int i = 0; i < 5; i++) if (h->gear[i].live) { FxReq *q = fx_ask(2, 0, 0, o->pos, 1); q->o = &h->gear[i]; q->holder = 41; q->once = 1; }      /* 2066c0 */
     move_reset(move_of(3 * (hidx(o) & 3) + 1)); }
+/* a script begins: one that still runs is broken off, animAbort()'s effects are gone at once (6585c -> 228b7c -> 200474); then all of the above, and a plain hide() is over (228a24) */
+static void hx_script_off(Obj *o) { if (!o->sf || !o->sf->live) return; FxReq *q = fx_ask(3, 0, 0, o->pos, 1); q->o = o; q->holder = 16; }
+static void hx_look_end(HX *h) { if (h->look == 1) h->look = 2, h->look_n = 0; }      /* 21ba90, the last thing 228a24 does */
+static void hx_script_new(Obj *o) { hx_script_off(o); hx_fx_script(o); hides_over(o); hx_look_end(hx(o)); }
+/* the upper body (sa 21b554, 21b668, 21b678): friend.c turns it, when the bones are where the animation has them */
+#define UB(n) NAT("Scn.Step.Hero.ModelUpperBodyRotCtrl." n)
+UB("setup(ref G3D.NodeRef)") { HO(0)->look_up = 1; } UB("startLookDemoInterestPos()") { HX *h = HO(0); if (!is_ghost(O(0))) { h->look = 1; vm_logf("hero %d: his upper body looks at the scene", hidx(O(0)) + 1); } } UB("endLookDemoInterestPos()") { hx_look_end(HO(0)); }
 #define HMV(n, k) NAT("Scn.Step.Hero.Effect." n) { a[0].p = move_of(3 * (hidx(O(1)) & 3) + k); }
 HMV("transformState()", 0) HMV("transformAnim()", 1) HMV("transformAbility()", 2)
 /* and those of what he carries */

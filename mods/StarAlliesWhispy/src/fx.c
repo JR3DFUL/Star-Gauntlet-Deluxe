@@ -13,8 +13,8 @@ typedef struct { int id; const char *file, *set, *his; } FxRow; static const FxR
 #define NTAB0 (int)(sizeof fx_tab / sizeof *fx_tab)
 static const FxRow *fx_row(int t) { return t < NTAB0 ? (const FxRow *)&fx_tab[t] : &fx_own[t - NTAB0]; }
 static int fx_again(int t) { const FxRow *r = fx_row(t); for (int i = 0; i < t; i++) { const FxRow *q = fx_row(i); if (q->id == r->id && s_eq(q->file, r->file) && s_eq(q->set, r->set)) return 1; } return 0; }
-enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, NX };
-static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0}; static ImportFn xf[NX];
+enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, X_POLY, X_POLYSLOT, NX };
+static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0, 0x744970, 0x744a80}; static ImportFn xf[NX];
 static void fx_through(Ctx *c, void *u) { xf[(int)(u64)u](c); }
 /* ribbons (the heart's trail and its halo). Star Allies hands its shaders two corners per point, 80 bytes each; Deluxe one record of 48 bytes per point that its own shaders fetch themselves.
    Deluxe still lays out the 80 bytes for a shader that asks for them, so before such a ribbon is drawn its points are written as Star Allies writes them and handed over as corners. */
@@ -54,6 +54,32 @@ static const f32 fx_straight[9] = {0, 0, 1, 0, 1, 0, 1, 0, 0};                  
 static u64 fx_slot(int i) { return AT(fx_mgr, 22368, u64) + 192 * (u64)i; } static int fx_slots(void) { return AT(fx_mgr, 22360, int); }
 static u8 fx_old_slot[NFILE][192]; static int fx_kinds(void) { return (int)((AT(fx_mgr, 8, u64) - AT(fx_mgr, 0, u64)) / 58); }
 
+/* the numbers from 2150 on are drawn by the engine itself as models: a file with a model and its animations (Start, Main, End), all played by the effect. Star Allies says which file and how in Scn.Step.Effect.Setup
+   (setPolyResSlot, setPolyGenContext): a = its parts (1: ends with End, 2: begins with Start), b = Main goes round, c = what it takes from its place (1 where, 2 turned how, 4 how big, 8 only at the start). Deluxe has
+   the same machine (Eft.Manager.SetPolySlot, SetPoly; 831618 writes the same 58 bytes as sa 287e4) and MoonSault, Rising and Spin point for point; the others are his files (port_polyfx.py) */
+static const struct { int id; const char *file; u8 a, b, c; } fx_poly[] = {
+    {2153, "Step/Effect/StarAllies/Kibidango", 0, 1, 7},
+    {2158, "Step/Effect/StarAllies/PointStarBlueGet", 0, 0, 7}, {2159, "Step/Effect/StarAllies/PointStarGreenGet", 0, 0, 7}, {2160, "Step/Effect/StarAllies/PointStarRedGet", 0, 0, 7}, {2161, "Step/Effect/StarAllies/PointStarYellowGet", 0, 0, 7},
+    {2172, "Step/Effect/Fighter/MoonSault", 0, 0, 7}, {2173, "Step/Effect/Fighter/Rising", 3, 0, 7}, {2174, "Step/Effect/Fighter/Spin", 3, 0, 7}, {2175, "Step/Effect/Fighter/Spin", 1, 0, 7}};
+#define NPOLY ((int)(sizeof fx_poly / sizeof *fx_poly))
+static int poly_kind[NPOLY]; static u64 poly_slot(int i) { return AT(fx_mgr, 12424, u64) + 208 * (u64)i; }
+int fx_has(int id) { if (fx_ok) for (int t = 0; t < NPOLY; t++) if (fx_poly[t].id == id) return poly_kind[t] >= 0; return 0; }
+static void poly_begin(Ctx *c, int k, int ns) {
+    int n = AT(fx_mgr, 12416, int), given = 0; for (int t = 0; t < NPOLY; t++) poly_kind[t] = -1; if (n < 1 || n > 512 || !AT(fx_mgr, 12424, u64)) { api->log("fx: no places for models\n"); return; }
+    for (int t = 0; t < NPOLY; t++) {
+        const char *f = fx_poly[t].file; int s = -1; for (int i = 0; i < n; i++) if (AT(poly_slot(i), 0, u8) && s_eq((char *)poly_slot(i) + 16, f)) s = i;
+        if (s < 0) { for (int i = n - 1; i >= 0 && s < 0; i--) if (!AT(poly_slot(i), 200, u64) && (!AT(poly_slot(i), 0, u8) || has((char *)poly_slot(i) + 16, "/Mahoroa"))) s = i;      /* the last boss's are never wanted in this room */
+            if (s < 0) { api->log("fx: no place for %s\n", f); continue; } xcall(c, X_POLYSLOT, 3, (u64[]){P(&fx_box), (u64)s, P(f)}); }
+        if (!file_of(c, the_boss, f)) { api->log("fx: model not loaded: %s\n", f); continue; }
+        int nk = fx_kinds(), g = -1; for (int i = 0; i < nk && g < 0; i++) { u64 e = AT(fx_mgr, 0, u64) + 58 * (u64)i; if (AT(e, 0, u8) == 1 && AT(e, 4, u16) == s && AT(e, 1, u8) == fx_poly[t].a && AT(e, 2, u8) == fx_poly[t].b && AT(e, 3, u8) == fx_poly[t].c) g = i; }
+        if (g < 0) { for (; k >= 0; k--) { u64 e = AT(fx_mgr, 0, u64) + 58 * (u64)k; int q = AT(e, 4, u16); if (AT(e, 0, u8) != 1 && q < ns && !AT(fx_slot(q), 176, u64)) break; } if (k < 0) { api->log("fx: no number left\n"); return; }
+            g = k--; xcall(c, X_POLY, 6, (u64[]){P(&fx_box), (u64)g, (u64)s, fx_poly[t].a, fx_poly[t].b, fx_poly[t].c}); }
+        poly_kind[t] = g; given++; api->log("fx: model effect %d is number %d, place %d of %d %s\n", fx_poly[t].id, g, s, n, (char *)poly_slot(s) + 16);
+    }
+    api->log("fx: %d of %d model effects ready\n", given, NPOLY); }
+/* what one has asked for: his sets by number or name, then the models */
+static int fx_match(int t, const FxReq *q) { if (t >= NTAB) return !q->set && poly_kind[t - NTAB] >= 0 && fx_poly[t - NTAB].id == q->id ? poly_kind[t - NTAB] : -1; return fx_kind[t] >= 0 && (q->set ? s_eq(fx_row(t)->his, q->set) : fx_row(t)->id == q->id) ? fx_kind[t] : -1; }
+
 /* at the start of a fight: his files into slots nobody uses in this room, his sets onto numbers that belong to such slots */
 /* see ride_put */
 typedef struct { FxMove m; int obj; V3 off; f32 ax[9], sc; } Ride; static Ride ride[24];
@@ -79,10 +105,10 @@ static void fx_begin(Ctx *c) {
     }
     int k = nk - 1, given = 0; for (int t = 0; t < NTAB; t++) {                      /* the sets */
         int f = 0; while (f < fx_nfile && !s_eq(fx_file[f].name, fx_row(t)->file)) f++; fx_kind[t] = -1; if (f >= fx_nfile || fx_file[f].slot < 0 || fx_again(t)) continue;
-        for (; k >= 0; k--) { u64 e = AT(fx_mgr, 0, u64) + 58 * (u64)k; int s = AT(e, 4, u16); if (s < ns && !AT(fx_slot(s), 176, u64)) break; }
+        for (; k >= 0; k--) { u64 e = AT(fx_mgr, 0, u64) + 58 * (u64)k; int s = AT(e, 4, u16); if (AT(e, 0, u8) != 1 && s < ns && !AT(fx_slot(s), 176, u64)) break; }      /* 1: one of Deluxe's own that are drawn as models (its places are counted by themselves); Kirby's abilities want them */
         if (k < 0) { api->log("fx: no number left\n"); break; } xcall(c, X_SET, 4, (u64[]){P(&fx_box), (u64)k, (u64)fx_file[f].slot, P(fx_row(t)->set)}); fx_kind[t] = k--; given++;
     }
-    fx_ok = given; api->log("fx: %d of %d sets ready\n", given, NTAB);
+    fx_ok = given; api->log("fx: %d of %d sets ready\n", given, NTAB); poly_begin(c, k, ns);
 }
 /* a holder's owner: a thing of the pool by its number; a player and what he carries have numbers of their own (2, 1002) that the pool gives out as well, so they are marked */
 static int fx_key(Obj *o) { return !o ? 0 : o >= pool_o && o < pool_o + 96 ? o->id : o->id | 0x40000000; }
@@ -120,6 +146,13 @@ static void turned_log(void) { static int said; for (int k = 0; k < 24; k++) { u
 #else
 #define TNOTE(h, q) (void)0
 #endif
+#ifdef ALL_DUMP      /* test only: the effects drawn as models: how long each one plays */
+static struct { u64 req, e, p; int id, from; } pl_[24]; static void poly_note(Hold *h, FxReq *q) { static int at; u64 l = AT(h->req, 8, u64), e = l != h->req + 8 && l ? AT(l, 24, u64) : 0; int k = at++ % 24; pl_[k].req = h->req; pl_[k].e = e; pl_[k].p = e ? AT(e, 8, u64) : 0; pl_[k].id = q->id; pl_[k].from = frames_; V3 z = q->tr ? ((FxMove *)q->tr)->scale : (V3){q->scale, 0, 0}; api->log("poly: %d effect %d starts, holder %d, model %d, %d playing, at %d %d, size %d\n", frames_, q->id, q->holder, e && AT(e, 8, u64), fx_count(h), m_(q->at.x), m_(q->at.y), m_(z.x)); }
+static void poly_log(void) { for (int k = 0; k < 24; k++) if (pl_[k].id) { int on = 0; for (u64 q = AT(pl_[k].req, 16, u64), n = 0; q && q != pl_[k].req + 8 && n < 64; q = AT(q, 8, u64), n++) if (AT(q, 24, u64) == pl_[k].e && AT(pl_[k].e, 8, u64) == pl_[k].p) on = 1; if (!on) { api->log("poly: %d effect %d over after %d frames\n", frames_, pl_[k].id, frames_ - pl_[k].from); pl_[k].id = 0; } } }
+#define PNOTE(h, q) poly_note(h, q)
+#else
+#define PNOTE(h, q) (void)0
+#endif
 /* Things without a picture (a fighter's punch and balls: no ModelDesc in his program, all that is seen of them is their effect on the root of an empty model). Here they have no model to follow, so the
    effect rides on an Eft.Transform (StdRequestor.RequestT, 746e48; made as 747aa4 makes it) that is put where that root is, turned and as big, on every frame: Deluxe reads it anew each time (838e00).
    A request's own direction, size and offset count within it */
@@ -143,17 +176,18 @@ static void rides(void) { for (int k = 0; k < 24; k++) { Ride *r = &ride[k]; if 
 static void fx_start(Ctx *c, FxReq *q) {
     Ride *rd = 0;
     Hold *h = fx_hold(c, fx_key(q->by ? q->by : q->o), q->holder, 1); int n = 0, on = 0; V3 bp = q->at; if (!h) { api->log("fx: no holder left\n"); return; }
-    for (int t = 0; t < NTAB; t++) if (fx_kind[t] >= 0 && (q->set ? s_eq(fx_row(t)->his, q->set) : fx_row(t)->id == q->id)) {
+    for (int t = 0, kd; t < NTAB + NPOLY; t++) if ((kd = fx_match(t, q)) >= 0) {
         static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, 0, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
         const char *b = q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "TopL";
-        if (q->node != -2 && q->o && (on = q->node == -5 ? fx_node_(c, gear_pic(q->o), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)fx_kind[t], P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
-        else if (q->tr) { FxMove *m = q->tr; on = 1; bp = (V3){m->pos.x + OX, m->pos.y + OY, m->pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)fx_kind[t], P(m), P(&o)}); }
-        else if (rd || (rd = ride_for(q))) { on = 1; bp = q->o->pos; xcall(c, X_T, 4, (u64[]){h->req, (u64)fx_kind[t], P(&rd->m), (o.off = (V3){0, 0, 0}, P(&o))}); RNOTE(h, q, rd); }
-        else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)fx_kind[t], P(&at), P(&o)}); TNOTE(h, q); }
+        if (q->node != -2 && q->o && (on = q->node == -5 ? fx_node_(c, gear_pic(q->o), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)kd, P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
+        else if (q->tr) { FxMove *m = q->tr; on = 1; bp = (V3){m->pos.x + OX, m->pos.y + OY, m->pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(m), P(&o)}); }
+        else if (rd || (rd = ride_for(q))) { on = 1; bp = q->o->pos; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(&rd->m), (o.off = (V3){0, 0, 0}, P(&o))}); RNOTE(h, q, rd); }
+        else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)kd, P(&at), P(&o)}); TNOTE(h, q); }
     }
     for (int k = 0; k < 2; k++) if (q->tint >> k & 1) fx_tint(c, h, k, q->col[k]);
     if (h->ratio != 1) xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)});
-    static int miss[8], nm; if (!n) { for (int i = 0; i < nm; i++) if (miss[i] == q->id) return; if (nm < 8) miss[nm++] = q->id; }
+    static int miss[32], nm; if (!n) { for (int i = 0; i < nm; i++) if (miss[i] == q->id) return; if (nm < 32) miss[nm++] = q->id, api->log("fx: %d asked for but not there: effect %d %s of %s\n", frames_, q->id, q->set ? q->set : "", q->o ? q->o->type + 15 : "-"); }
+    if (q->id >= 2150 && n) PNOTE(h, q);
     if (fx_said++ < 120) api->log("fx: %d effect %d %s of %s on %s (%s) at %d %d: %d parts, %d playing\n", frames_, q->id, q->set ? q->set : "", q->o ? q->o->type + 15 : "-", q->tr ? "a transform" : q->node == -2 ? "a place" : q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "?", q->once && on ? "placed once" : on == 1 ? "follows" : on == 2 ? "follows the root" : "fixed", m_(bp.x), m_(bp.y), n, fx_count(h));
 }
 /* every frame, after his pictures are in place */
@@ -164,7 +198,7 @@ static void fx_states(Ctx *c) {
         h->cur = o->cur; h->age = (u64)o->state_age; } }
 static void fx_step(Ctx *c) {
 #ifdef ALL_DUMP
-    if (fx_ok) turned_log();
+    if (fx_ok) turned_log(), poly_log();
 #endif
 #ifdef FX_WHERE                                                                                    /* test: where each running effect of his animations is */
     if (fx_ok && frames_ % 25 == 0 && frames_ > 100 && frames_ < 1000) for (int i = 0; i < NHOLD; i++) { Hold *h = &hold_[i]; if (!h->live || (h->holder != 10 && h->holder != 1)) continue; int k = 0; for (u64 q = AT(h->req, 16, u64); q != h->req + 8 && k < 9; q = AT(q, 8, u64), k++) { u64 e = AT(q, 24, u64), z = e ? AT(e, 0, u64) : 0; if (!z) continue;
@@ -177,6 +211,9 @@ static void fx_step(Ctx *c) {
 #endif
             continue; }
         Hold *h = fx_hold(c, fx_key(q->by ? q->by : q->o), q->holder, q->what > 3); if (!h) continue;
+#ifdef ALL_DUMP
+        { static int said; if ((q->what == 2 || q->what == 3) && !fx_empty(h) && said++ < 200) api->log("fxend: %d holder %d of %s, %d effects %s\n", frames_, q->holder, q->by ? q->by->type + 15 : "-", fx_count(h), q->what == 3 ? "gone at once" : q->once ? "left where they are and let go" : "let go"); }
+#endif
         if (q->what == 2) { if (q->once) xcall(c, X_AWAY, 1, (u64[]){h->req}); xcall(c, X_RELEASE, 1, (u64[]){h->req}); }      /* a new animation: what the last one started is left where it is, then let go (sa 18cc3c); a new state only lets go (18cc14) */
         else if (q->what == 3) xcall(c, X_VANISH, 1, (u64[]){h->req});
         else if (q->what == 6 || q->what == 7) fx_tint(c, h, q->what - 6, q->col[q->what - 6]);

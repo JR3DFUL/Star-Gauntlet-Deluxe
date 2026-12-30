@@ -75,11 +75,28 @@ static M34 bone_m34(const f32 *m) { M34 r; for (int q = 0; q < 3; q++) for (int 
 static int friend_bone(Obj *o, const char *name, int *g) { if (!hxs[1].on) return -1; *g = o == &hxs[1].gear[1]; if (!*g && o != &heroes[1]) return -1; return bone_no(*g ? cast[friend_cast].gear_bone : cast[friend_cast].bone, name); }
 static int friend_world(Obj *o, const char *name, M34 *out) { int g = 0, b = friend_bone(o, name, &g); f32 m[16]; if (b < 0 || !bone_at(&fpic[g], b, m)) return 0; *out = bone_m34(m); return 1; }
 static const char *friend_before(Obj *o, const char *name) { int g = 0, b = friend_bone(o, name, &g); const signed char *up = g ? cast[friend_cast].gear_up : cast[friend_cast].up; return b < 0 || !up || up[b] < 0 ? 0 : (g ? cast[friend_cast].gear_bone : cast[friend_cast].bone)[(int)up[b]]; }
+/* a bone and everything behind it, moved by d */
+static void bones_move(Pic *p, const char *const *l, const signed char *up, int b, M34 d) { u64 mt = peek(peek(p->model + 48 + 248) + 32); f32 m[16]; if (!mt) return; u64 in = 1ull << b; for (int i = b; l[i] && i < 64; i++) { if (i > b && !(in >> up[i] & 1)) continue; in |= 1ull << i; if (!bone_at(p, i, m)) return;
+        M34 q = m34_mul(d, bone_m34(m)); for (int c = 0; c < 3; c++) for (int k = 0; k < 3; k++) m[4 * c + k] = q.m[k][c]; m[12] = q.m[0][3] - OX; m[13] = q.m[1][3] - OY; m[14] = q.m[2][3]; m_cpy((void *)(mt + 64 * (u64)i), m, 64); } }
+/* his upper body looks at the place of a scene (Hero.ModelUpperBodyRotCtrl, sa 21b69c, once a frame after the animation): the way from the bone to the place, flatter (y by 0.3) and more to the front (z 0.4 more), at most 60
+   degrees away from where the bone before it faces; the bone takes that direction instead of its animation's. When it is over it goes back in 20 frames */
+static f32 ang(V3 p, V3 q) { f32 d = p.x * q.x + p.y * q.y + p.z * q.z; return (PI / 2 - m_asin(d)) * 57.29578f; }
+static V3 v_unit(V3 v) { f32 l = sq(v.x * v.x + v.y * v.y + v.z * v.z); return l > 0 ? (V3){v.x / l, v.y / l, v.z / l} : v; }
+static V3 slerp(V3 p, V3 q, f32 t) { f32 d = p.x * q.x + p.y * q.y + p.z * q.z, u = 1 - t, v = t; if (1 + d <= 1e-4f) { V3 r = {-p.y, p.x, 0}; if (t < .5f) q = r, v = 2 * t; else p = r, v = 2 * t - 1; u = m_sin((1 - v) * PI / 2); v = m_sin(v * PI / 2); }      /* 76b84; opposite: by way of one across */
+    else if (1 - d > 1e-4f) { f32 w = PI / 2 - m_asin(d), s = m_sin(w); u = m_sin(u * w) / s; v = m_sin(v * w) / s; } return v_unit((V3){p.x * u + q.x * v, p.y * u + q.y * v, p.z * u + q.z * v}); }
+static void body_look(Pic *p, HX *h) {
+    const char *const *l = cast[friend_cast].bone; const signed char *up = cast[friend_cast].up; if (!h->look || !h->look_up || !up) return; int b = bone_no(l, h->node[1]), step = h->look_life != h->life; f32 m[16]; if (b < 1 || !bone_at(p, up[b], m)) return; h->look_life = h->life;
+    V3 front = v_unit((V3){m[8], m[9], m[10]}), d; if (!bone_at(p, b, m)) return; M34 was = bone_m34(m), now = was;
+    if (h->look == 1) { V3 at = DM.p[1].at; d = (V3){at.x - was.m[0][3], at.y - was.m[1][3], at.z - was.m[2][3]}; if (ab(d.x) < 1e-4f && ab(d.y) < 1e-4f && ab(d.z) < 1e-4f) return; d = v_unit(d); d.y *= .3f; d.z += .4f; d = v_unit(d); }
+    else { if (step) h->look_n++; if (h->look_n >= 20) { h->look = 0; h->look_d = (V3){0, 0, 0}; api->log("star: %d the friend's upper body is back\n", frames_); return; } if (h->look_d.x == 0 && h->look_d.y == 0 && h->look_d.z == 0) return; d = slerp(h->look_d, front, h->look_n / 20.f); }
+    f32 k = ang(d, front); if (k > 60) d = slerp(front, d, 60 / k); if (h->look == 1) h->look_d = d;
+    V3 left = cross1((V3){0, 1, 0}, d), top = cross1(d, left); const V3 ax[3] = {left, top, d}; for (int q = 0; q < 3; q++) { f32 s = sq(was.m[0][q] * was.m[0][q] + was.m[1][q] * was.m[1][q] + was.m[2][q] * was.m[2][q]); now.m[0][q] = ax[q].x * s; now.m[1][q] = ax[q].y * s; now.m[2][q] = ax[q].z * s; }
+    static int told; if (step && !(told++ % 30) && told < 900) api->log("star: %d the friend's upper body: %s, %d degrees from the front, direction %d %d %d of 100\n", frames_, h->look == 1 ? "looks" : "goes back", (int)ang(d, front), (int)(d.x * 100), (int)(d.y * 100), (int)(d.z * 100));
+    bones_move(p, l, up, b, m34_mul(now, m34_inv(was))); }
 /* a point with a script's own matrix instead of its animation's (editorSetRTMtx with "replace"): it and everything behind it moves */
 static void point_own(Pic *p, HX *h) {
     const char *const *l = cast[friend_cast].gear_bone; const signed char *up = cast[friend_cast].gear_up; if (!h->nrt_on || !l || !up) return; int b = bone_no(l, h->nrt_at); u64 mt = peek(peek(p->model + 48 + 248) + 32); f32 m[16]; if (b < 1 || !mt || !bone_at(p, up[b], m)) return;
-    M34 own; m_cpy(&own, h->nrt, 48); M34 w = m34_mul(bone_m34(m), own); if (!bone_at(p, b, m)) return; M34 d = m34_mul(w, m34_inv(bone_m34(m))); u64 in = 1ull << b; for (int i = b; l[i] && i < 64; i++) { if (i > b && !(in >> up[i] & 1)) continue; in |= 1ull << i; if (!bone_at(p, i, m)) return;
-        M34 q = m34_mul(d, bone_m34(m)); for (int c = 0; c < 3; c++) for (int k = 0; k < 3; k++) m[4 * c + k] = q.m[k][c]; m[12] = q.m[0][3] - OX; m[13] = q.m[1][3] - OY; m[14] = q.m[2][3]; m_cpy((void *)(mt + 64 * (u64)i), m, 64); } }
+    M34 own; m_cpy(&own, h->nrt, 48); M34 w = m34_mul(bone_m34(m), own); if (!bone_at(p, b, m)) return; bones_move(p, l, up, b, m34_mul(w, m34_inv(bone_m34(m)))); }
 /* the blink on top of his other animations; it moves no bone, only the picture of his face (SA_FaceSubWink_tp) */
 static void blink(Ctx *c, Pic *p, HX *h) { static int seen, up, id; int w = hx_no(h), k = cast[friend_cast].sub_slots; if (id != p->id) { id = p->id; up = 0; seen = wink[w].starts; }
     if (wink[w].playing && seen != wink[w].starts) { seen = wink[w].starts; up = 1; static u64 ref; static char nn[96]; ref = p->motion; cat(nn, "SA_", entry_(h, wink[w].kind), 96); const char *b = h->node[wink[w].node < 20 ? wink[w].node : 0]; call(c, F_SUB, 5, (u64[]){p->anim, (u64)k, P(&ref), P(nn), P(b && b[0] ? b : "TopL")}); }
@@ -110,7 +127,7 @@ static void friend_draw(Ctx *c) {
         if (!i) { int on = cast[friend_cast].hold && h->sub[2] == 5 ? 1 + (o[0]->right != 0) : 0; static int was, sub_from; if (on != p->eye || was != p->id) { was = p->id; sub_from = h->life; /* from its beginning, also when it changes sides */ p->eye = on; if (!on) call(c, F_SUBCLEAR, 2, (u64[]){p->anim, 0}); else { static u64 ref; ref = p->motion; call(c, F_SUB, 5, (u64[]){p->anim, 1, P(&ref), P(cast[friend_cast].hold), P(on == 2 ? "R_ShoulderJ" : "L_ShoulderJ")}); } } if (on) call(c, F_SUBFRAME, 3, (u64[]){p->anim, 0, fl((f32)((h->life - sub_from) % 60))}); }
         if (!i) blink(c, p, h);
         if (i) { f32 m[16]; const char *n = h->node[h->gear[1].sub[0] < 20 ? h->gear[1].sub[0] : 0]; int b = bone_no(cast[friend_cast].bone, n); Obj *g = o[1]; if (bone_at(&fpic[0], b, m)) { g->inst = 1; g->mtx_age = g->age; g->mtx_sc = 1; for (int q = 0; q < 3; q++) { f32 k = 0; for (int r = 0; r < 3; r++) k += m[4 * q + r] * m[4 * q + r]; k = k > 1e-8f ? 1 / sq(k) : 0; for (int r = 0; r < 3; r++) g->mtx[r][q] = m[4 * q + r] * k; } g->mtx[0][3] = m[12] + OX; g->mtx[1][3] = m[13] + OY; g->mtx[2][3] = m[14]; if (h->rt_on) { M34 w, own; m_cpy(&w, g->mtx, 48); m_cpy(&own, h->rt, 48); w = m34_mul(w, own); m_cpy(g->mtx, &w, 48); } } }
-        draw(c, p, o[i]); }
+        draw(c, p, o[i]); if (!i) body_look(p, h); }
     /* what his ability does last in a frame, with every point where it is now (sa 218c0c after each step): it holds the parasol upright */
     if (h->on && h->fix_due) { h->fix_due = 0; abil(h, "procFixPos()"); } if (h->on && fpic[1].id && !fpic[1].bad) point_own(&fpic[1], h); bone_log();
 #ifdef DEE_DUMP

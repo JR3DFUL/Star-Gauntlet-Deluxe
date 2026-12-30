@@ -239,11 +239,14 @@ static void run_named(Obj *o, Fiber **f, const char *cls, const char *fn) { if (
 static void end_script(Obj *o) { if (o->sf) o->sf->live = 0; }
 /* the engine runs a script's first part inside start() itself (sa 653a0, its last jump to 12e220). Here it waits for the object's turn in the same frame, but for a state that begins because of a hit (answer): that one asks at once how long the animation is that the script has begun */
 static int start_now;
-NAT("GObj.Script.start(int)") { Obj *o = O(0); int i = a[1].i; if (i < 0 || i >= NSCRIPT) return; o->script = i; char c[128], fn[64]; const char *arg = o->hero ? "(Scn.Step.Hero.Obj)" : "(Scn.Step.Chara.Obj)";
+/* the effects of a script, for all who are no players. While one still runs and is broken off, by clear() or by a new one, the effects of animAbort() are gone at once (sa 6585c -> 198c88 -> 18cc90); when a new one starts,
+   those of anim(), anim2() and animAbort() are left where they are and let go (198b44 -> 18cc3c) */
+static void fx_script_off(Obj *o); static void fx_script_new(Obj *o);
+NAT("GObj.Script.start(int)") { Obj *o = O(0); int i = a[1].i; if (i < 0 || i >= NSCRIPT) return; if (!o->hero) fx_script_off(o), fx_script_new(o); o->script = i; char c[128], fn[64]; const char *arg = o->hero ? "(Scn.Step.Hero.Obj)" : "(Scn.Step.Chara.Obj)";
     if (o->scr[i][0]) { cp(c, o->scr[i], 128); int k = s_len(c); while (k && c[k] != '.') k--; cat(fn, c + k + 1, arg, 64); c[k] = 0; if (!vm_cls(c)) { char w[128]; cat(w, o->type, ".", 128); cat(w, w, c, 128); cp(c, w, 128); } }
     else { char e[128]; cat(e, o->type, ".AnimScriptKind", 128); const char *nme = vm_enum(e, i); if (nme && s_eq(nme, "CommonMAX")) nme = 0; if (!nme) nme = vm_enum("Scn.Step.Chara.Common.AnimScriptKind", i); cat(c, o->type, ".AnimScript", 128); cat(c, c, nme ? nme : "?", 128); if (!vm_cls(c)) { cat(c, "Scn.Step.Chara.Common.AnimScript", nme ? nme : "?", 128); } cat(fn, "Exec", arg, 64); }   /* unless named otherwise: AnimScript + the list's own name */
     run_named(o, &o->sf, c, fn); o->sf_new = 1; if (o->sf && t == o->sf) t->live = 0; else if (start_now && o->sf && o->sf->live) { o->sf_new = 0; vm_run(o->sf); } }
-NAT("GObj.Script.clear()") { end_script(O(0)); } NAT("GObj.Script.isEnd()const") RI(!O(1)->sf || !O(1)->sf->live) NAT("GObj.Script.currentScriptIndex()const") RI(O(1)->script)
+NAT("GObj.Script.clear()") { if (!O(0)->hero) fx_script_off(O(0)); end_script(O(0)); } NAT("GObj.Script.isEnd()const") RI(!O(1)->sf || !O(1)->sf->live) NAT("GObj.Script.currentScriptIndex()const") RI(O(1)->script)
 NAT("GObj.ScriptTrigger.get(int)const") RI(O(1)->trig[a[2].w & 15]) NAT("GObj.ScriptTrigger.set(int)") { O(0)->trig[a[1].w & 15] = 1; }
 NAT("Scn.Step.Chara.BrainCtrl.restart()") { O(0)->brain_new = 1; }      /* from its beginning, at its next turn: the brain itself asks for this */
 NAT("Scn.Step.Chara.BrainCtrl.setIsValid(bool)") { O(0)->brain_on = a[1].w != 0; }
@@ -372,6 +375,8 @@ static FxReq *fx_ask(int what, Fx *f, int id, V3 at, f32 sc) { if (nfx >= 128) n
     ev(what == 1 ? EV_EFFECT : EV_EFFECT_END, q->o, what == 1 ? id : what == 3, q->holder, 0, at, sc); return q; }
 static void fx_turn(FxReq *q, const void *ax) { m_cpy(q->axis, ax, 36); q->turned = 1; }
 static struct { int fx2, tint[2]; f32 col[2][2][4]; } burst[96];      /* DeadEffectCtrl: a second effect, and the colours of both */
+static void fx_script_off(Obj *o) { if (!o->sf || !o->sf->live) return; FxReq *q = fx_ask(3, 0, 0, o->pos, 1); q->o = q->by = o; q->holder = 6; }
+static void fx_script_new(Obj *o) { for (int k = 4; k < 7; k++) { FxReq *q = fx_ask(2, 0, 0, o->pos, 1); q->o = q->by = o; q->holder = k; q->once = 1; } }
 static void fx_dead(Obj *o) { int i = (int)(o - pool_o), in = i >= 0 && i < 96; if (o->dead_fx > 0) { FxReq *q = fx_ask(1, 0, o->dead_fx, o->pos, 1); q->o = 0; if (in && burst[i].tint[0]) q->holder = 11, q->tint = burst[i].tint[0], m_cpy(q->col, burst[i].col[0], 32); }
     if (in && burst[i].fx2 > 0) { FxReq *q = fx_ask(1, 0, burst[i].fx2, o->pos, 1); q->o = 0; q->holder = 12; q->tint = burst[i].tint[1]; m_cpy(q->col, burst[i].col[1], 32); } }     /* the burst when one of his things ends: stays when it is gone */
 #define CE(sig) NAT("Scn.Step.CharaUtil.Effect." sig)
@@ -610,8 +615,8 @@ void sa_register(void) { vm_guess = guess; vm_skip = skip; for (const NatRec *r 
     for (int i = 0; i < (int)(sizeof FD / sizeof *FD); i++) vm_field(FD[i].n, FD[i].o); if (!W.seed) W.seed = 12345; W.cam_height = 12; }
 static void method(void *self, const char *cls, const char *fn, Reg x, int n) { Fn *f = vm_fn(cls, fn); if (!f) return; Reg a[2] = {{.p = self}, x}; vm_call(f, n, a); }
 static void st(Obj *o, const char *fn) { if (o->state[0]) method(o->sbuf[o->cur], o->state, fn, (Reg){0}, 1); }
-static void state_flags(Obj *o); static void hides_over(Obj *o); static void hx_fx_state(Obj *o);
-static void change(Obj *o) { int guard = 0; while (o->has_next && guard++ < 8) { o->has_next = 0; char nx[128]; cp(nx, o->next, 128); st(o, "onEnd()"); if (o->has_next) continue; o->cur ^= 1; cp(o->state, nx, 128); o->state_age = 0; o->guard_type = 0; for (int i = 0; i < 2; i++) o->sflag[i].prev = o->sflag[i].on, o->sflag[i].on = 0; o->can_capture = o->can_capture0; o->no_death = 0; state_flags(o); if (o->hero) hides_over(o), hx_fx_state(o); o->brain_on = 0; if (o->custom) method(o->custom, o->custom_cls, "onStateChanged()", (Reg){0}, 1); st(o, "onStart()"); } }
+static void state_flags(Obj *o); static void hx_fx_state(Obj *o);
+static void change(Obj *o) { int guard = 0; while (o->has_next && guard++ < 8) { o->has_next = 0; char nx[128]; cp(nx, o->next, 128); st(o, "onEnd()"); if (o->has_next) continue; o->cur ^= 1; cp(o->state, nx, 128); o->state_age = 0; o->guard_type = 0; for (int i = 0; i < 2; i++) o->sflag[i].prev = o->sflag[i].on, o->sflag[i].on = 0; o->can_capture = o->can_capture0; o->no_death = 0; state_flags(o); if (o->hero) hx_fx_state(o); o->brain_on = 0; if (o->custom) method(o->custom, o->custom_cls, "onStateChanged()", (Reg){0}, 1); st(o, "onStart()"); } }
 static void cage(Obj *o); static void gears_step(void); static Obj *gear_by(Obj *o); static int gear_obj(void *o);
 static void turn(Rot *r) { f32 d = r->target * r->sign - r->cur; if (!(d > -1000 && d < 1000)) { r->target = r->target0; r->cur = r->target * r->sign; return; } r->cur = half(r->cur + half(d) * r->rate); }
 static void turns(Obj *o) { o->rh.sign = o->right ? 1.f : -1.f; turn(&o->rh); turn(&o->rv); turn(&o->rd); turn(&o->rha); }
