@@ -35,7 +35,8 @@ FOLDERS = [os.path.join(MODS, m, 'romfs') for m in ('StarAlliesWhispy', 'StarAll
 FIGHT, FIGHT2 = os.path.join(MODS, 'DreamLand', 'dl1_fight.off'), os.path.join(MOD, 'dl1_fight2.off')
 LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland')      # HUB: BOSS[] in hub.c
 with open(os.path.join(MOD, 'bosses.json'), encoding='utf-8') as f_:
-    BOSSES = {b['id']: b for b in json.load(f_)['bosses']}
+    LISTS = json.load(f_)
+GAMES, BOSSES = LISTS['games'], {b['id']: b for b in LISTS['bosses']}
 
 MASKS = {'KirbyGreen': 'Kirby \u2605 Dream Land', 'Waddledee': 'Parasol Waddle Dee \u2605 Star Allies', 'CastWaddleDee': 'Parasol Waddle Dee \u2605 Star Allies',
          'Bonkers': 'Knuckle Joe \u2605 Star Allies'}         # the masks that make somebody else of a player: see choose() in hub.c
@@ -147,6 +148,18 @@ def pictures():
         return f.read().strip()
 
 
+def menu(run, usual):
+    """What the menu on Magolor's screen has to know: the games and their bosses, one line each, in the order of the run"""
+    games = [g for g in GAMES if any(b['game'] == g['game'] for b in run)]
+    at, lines = {}, []
+    for b in run:
+        g = next(i for i, x in enumerate(games) if x['game'] == b['game'])
+        place = at[g] = at.get(g, -1) + 1
+        v = b['kind_no'] > 12 if b.get('room') else {'normal': 0, 'other': 2}.get(b['variant'], 1)      # Deluxe: its Arena's list has 13 fights, then comes the True Arena's
+        lines.append('%s,%d,%d,%d,%d' % (b['id'], g, v, place, b['id'] in usual))
+    return dict(HUB_MENU='\n'.join(lines), HUB_GAMES='\n'.join('%d %s' % (g['year'], g['short']) for g in games))
+
+
 def main():
     if '--list' in sys.argv:
         for b in BOSSES.values():
@@ -163,9 +176,13 @@ def main():
     one, extra = option('--boss', list(playable), None), '--extra' in sys.argv
     sys.argv[1:] = [a for a in sys.argv[1:] if a != '--extra']
     run = [playable[one]] if one else [playable[i] for i in only] if only else [b for b in playable.values() if b['in_run'] or (extra and b['dl1_extra'])]
+    usual = {b['id'] for b in run}
+    if not one and not only:
+        run = list(playable.values())                        # all of them, for the menu on Magolor's screen; the usual ones are chosen
     lines = ['%d %d %d %s' % (HUB.index(b['hub']), b.get('room') or b['dl1'] or 0, b['kind_no'] + 100 * b.get('after', 0) if b.get('room') else b['dl1_extra'], ('%s \u2605 %s' % (b['name'], b['short']))[:47]) for b in run]
     os.environ.update(HUB_MODS=MODS, HUB_RUN='\n'.join(lines), DL1_BOSS=str(run[0]['dl1'] or 0) if one else '0', DL1_EXTRA=str(run[0]['dl1_extra']) if one else '0', HUB_ROMFS=romfs(), HUB_PICS=pictures(), SA_STORY='1' if story else '0', SA_FRIEND=friend or '0', DL1_KIRBY='0', DL1_WORLD='0',
                       DL1_LOOK=str(LOOKS.index(look)), DL1_ROM=os.path.join(MODS, 'DreamLand', 'dl1.gb'))
+    os.environ.update(menu(run, usual))
     if os.path.isfile(FIGHT):
         shutil.copyfile(FIGHT, FIGHT2)                       # the same code twice: once for each Kirby
     door.ON, door.OFF = os.path.join(MOD, 'hub.dll'), os.path.join(MOD, 'hub.off')

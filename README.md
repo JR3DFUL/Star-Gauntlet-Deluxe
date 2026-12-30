@@ -34,7 +34,10 @@ This fork adds a boss rush made of bosses from several games. It is unfinished a
 3. Double-click **`Setup Star Gauntlet.bat`**. It compiles the mods on your PC and takes about two minutes the first time.
 4. Double-click **`Play Star Gauntlet.bat`**. After you choose a file, the game begins inside Magolor's ship.
 
-- **The ship's exit door** starts the run: Deluxe's own True Arena line-up with the bosses of the other games mixed in, in random order, with a rest room between two fights.
+- **The ship's exit door** starts the run, with a rest room between two fights. At first that is Deluxe's own True Arena line-up with the bosses of the other games mixed in, in random order.
+- **Talk to Magolor** to choose the run on his screen: presets (each game's normal list, hard list or both, or all games), single bosses in a tab for each game, and the order (chronological, original
+  lists, sequence, random, grouped random). His Settings tab has the colors and a wider picture for the Dream Land fights, Deluxe's outlines, the Magolor helper, and what the names of bosses and characters show.
+  Your choices are kept.
 - **The mask clerk** in the ship is the character select. The mask *Kirby (Green)* is the original Kirby of *Dream Land*.
 - Star Gauntlet has a save of its own (`build\userdata_doortest`), a copy of yours if you have one. Your real save is not touched, and the normal
   shortcut still plays the normal game.

@@ -3,7 +3,7 @@
     python next_pictures.py <Deluxe romfs> <output romfs> [--dream-land <rom> <dl1_portrait.dll>] [--star-allies <Star Allies romfs>]
 
 Deluxe shows a picture of 458 x 156 there, a figure cut out large, reaching to the right edge, and picks it by the boss's name. This adds pictures and their
-names to Deluxe's own file. Dream Land: the boss as the original program shows him. Star Allies: the picture of its own display before the next boss.
+names to Deluxe's own file. Dream Land: a real moment of the original, the boss in his stage. Star Allies: the picture of its own display before the next boss.
 All of it is made from the player's own games; the result is game data: it stays on this PC.
 """
 import ctypes
@@ -79,12 +79,13 @@ def records(b):
         yield b[s + 2:s + 2 + U('<H', b, s)[0]].decode(), r
 
 
-def textures(b, new, like):
-    """The texture file b with more textures. new: [(name, data)], each with the size and kind of the texture `like`"""
+def textures(b, new, like, instead={}):
+    """The texture file b with more textures. new: [(name, data)], each with the size and kind of the texture `like`;
+    instead: {name: data} for the ones that are already there"""
     q = lambda o: U('<Q', b, o)[0]
     old = list(records(b))
     pattern = dict(old)[like]
-    todo = [(n, r, None) for n, r in old] + [(n, pattern, x) for n, x in new]
+    todo = [(n, r, instead.get(n)) for n, r in old] + [(n, pattern, x) for n, x in new]
     w = Img(b[:0x198])
     w.o[0x28:0x48] = bytes(32)
     arr = w.room(8 * len(todo))
@@ -170,7 +171,7 @@ def block(px):
     return v.to_bytes(16, 'little')
 
 
-def packed(px, size, bh):
+def packed(px, size, bh, W=W, H=H):
     """px: W x H (r, g, b, cover) -> the texture's data, in the order the game wants"""
     bw, rows, cache = (W + 3) // 4, (H + 3) // 4, {}
     pitch, tall, out = (bw * 16 + 63) // 64, 8 << bh, bytearray(size)
@@ -186,31 +187,33 @@ def packed(px, size, bh):
 
 
 # ---- the pictures
-def figure(c, w, h):
-    """A pixel figure, so large that it reaches from the top to the bottom, in the middle of the free part right of the word NEXT"""
-    k = -(-(H - 6) // h)
-    k = min(k, (W - 60) // w)
-    x0, y0 = max(60, 300 - w * k // 2), (H - h * k) // 2
-    if x0 + w * k > W - 1:
-        x0 = W - 1 - w * k
-    r = []
-    for y in range(H):
-        for x in range(W):
-            i, j = (x - x0) // k, (y - y0) // k
-            s = c[j * w + i] if 0 <= i < w and 0 <= j < h and x < W - 1 and y < H - 1 else 0
-            r.append(SHADES[s - 1] + (255,) if s else SHADES[3] + (0,))
-    return r
+def shade(x, y):
+    """How much of a picture with a stage is seen: it fades out on the left, where Deluxe has the word NEXT"""
+    return 0 if x == W - 1 or y == H - 1 else min(255, max(0, (x - 40) * 255 // 110))
+
+
+def scene(c, box):
+    """The part of the original's picture (160 x 128) around the boss, every pixel 3 to 5 times as large, with him right of the middle"""
+    x0, y0, x1, y1 = box
+    tall = y1 - y0
+    k = 5 if tall <= 24 else 4 if tall <= 34 else 3
+    if x1 - x0 > 300 // k:
+        k = 3
+    w, h = -(-W // k), -(-H // k)
+    left = min(160 - w, max(0, (x0 + x1) // 2 - 300 // k))
+    top = min(128 - h, max(0, (y0 + y1) // 2 - h // 2 - (2 if tall < h - 8 else 0)))
+    return [SHADES[c[(top + y // k) * 160 + left + x // k] - 1] + (shade(x, y),) for y in range(H) for x in range(W)]
 
 
 def dream_land(rom, dll):
     f = ctypes.CDLL(os.path.abspath(dll)).dl1_portrait
-    f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int), ctypes.POINTER(ctypes.c_int)]
+    f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
     with open(rom, 'rb') as g:
         rom = g.read()
     for i, n in enumerate(DREAM_LAND):
-        out, w, h = ctypes.create_string_buffer(160 * 128), ctypes.c_int(), ctypes.c_int()
-        if f(rom, len(rom), i, out, w, h):
-            yield n, figure(out.raw, w.value, h.value)
+        out, box = ctypes.create_string_buffer(160 * 128), (ctypes.c_int * 4)()
+        if f(rom, len(rom), i, out, box):
+            yield n, scene(out.raw, list(box))
 
 
 def star_allies(romfs):
@@ -233,7 +236,7 @@ def star_allies(romfs):
         raw = im.tobytes()
         px = [tuple(raw[i:i + 3]) for i in range(0, len(raw), 3)]
         # his whole stage, faded out on the left where Deluxe has the word NEXT
-        yield key, [px[y * W + x] + ((0 if x == W - 1 or y == H - 1 else min(255, max(0, (x - 40) * 255 // 110))),) for y in range(H) for x in range(W)]
+        yield key, [px[y * W + x] + (shade(x, y),) for y in range(H) for x in range(W)]
 
 
 def picked(like, name, texture):
