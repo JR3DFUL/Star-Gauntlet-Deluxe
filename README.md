@@ -24,6 +24,29 @@ dumped from your own Switch, with your own console keys. Not affiliated with or 
 The first install compiles the game and every shader for your PC. That takes about half an hour on a fast PC, and it only happens
 once. A new graphics driver compiles the shaders again when the game starts, in a few minutes.
 
+## Star Gauntlet
+
+This fork adds a boss rush made of bosses from several games. It is unfinished and in testing. It needs *Kirby's Return to Dream Land Deluxe* installed as above.
+
+1. Install the game as described above.
+2. Download this fork (green **Code** button, **Download ZIP**, unpack it) and, if you have it, put your own copy of *Kirby's Dream Land*
+   (USA, Europe; `.gb` or `.zip`) into a folder named `games` in it.
+3. Double-click **`Setup Star Gauntlet.bat`**. It compiles the mods on your PC and takes about two minutes the first time.
+4. Double-click **`Play Star Gauntlet.bat`**. After you choose a file, the game begins inside Magolor's ship.
+
+- **The ship's exit door** starts the run: Deluxe's own True Arena line-up with the bosses of the other games mixed in, in random order, with a rest room between two fights.
+- **The mask clerk** in the ship is the character select. The mask *Kirby (Green)* is the original Kirby of *Dream Land*.
+- Star Gauntlet has a save of its own (`build\userdata_doortest`), a copy of yours if you have one. Your real save is not touched, and the normal
+  shortcut still plays the normal game.
+
+| Bosses from | Needs | In the run after the setup |
+| --- | --- | --- |
+| Return to Dream Land Deluxe (all 21 fights of The True Arena) | nothing more | yes |
+| Dream Land (Whispy Woods, Poppy Bros. Sr., Lololo, Lololo & Lalala, Kabula, Kracko Jr., Kracko, King Dedede) | your copy of the game | yes |
+| Star Allies (Whispy Woods, Yggy Woods) | your copy of the game | not yet: the setup cannot make their files on another PC so far |
+
+For testing: `Play Star Gauntlet.bat --list` lists all bosses, `--boss kracko` puts one of them behind the door, `--extra` adds the harder Extra Game versions of Dream Land's bosses, `--only poppy,kracko,landia-ex` makes a run of just these.
+
 ## Settings
 
 Press **F1**, the **Home** button, or hold **- and +** together for a second to open PC Settings. It works with a controller. On the

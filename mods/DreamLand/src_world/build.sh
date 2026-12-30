@@ -4,5 +4,5 @@ F="--target=x86_64-pc-windows-msvc -O2 -Wall -Wno-unused -Wno-unused-function -f
 printf '#include "%s/src/gb.c"\n#include "%s/src/dl1.c"\n' $R $R > "$T/machine.c"
 $LL/clang.exe $F -c "$T/machine.c" -o "$T/m.obj"
 $LL/clang.exe $F -DDL1 "$@" -c $R/src_world/host/star_whispy.c -o "$T/w.obj"
-MSYS2_ARG_CONV_EXCL='*' $LL/lld-link.exe /dll /noentry /nodefaultlib /machine:x64 "$T/w.obj" "$T/m.obj" C:/Games/DreamLand1/src_world/host/k.lib "/out:$O"
+MSYS2_ARG_CONV_EXCL='*' $LL/lld-link.exe /dll /noentry /nodefaultlib /machine:x64 "$T/w.obj" "$T/m.obj" ${KLIB:-C:/Games/DreamLand1/work_p/k/k.lib} "/out:$O"
 rm -rf "$T" "${O%.dll}.lib"; ls -la "$O"

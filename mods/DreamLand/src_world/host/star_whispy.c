@@ -241,6 +241,11 @@ static void strikes(Ctx *c) {
     } else if (striker.made && (safe || idle_[who]++ > 2)) { lose(c, &striker); striker = (Carrier){0}; }
 }
 static int ability_of(Obj *o);
+#ifdef DL1
+/* Deluxe's Kirby strikes a small enemy by walking into it, and both are hurt. In the original a touch costs only Kirby, and its own test (strikes, above) decides when. The record of the hit names the kind of attack:
+   receiver = contact object + 200; +1488 how many hits, +1508 the first one's kind = row of the game's table of attacks (as 0xafa178 reads it). Row 0 is the plain touch of a body, 4 points; every weapon has a row of its own */
+static int touch_only(u64 cl) { u64 r = cl + 200; int n = (int)peek(r + 1488), kind = (int)peek(r + 1508); static int m; if (m++ < 200) api->log("dl1: %d a hit of kind %d\n", frames_, n > 0 ? kind : -1); return n > 0 && !kind; }
+#endif
 /* what his scripts say about inhaling, given to the stand-in: the resist level (0 = caught at once, as any small enemy; his air balls, and fruit that cools
    or bursts, have 2 = not at all). The stand-in's own kind would be a heavy one that has to be tugged. The game keeps both in the enemy's receiver:
    open at +48, resist level at +120 / +124. The ability it gives is seen to in extras.c */
@@ -292,7 +297,8 @@ static void carriers(Ctx *c) {
 #ifdef DL1
         /* Kirby's blows (from the newer Star Allies fight): the thrown cutter that stands in is a weapon (5 in its contact object, 0xd06a10), which his attacks pass; the game's enemies have 4 (0xc16818).
            Its health is at +464 {now, most}: any blow destroys an apple or a puff, as the original's star does */
-        if (!k->pull) { u64 cl = contact(k->e), v = peek(peek(k->e + 464)); if (cl && AT(cl, 256, int) == 5) AT(cl, 256, int) = 4; if ((int)(u32)v < (int)(v >> 32)) { api->log("dl1: %d Kirby's blow takes %d of %d\n", frames_, (int)(v >> 32) - (int)(u32)v, (int)(v >> 32)); blow_ = (int)(v >> 32) - (int)(u32)v; int y = kirby_hits(o); lose(c, k); if (y) k->id = o->id; continue; } }
+        if (!k->pull) { u64 cl = contact(k->e), v = peek(peek(k->e + 464)); if (cl && AT(cl, 256, int) == 5) AT(cl, 256, int) = 4; if ((int)(u32)v < (int)(v >> 32) && touch_only(cl)) { int *hp = &AT(AT(k->e, 464, u64), 0, int); static int n; if (n++ < 60) api->log("dl1: %d Kirby's body has touched %s: no blow\n", frames_, o->type + 27); hp[0] = hp[1]; v = peek(peek(k->e + 464)); }
+          if ((int)(u32)v < (int)(v >> 32)) { api->log("dl1: %d Kirby's blow takes %d of %d\n", frames_, (int)(v >> 32) - (int)(u32)v, (int)(v >> 32)); blow_ = (int)(v >> 32) - (int)(u32)v; int y = kirby_hits(o); lose(c, k); if (y) k->id = o->id; continue; } }
 #endif
         inhaling(c, k, o);
         u64 cm = AT(AT(k->e, 224, u64), 16, u64), loc = AT(k->e, 200, u64), mv = AT(k->e, 216, u64); f32 *l = &AT(loc, 32, f32);

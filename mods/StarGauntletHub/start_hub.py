@@ -1,8 +1,11 @@
 """Star Gauntlet: the test hub in Magolor's ship, test starter.
 
-    start_hub.py --list                                      all bosses with game, kind and fight type (bosses.json)
-    start_hub.py --boss <id>                                 the boss behind the ship's exit door (default: whispy), for example
-                          whispy, yggy: from Star Allies             deluxe: Deluxe's own Whispy Woods
+    start_hub.py                                             the whole run: the ship's exit door leads to Deluxe's own True Arena, with the bosses of the other games in it, in random order
+    --extra                                                  the run with the harder Extra Game versions of Dream Land's bosses too
+    --only <id>,<id>,...                                     a run of just these bosses
+    --list                                                   all bosses with game, kind and fight type (bosses.json)
+    start_hub.py --boss <id>                                 only this boss behind the ship's exit door, for example
+                          whispy, yggy: from Star Allies             deluxe: Deluxe's own Whispy Woods (all others: --list)
                           dreamland (Whispy Woods), poppy, lololo, lalala, kabula, krackojr, kracko, dedede: from the Game Boy;
                           with -extra behind it (kracko-extra) as in its harder Extra Game
     --friend dee | joe                                       player two is a Star Allies character in the Star Allies fights
@@ -44,8 +47,14 @@ def folders(on):
         a, b = (f + '.off', f) if on else (f, f + '.off')
         if os.path.isdir(a) and not os.path.exists(b):
             os.rename(a, b)
-        ok = ok and os.path.isdir(b)
+        ok = ok and (os.path.isdir(b) or not os.path.exists(a))      # a boss mod that is not there at all is no mistake: see there()
     return ok
+
+
+def there(hub):
+    """Is the mod for these bosses set up on this PC?"""
+    need = {'whispy': ['StarAlliesWhispy/star_whispy.off'], 'yggy': ['StarAlliesYggy/star_whispy.off'], 'dreamland': ['DreamLand/dl1_fight.off', 'DreamLand/dl1.gb']}
+    return all(os.path.isfile(os.path.join(MODS, n)) for n in need.get(hub, []))
 
 
 def named(b, new):
@@ -82,10 +91,9 @@ def named(b, new):
     return bytes(h) + body
 
 
-def names(game, boss):
-    """The names in the character select and of the boss, made on this PC from the game's own text files"""
-    title = '%s \u2605 %s' % (boss['name'], boss['short']) if boss['hub'] != 'deluxe' else None
-    new = {'Omen.msbt': MASKS, 'Step.msbt': {'CharaWhispy': title} if title else {}}
+def names(game):
+    """The names in the character select, made on this PC from the game's own text files"""
+    new = {'Omen.msbt': MASKS}
     shutil.rmtree(os.path.join(NAMES, 'romfs.off'), ignore_errors=True)
     for p in glob.glob(os.path.join(game, 'msg', 'Ark', '**', '*.msbt'), recursive=True):
         if os.path.basename(p) in new:
@@ -106,6 +114,18 @@ def option(name, allowed, default):
     return value
 
 
+def ids(name, allowed):
+    """--only a,b,c : these bosses"""
+    if name not in sys.argv:
+        return []
+    k = sys.argv.index(name)
+    value = [i for i in (sys.argv[k + 1] if k + 1 < len(sys.argv) else '').split(',') if i]
+    del sys.argv[k:k + 2]
+    if not value or [i for i in value if i not in allowed]:
+        sys.exit('%s needs names from --list with commas between them; not known: %s' % (name, ', '.join(i for i in value if i not in allowed)))
+    return value
+
+
 class Watch(door.Watch):
     def line(self, text):
         super().line(text.replace('hub:', 'door_test:', 1) if text.startswith('hub:') else text)
@@ -118,6 +138,15 @@ def romfs():
     return place if os.path.isdir(place) else os.path.join(door.BUILD, 'dump', 'romfs')
 
 
+def pictures():
+    """The own pictures of the "up next" display (next_pictures.py)"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if not os.path.isfile(os.path.join(here, 'romfs', 'lyt', 'Step', 'Parts.arc.cmp')) or not os.path.isfile(os.path.join(here, 'next_pictures.txt')):
+        return ''
+    with open(os.path.join(here, 'next_pictures.txt')) as f:
+        return f.read().strip()
+
+
 def main():
     if '--list' in sys.argv:
         for b in BOSSES.values():
@@ -126,18 +155,26 @@ def main():
     story = '--story' in sys.argv
     sys.argv[1:] = [a for a in sys.argv[1:] if a != '--story']
     look, friend = option('--look', LOOKS, 'voxel'), option('--friend', FRIENDS, None)
-    boss = BOSSES[option('--boss', [i for i, b in BOSSES.items() if b['playable']], 'whispy')]
-    os.environ.update(HUB_MODS=MODS, HUB_BOSS=str(HUB.index(boss['hub'])), DL1_BOSS=str(boss['dl1'] or 0), DL1_EXTRA=str(boss['dl1_extra']), HUB_ROMFS=romfs(), SA_STORY='1' if story else '0', SA_FRIEND=friend or '0', DL1_KIRBY='0', DL1_WORLD='0',
+    playable = {i: b for i, b in BOSSES.items() if b['playable'] and there(b['hub'])}
+    missing = sorted({b['game'] for b in BOSSES.values() if b['playable'] and not there(b['hub'])})
+    if missing:
+        print('Not set up on this PC, so not in the run: %s' % ', '.join(missing))
+    only = ids('--only', playable)
+    one, extra = option('--boss', list(playable), None), '--extra' in sys.argv
+    sys.argv[1:] = [a for a in sys.argv[1:] if a != '--extra']
+    run = [playable[one]] if one else [playable[i] for i in only] if only else [b for b in playable.values() if b['in_run'] or (extra and b['dl1_extra'])]
+    lines = ['%d %d %d %s' % (HUB.index(b['hub']), b.get('room') or b['dl1'] or 0, b['kind_no'] + 100 * b.get('after', 0) if b.get('room') else b['dl1_extra'], ('%s \u2605 %s' % (b['name'], b['short']))[:47]) for b in run]
+    os.environ.update(HUB_MODS=MODS, HUB_RUN='\n'.join(lines), DL1_BOSS=str(run[0]['dl1'] or 0) if one else '0', DL1_EXTRA=str(run[0]['dl1_extra']) if one else '0', HUB_ROMFS=romfs(), HUB_PICS=pictures(), SA_STORY='1' if story else '0', SA_FRIEND=friend or '0', DL1_KIRBY='0', DL1_WORLD='0',
                       DL1_LOOK=str(LOOKS.index(look)), DL1_ROM=os.path.join(MODS, 'DreamLand', 'dl1.gb'))
     if os.path.isfile(FIGHT):
         shutil.copyfile(FIGHT, FIGHT2)                       # the same code twice: once for each Kirby
     door.ON, door.OFF = os.path.join(MOD, 'hub.dll'), os.path.join(MOD, 'hub.off')
     door.MOD, door.Watch = MOD, Watch
     folders(False)
-    names(os.environ['HUB_ROMFS'], boss)
+    names(os.environ['HUB_ROMFS'])
     if not folders(True):
         folders(False)
-        print('One of the boss mods is missing in %s' % MODS)
+        print('The folders of the boss mods in %s could not be switched on. Is the game still open?' % MODS)
         return 1
     try:
         return door.main()

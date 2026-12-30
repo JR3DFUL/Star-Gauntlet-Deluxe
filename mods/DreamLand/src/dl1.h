@@ -29,7 +29,12 @@ enum { DL1_K_KIRBY=1,           /* the original Kirby */
   DL1_K_SPARKLE,                /* the Sparkling Star that flies out of the beaten Whispy: touching it starts the original's ending */
   DL1_K_COPY,                   /* the two extra Kirbys of the original's victory dance */
   DL1_K_FX,                     /* effects: dust, inhale lines, small stars, bursts, tears */
-  DL1_K_OTHER };
+  DL1_K_OTHER,
+  DL1_K_ITEM,                   /* an item of the original's (dl1_give): lies on Kirby for one or two frames, then he has it */
+  DL1_K_FIRE,                   /* his fire breath (Superspicy Curry) */
+  DL1_K_BOMB,                   /* the bomb he has spat out. There is no "held" bomb: it is in his mouth, he looks like with a star in it */
+  DL1_K_BLAST,                  /* its explosion (still a shot, half box 20 x 20) */
+  DL1_K_SHOUT };                /* the Mike he has spat out: the microphone itself, then the waves of his shout */
 
 typedef struct Dl1Cell {        /* one 8x8 hardware sprite; px is already flipped the way it is shown */
   s16 dx, dy;                   /* its upper left corner, whole pixels from the group's anchor */
@@ -57,7 +62,8 @@ typedef struct Dl1Group {
 /* Dl1View.kstate */
 enum { DL1_KS_STAND, DL1_KS_WALK, DL1_KS_JUMP, DL1_KS_FALL, DL1_KS_DUCK, DL1_KS_FLY, DL1_KS_INHALE, DL1_KS_FULL /* mouth full, on the ground */,
   DL1_KS_FULLAIR, DL1_KS_SPIT /* spits the star */, DL1_KS_HURT, DL1_KS_DEAD, DL1_KS_DANCE,
-  DL1_KS_EXHALE /* blows the air puff out, ends flying */, DL1_KS_SWALLOW /* gets it into the mouth / gulps it down */ };
+  DL1_KS_EXHALE /* blows the air puff out, ends flying */, DL1_KS_SWALLOW /* gets it into the mouth / gulps it down */,
+  DL1_KS_FIRE /* breathes fire, on the ground or in the air */, DL1_KS_SHOUT /* shouts into the Mike: the original holds everything else still */ };
 /* Dl1View.fight */
 enum { DL1_F_INTRO,             /* falling in / the boss' bar fills up */
   DL1_F_RUN, DL1_F_WON,         /* his health is 0: the original goes on with its own ending (crying, star, dance) */
@@ -67,7 +73,10 @@ enum { DL1_F_INTRO,             /* falling in / the boss' bar fills up */
 /* Dl1View.events: what happened in this step */
 enum { DL1_E_KIRBY_HURT=1, DL1_E_BOSS_HURT=2, DL1_E_STAR=4 /* star spat */, DL1_E_AIR=8 /* air puff blown */, DL1_E_JUMP=16, DL1_E_INHALE=32 /* begins */,
   DL1_E_SWALLOWED=64 /* something came into the mouth */, DL1_E_BOSS_DEAD=128, DL1_E_KIRBY_DEAD=256, DL1_E_APPLE=512 /* new apple */, DL1_E_GUST=1024 /* new air puff of Whispy */,
-  DL1_E_LAND=2048 };
+  DL1_E_LAND=2048, DL1_E_POWER=4096 /* View.power has changed to a power (also back to the leaf after a Mike or a bomb) */, DL1_E_FIRE=8192 /* one breath of fire */, DL1_E_BOMB=16384 /* bomb spat out */,
+  DL1_E_BLAST=32768 /* it goes off */, DL1_E_SHOUT=65536 /* the Mike's shout begins */ };
+/* the four items that give the original Kirby something (dl1_give, dl1_power, View.power) */
+enum { DL1_P_NONE=-1, DL1_P_CURRY, DL1_P_MIKE, DL1_P_BOMB, DL1_P_MINT, DL1_POWERS };
 
 typedef struct Dl1Hazard {      /* a box that hurts: centre and half size, room pixels 1/256 */
   u8 kind, slot, damage, inhalable;   /* damage in the original's health points (Kirby has 6) */
@@ -104,6 +113,8 @@ typedef struct Dl1View {
   u8 health, health_max, lives, boss_health, boss_health_max, boss_bar /* the bar is shown */, boss_reeling /* 1: his hurt face is on (34 frames after a hit) */; u32 score;
   /* sounds the original asked for in this step (it also plays them itself: gb_audio(&d->gb,...)) */
   int nsfx; u8 sfx[4]; int nmusic; u8 music[4];
+  int power;                    /* DL1_P_*, -1 = none */
+  int power_left;               /* frames until the original ends it (curry, mint); 0 = no clock runs: Mike and bomb last until spat out or swallowed, the leaf in Kabula's sky for ever */
 } Dl1View;
 
 /* ---- WORLD: what the ground is (see dl1_world below) */
@@ -135,6 +146,7 @@ typedef struct Dl1 {
   u8 cell[DL1_ROOM_CH][DL1_ROOM_CW]; Dl1View *v;
   int outside; s32 ox, oy; int hits, hit_at; u8 take[16];
   int world; s32 orgx, orgy; Dl1Solid solid; void *suser; int drop, stand, put, idle; s32 dropy, lastx; int hurt, hurt_right; Dl1GCache gc[64]; Dl1Offer of[DL1_MAXOFFER];
+  int give /* power + 1 asked for */, give_wait, item /* slot of the item on its way to him */, last_power; u8 last_blast[2], last_shout;
 } Dl1;
 
 /* From power on into the fight, by running the original program: boot, title, start, then the original's own door routine is
@@ -149,6 +161,20 @@ int  dl1_step(Dl1 *d, u8 buttons, Dl1View *v);
 int  dl1_audio(Dl1 *d, s16 *out, int max);
 /* back into the fight with full health (after LOST_OVER, or any time) */
 int  dl1_retry(Dl1 *d);
+
+/* ---- the original Kirby's items ----
+   Puts one of the original's own items (DL1_P_*) on him: its own record from the enemy lists, made by its own routine "new object at Kirby's place" (0:37B9). The original then finds that he touches it
+   (5:4336) and gives him the power (5:4600), with its sounds, music, blinking and clock. In the picture after two dl1_steps (event DL1_E_POWER).
+   Returns 1 if it is on its way, 0 if not possible now: an outside player, before or after the fight, no health left, everything held still (shout, King Dedede has swallowed him), no free object slot, or
+   the curry at Kabula: he flies there by the leaf, the original lets the curry replace it, and he falls out of the sky and is lost (seen after 62 steps). Mike and bomb work there; after spitting he hangs still
+   until UP is pressed, then he flies on with the leaf.
+   curry: 1020 frames, B = fire (every 15 frames; one star's worth of damage to a boss). mint: 850 frames, he flies, B = air bullets (every 15 frames; as all his air puffs they do nothing to a boss except Kabula).
+   Mike, bomb: come into his mouth, B spits: one shout of the Mike destroys all that is in the picture except bosses; the bomb counts as one star, now and then two (its explosion can hit once more); DOWN swallows them, then they are gone.
+   Blows do not end a power. The original's own rules when he has one already: curry and leaf replace each other and what is in his mouth; a Mike or a bomb taken DURING the curry is not kept in the mouth,
+   but its note stays (D3BE) and the next star or air puff he spits is one. So ask dl1_power first if a pickup must not be wasted. King Dedede's swallowing empties his mouth in the same way. */
+int  dl1_give(Dl1 *d, int power);
+int  dl1_power(const Dl1 *d);                                        /* what he has now: DL1_P_* or -1 */
+int  dl1_power_left(const Dl1 *d);                                   /* see View.power_left */
 
 /* ---- an outside player (a 3D character) in Kirby's place ---- */
 /* on=1: the original Kirby takes no buttons, cannot be touched and is not in the View's groups; he only serves as the point the
@@ -185,6 +211,6 @@ void dl1_world_health(Dl1 *d, int n);                                /* sets his
    Once caught, keep offering it (its place is then ignored); stop offering it after 2. */
 int  dl1_world_offer(Dl1 *d, int id, s32 x, s32 y, s32 hw, s32 hh);
 int  dl1_world_pulls(const Dl1 *d, Dl1Pull *p, int max);             /* after dl1_step: things being drawn in or just swallowed */
-/* after dl1_step: boxes of his star (DL1_K_STAR) and air puff (DL1_K_AIR). When one hit something: dl1_take(d, slot, 1) = it bursts as in the original. Walls stop them by themselves. */
+/* after dl1_step: boxes of his star (DL1_K_STAR), air puff (DL1_K_AIR), fire (DL1_K_FIRE), bomb (DL1_K_BOMB) and its explosion (DL1_K_BLAST). When one hit something: dl1_take(d, slot, 1) = it bursts as in the original. Walls stop them by themselves. */
 int  dl1_world_shots(const Dl1 *d, Dl1Hazard *h, int max);
 #endif

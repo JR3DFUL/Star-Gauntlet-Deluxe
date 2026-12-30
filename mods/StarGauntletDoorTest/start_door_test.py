@@ -7,6 +7,7 @@ Uses a copy of the save (build\\userdata_doortest). The real save is not touched
 import glob
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -14,6 +15,11 @@ import time
 MOD = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.dirname(os.path.dirname(MOD))
 REPO = os.path.dirname(BUILD)
+try:                                                          # the build folder may be on another drive than the program: the setup notes where that is
+    with open(os.path.join(MOD, 'where.txt'), encoding='utf-8') as f_:
+        REPO = f_.read().strip() or REPO
+except OSError:
+    pass
 ON, OFF = os.path.join(MOD, 'door_test.dll'), os.path.join(MOD, 'door_test.off')
 SAVE = os.path.join(BUILD, 'userdata_doortest')
 OPEN = re.compile(r'^fslog: open "content:/(map/Step/[^"]+)" mode \d+ -> ok (.*)$')
@@ -56,8 +62,13 @@ class Watch:
 
 def main():
     if not os.path.isdir(os.path.join(SAVE, 'save')):
-        print('The test save is missing: %s' % SAVE)
-        return 1
+        real = os.path.join(BUILD, 'userdata', 'save')
+        if os.path.isdir(real):
+            shutil.copytree(real, os.path.join(SAVE, 'save'))  # from now on a save of its own
+            print('Star Gauntlet uses a copy of your save from now on: %s' % SAVE)
+        else:
+            os.makedirs(SAVE, exist_ok=True)
+            print('No save yet: Star Gauntlet starts a new one in %s' % SAVE)
     if not switch(True):
         print('The mod is missing: %s' % OFF)
         return 1

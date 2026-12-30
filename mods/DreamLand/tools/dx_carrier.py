@@ -12,7 +12,8 @@ Behind every shape's radius lies {address of its vertices, address of its indice
 import os
 import struct
 import sys
-sys.path.insert(0, r'C:\Games\StarAllies\tools')
+H = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [p for p in (os.path.join(H, '..', '..', 'StarAlliesWhispy', 'tools'), r'C:\Games\StarAllies\tools') if os.path.isdir(p)][:1]
 
 import fres
 import multi
@@ -138,7 +139,7 @@ def grid(v): return halves(level(v >> 11, 31), level(v >> 5 & 63, 63), level(v &
 
 if __name__ == '__main__':
     DX, O = sys.argv[1:3]
-    TAB = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dx_table.bin'), 'rb').read() if sys.argv[3:] != ['measure'] else None      # by dx_table.py: the brightness that looks like colour v
+    TAB = open(os.environ.get('DX_TABLE') or os.path.join(H, 'dx_table.bin'), 'rb').read() if sys.argv[3:] != ['measure'] else None      # by dx_table.py: the brightness that looks like colour v
     if TAB: KINDS['flat'] += (lambda v: halves(*U('<3f', TAB, 12 * v)),)
     if sys.argv[3:] == ['measure']: KINDS = {'flat': KINDS['flat'] + (grid,)}      # brightnesses instead of colours, see src_dx/dx_cal.c
     for kind, (SRC, MAT, OUT, change, *colour) in KINDS.items():

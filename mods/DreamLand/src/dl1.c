@@ -34,6 +34,17 @@ static void outside_work(Dl1 *d,GB *g){
     for(i=0;i<8;i++) g->r[i]=r[i]; }
 }
 
+/* the items: records in the enemy lists (bank D3F0: 7, in the Extra Game 0F), and their properties, by which they are checked */
+static const u16 kItem[2][DL1_POWERS]={{0x4935,0x4645,0x45FC,0x5337},{0x4928,0x4645,0x45FC,0x5326}},kItemProp[DL1_POWERS]={0x3447,0x343B,0x3435,0x3441};
+/* at the start of the collision pass: the item is made where Kirby is; he touches it in the next pass, when it has been on the picture once */
+static void give_work(Dl1 *d,GB *g){ u8 r[8]; int i,s; for(i=0;i<8;i++) r[i]=g->r[i];
+  if(d->item){ s=d->item; d->item=0; if(d->world&&W(0xD160+s)==1&&(W(0xD190+s)&0x40)){ g->r[0]=0; g->r[1]=(u8)s; gb_call(g,-1,0x43EF,60000); } }   /* on outside ground the touching pass is off: its result for this one object */
+  if(d->give){ int p=d->give-1; u16 a=kItem[W(0xD039)?1:0][p]; const u8 *q=g->rom+(W(0xD3F0)&15)*0x4000+(a&0x3FFF);
+    if(d->outside||!W(0xD086)||(HR(0xFF94)&0x24)||(q[4]|q[5]<<8)!=kItemProp[p]||++d->give_wait>30) d->give=0;
+    else { g->r[4]=(u8)(a>>8); g->r[5]=(u8)a; gb_call(g,-1,0x37B9,8000);
+      if(!(g->r[6]&0x10)){ s=g->r[1]&15; d->item=s; d->give=0; W(0xD3AA+s)=0xFF; W(0xD200+2*s)=W(0xD201+2*s)=0; } } }     /* FF = the original does not note it as taken for ever; 0 = it is not from a room's list */
+  for(i=0;i<8;i++) g->r[i]=r[i]; }
+
 static const u16 kWatch[]={0x2CD4,0x2F15,0x1D3F,0x1E96,0x1EB4,0x23AF,0x4423,0x4585,0x435A,0x432C,0x4336,0x43BF,0x0483,0x0510,0x0599,0x0648,
   /* world */ 0x01F2,0x4000,0x417C,0x09DE,0x0DD1,0x0ECE,0x0EE0,0x2E20,0x47E4,0x025C};
 static int kind_of(const Dl1 *d,const Dl1Latch *l,int s);
@@ -60,7 +71,7 @@ static void on_pc(GB *g,u16 pc,void *user){
   case 0x4423: if(g->bank1==5) d->ev|=DL1_E_KIRBY_HURT; return;
   case 0x4585: if(g->bank1==5) d->ev|=DL1_E_BOSS_HURT; return;
   case 0x435A: if(g->bank1==1) d->ev|=DL1_E_JUMP; return;
-  case 0x432C: if(g->bank1==5){ outside_work(d,g); if(d->world) world_work(d,g); } return;
+  case 0x432C: if(g->bank1==5){ outside_work(d,g); give_work(d,g); if(d->world) world_work(d,g); } return;
   case 0x4336: if(g->bank1==5&&d->outside) g->pc=0x4378; return;                        /* no touching the Kirby who is not there */
   case 0x43BF: if(g->bank1==6&&d->fight>=DL1_F_WON) d->dance=1; return;                                       /* the ending: the original moves Kirby itself */
   case 0x0483: /* "is Kirby at a door?" - while booting: yes, at the one that leads into the boss' room */
@@ -111,7 +122,7 @@ static int whispy(Dl1 *d,const u8 *rom,u32 size,int extra){
 }
 int dl1_retry(Dl1 *d){
   int i; if(!d->ok) return 0; dl_copy(&d->gb,&d->ready,sizeof(GB));
-  d->fight=d->world?DL1_F_RUN:DL1_F_INTRO; d->over=0; d->drop=0; d->stand=1; d->hurt=0; dl_zero(d->of,sizeof d->of); d->dance=0; d->fresh=1; d->cur=d->cur0; d->moved=0; d->hits=0; d->ev=0; d->nsfx=d->nmusic=0; for(i=0;i<16;i++){ d->take[i]=0; d->newobj[i]=0; d->rec[i]=d->rec0[i]; d->serial[i]++; }
+  d->fight=d->world?DL1_F_RUN:DL1_F_INTRO; d->over=0; d->drop=0; d->stand=1; d->hurt=0; dl_zero(d->of,sizeof d->of); d->dance=0; d->fresh=1; d->cur=d->cur0; d->moved=0; d->hits=0; d->give=d->item=0; d->last_power=-1; d->last_blast[0]=d->last_blast[1]=d->last_shout=0; d->ev=0; d->nsfx=d->nmusic=0; for(i=0;i<16;i++){ d->take[i]=0; d->newobj[i]=0; d->rec[i]=d->rec0[i]; d->serial[i]++; }
   d->last_health=6; d->last_boss=0; d->bar_max=d->bar_last=d->bar_still=d->won_for=d->hit_at=0; return 1;
 }
 int dl1_audio(Dl1 *d,s16 *out,int max){ return gb_audio(&d->gb,out,max); }
@@ -127,6 +138,8 @@ static int kind_of(const Dl1 *d,const Dl1Latch *l,int s){
   if(p==0x3596) return DL1_K_GUST;
   if(r==0x50FA||p==0x346B) return DL1_K_SPARKLE;
   if(r==0x4777||r==0x4770||r==0x477E) return DL1_K_COPY;
+  { int i; for(i=0;i<DL1_POWERS;i++) if(p==kItemProp[i]) return DL1_K_ITEM; }
+  if(s>=13&&(r==0x4184||r==0x4196||r==0x419C||r==0x418A)){ u8 k=LW(0xD1B0+s); if((k&4)&&(r==0x4184||r==0x419C)) return DL1_K_SHOUT; if(p==0x35B7&&(r==0x4184||r==0x419C)) return DL1_K_BLAST; if((k&16)&&p!=0x35B7) return DL1_K_BOMB; if(r==0x4196&&p!=0x35B7) return DL1_K_FIRE; }
   if(r==0x4184&&p!=0x35B7) return DL1_K_STAR;
   if((r==0x419C||r==0x418A||r==0x4196)&&p!=0x35B7) return DL1_K_AIR;
   return DL1_K_FX;
@@ -163,7 +176,9 @@ static int kirby_anim(const Dl1 *d,const Dl1Latch *l){
 static int kirby_state(const Dl1Latch *l,int an){
   u8 a=LH(0xFF8D),e=LH(0xFF8E),k=LH(0xFF92),x=LH(0xFF94);
   if(LW(0xD086)==0) return DL1_KS_DEAD;
+  if((x&0x20)&&(LW(0xD3BF)&9)) return DL1_KS_SHOUT;
   if(x&8) return DL1_KS_HURT;
+  if((LH(0xFF95)&0x28)==0x28) return DL1_KS_FIRE;
   if((e&0x80)&&(e&4)) return DL1_KS_EXHALE;
   if(e&0x80) return DL1_KS_FLY;
   if(e&0x10) return (e&8)?DL1_KS_SWALLOW:DL1_KS_INHALE;
@@ -173,6 +188,11 @@ static int kirby_state(const Dl1Latch *l,int an){
   if(!(a&0x40)) return (LW(0xD078)&0x80)?DL1_KS_JUMP:DL1_KS_FALL;
   return (LW(0xD074)|LW(0xD075))?DL1_KS_WALK:DL1_KS_STAND;
 }
+/* w = D000.., h = FF80..: FF95 bit 5 curry, bit 6 leaf; D3BE bit 1 Mike, bit 2 bomb (they count while his mouth is full: FF8E bit 3; the original leaves the notes when he loses them otherwise).
+   While he shouts the Mike's note is gone already: then its object (slots 13, 14, D1B0 bit 2) tells it */
+static int power_of(const u8 *w,const u8 *h){ int s; if(h[0x15]&0x20) return DL1_P_CURRY; for(s=13;s<15;s++) if(w[0x160+s]==1&&(w[0x1B0+s]&4)) return DL1_P_MIKE;
+  if(h[0x0E]&8){ if(w[0x3BE]&2) return DL1_P_MIKE; if(w[0x3BE]&4) return DL1_P_BOMB; } return (h[0x15]&0x40)?DL1_P_MINT:DL1_P_NONE; }
+static int power_left_of(const u8 *w,const u8 *h){ return (h[0x15]&0x60)&&!(h[0x11]&1)?w[0x3DF]|w[0x3E0]<<8:0; }
 static void build(Dl1 *d,const GB *n,Dl1View *v){
   const Dl1Latch *l=&d->shown; int i,x,y; u8 same[256];
   v->lcd_on=n->lcdc>>7; for(i=0;i<4;i++){ v->bgp[i]=n->bgp>>(2*i)&3; v->obp[0][i]=n->obp0>>(2*i)&3; v->obp[1][i]=n->obp1>>(2*i)&3; }
@@ -206,13 +226,17 @@ int dl1_step(Dl1 *d,u8 buttons,Dl1View *v){
   if(d->outside){ s32 sx=d->ox>>8,sy=(d->oy>>8)-DL1_ARENA_Y; if(d->world){ sx-=(W(0xD051)-1)*16+(W(0xD053)&15); sy+=DL1_ARENA_Y-((W(0xD052)-1)*16+(W(0xD055)&15)); } buttons=0; if(d->world||!(g->hram[0x14]&0x20)){
     if(sx<8) sx=8; if(sx>152) sx=152; if(sy<8) sy=8; if(sy>112) sy=112;
     W(0xD05C)=(u8)sx; W(0xD05D)=(u8)(sy); W(0xD074)=W(0xD075)=W(0xD078)=W(0xD079)=0; } W(0xD086)=W(0xD087); }
+  /* a beaten mid boss opens the way, and the original slides the picture on until Kirby is in its middle. The arena ends here: the original's own lock against sliding (FF90 bit 4, asked at 0x1062 and 0x110B) stays on */
+  if(!d->world&&d->boss&&dl1_bosses[d->boss].mid&&d->fight==DL1_F_WON) g->hram[0x10]|=0x10;
   gb_frame(g,buttons); d->frame++; d->latched=0;
   if(g->vblank_seen){ u64 end; dl_copy(&d->next,g,sizeof(GB)); end=d->next.cycles+24000; while(d->next.pc!=0x1D56&&d->next.cycles<end) gb_step(&d->next); build(d,&d->next,v); }
   else { v->lcd_on=0; v->any_cell_changed=0; }
   v->cost=d->outside&&!d->world&&W(0xD086)<W(0xD087)?W(0xD087)-W(0xD086):0;
   /* events, state of the fight */
   if(d->latched||!v->lcd_on){ const Dl1Latch *l=&d->shown; u8 gr=LH(0xFF8D)>>6&1,mo=LH(0xFF8E)>>3&1,in=LH(0xFF8E)>>4&1;
-    for(i=0;i<16;i++) if(d->newobj[i]) switch(kind_of(d,l,i)){ case DL1_K_APPLE: d->ev|=DL1_E_APPLE; break; case DL1_K_GUST: d->ev|=DL1_E_GUST; break; case DL1_K_STAR: d->ev|=DL1_E_STAR; break; case DL1_K_AIR: d->ev|=DL1_E_AIR; break; }
+    for(i=0;i<16;i++) if(d->newobj[i]) switch(kind_of(d,l,i)){ case DL1_K_APPLE: d->ev|=DL1_E_APPLE; break; case DL1_K_GUST: d->ev|=DL1_E_GUST; break; case DL1_K_STAR: d->ev|=DL1_E_STAR; break; case DL1_K_AIR: d->ev|=DL1_E_AIR; break; case DL1_K_FIRE: d->ev|=DL1_E_FIRE; break; case DL1_K_BOMB: d->ev|=DL1_E_BOMB; break; }
+    for(i=0;i<2;i++){ u8 b=LW(0xD16D+i)==1&&kind_of(d,l,13+i)==DL1_K_BLAST; if(b&&!d->last_blast[i]) d->ev|=DL1_E_BLAST; d->last_blast[i]=b; }
+    { u8 b=(LH(0xFF94)&0x20)&&(LW(0xD3BF)&9); if(b&&!d->last_shout) d->ev|=DL1_E_SHOUT; d->last_shout=b; i=power_of(l->w,l->h); if(i!=d->last_power&&i>=0) d->ev|=DL1_E_POWER; d->last_power=i; }
     if(gr&&!d->last_ground) d->ev|=DL1_E_LAND; if(mo&&!d->last_mouth) d->ev|=DL1_E_SWALLOWED; if(in&&!d->last_inh) d->ev|=DL1_E_INHALE; d->last_ground=gr; d->last_mouth=mo; d->last_inh=in;
     if(d->ev&DL1_E_BOSS_DEAD) d->fight=DL1_F_WON;
     if(d->fight==DL1_F_INTRO&&!d->boss&&LW(0xD3CD)==1&&boss_slot(g)) d->fight=DL1_F_RUN;
@@ -225,8 +249,14 @@ int dl1_step(Dl1 *d,u8 buttons,Dl1View *v){
   if(d->fight==DL1_F_WON&&d->boss&&++d->won_for>(dl1_bosses[d->boss].mid?150:1500)) d->fight=DL1_F_WON_OVER;      /* after a mid boss the original simply goes on */
   if(d->world) world_after(d);
   v->frame=d->frame; v->events=d->evout; v->fight=d->fight; v->nsfx=d->nsfx; v->nmusic=d->nmusic; for(i=0;i<4;i++){ v->sfx[i]=d->sfx[i]; v->music[i]=d->music[i]; }
+  v->power=power_of(d->shown.w,d->shown.h); v->power_left=power_left_of(d->shown.w,d->shown.h);
   return d->fight;
 }
+int dl1_give(Dl1 *d,int power){ GB *g=&d->gb; int s; if(power<0||power>=DL1_POWERS||!d->ok||d->outside||d->give||d->item||!W(0xD086)||(HR(0xFF94)&0x24)||!(g->lcdc&0x80)) return 0;
+  if(d->fight!=DL1_F_RUN||(!d->world&&dl1_bosses[d->boss].flying&&power==DL1_P_CURRY)) return 0;
+  for(s=1;s<13&&W(0xD160+s);s++) {} if(s==13) return 0; d->give=power+1; d->give_wait=0; return 1; }
+int dl1_power(const Dl1 *d){ return power_of(d->gb.wram+0x1000,d->gb.hram); }
+int dl1_power_left(const Dl1 *d){ return power_left_of(d->gb.wram+0x1000,d->gb.hram); }
 void dl1_outside(Dl1 *d,int on,s32 x,s32 y){ d->outside=on; d->ox=x; d->oy=y; }
 int dl1_hit_boss(Dl1 *d,int power){ if(power<1||d->fight!=DL1_F_RUN||!boss_slot(&d->gb)) return 0; d->hits=power; return 1; }
 int dl1_hit_slot(Dl1 *d,int slot,int power){ if(!dl1_hit_boss(d,power)) return 0; d->hit_at=slot; return 1; }

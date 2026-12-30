@@ -122,7 +122,7 @@ int dl1_world_offer(Dl1 *d,int id,s32 x,s32 y,s32 hw,s32 hh){ int i,f=-1; Dl1Off
 int dl1_world_pulls(const Dl1 *d,Dl1Pull *p,int max){ int i,k=0; for(i=0;i<DL1_MAXOFFER&&k<max;i++){ const Dl1Offer *o=&d->of[i]; if(!o->used||!o->state) continue; if(o->state==2&&o->told!=1) continue;
     p[k].id=o->id; p[k].state=o->state; p[k].x=o->sx+o->ox*256; p[k].y=o->sy+o->oy*256; k++; } return k; }
 int dl1_world_shots(const Dl1 *d,Dl1Hazard *h,int max){ const Dl1Latch *l=&d->shown; int s,k=0; if(!d->world) return 0;
-  for(s=13;s<15&&k<max;s++){ const u8 *p; int kd; if(l->w[0x160+s]!=1||!(l->w[0x1A0+s]&0x80)||(l->w[0x1B0+s]&4)) continue; kd=kind_of(d,l,s); if(kd!=DL1_K_STAR&&kd!=DL1_K_AIR) continue;
+  for(s=13;s<15&&k<max;s++){ const u8 *p; int kd; if(l->w[0x160+s]!=1||!(l->w[0x1A0+s]&0x80)||(l->w[0x1B0+s]&4)) continue; kd=kind_of(d,l,s); if(kd!=DL1_K_STAR&&kd!=DL1_K_AIR&&kd!=DL1_K_FIRE&&kd!=DL1_K_BOMB&&kd!=DL1_K_BLAST) continue;
     p=d->gb.rom+((l->w[0x1E0+2*s]|l->w[0x1E1+2*s]<<8)&0x3FFF); h[k].kind=(u8)kd; h[k].slot=(u8)s; h[k].damage=p[3]; h[k].inhalable=0; h[k].hw=p[1]*256; h[k].hh=p[2]*256;
     h[k].x=(l->orgx-8)*256+(l->w[0xA0+3*s]|l->w[0xA1+3*s]<<8)+(s32)(s8)l->w[0xA2+3*s]*65536; h[k].y=(l->orgy-16)*256+(l->w[0xD0+3*s]|l->w[0xD1+3*s]<<8)+(s32)(s8)l->w[0xD2+3*s]*65536; k++; }
   return k; }
