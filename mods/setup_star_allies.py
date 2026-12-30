@@ -2,7 +2,7 @@
 """setup_star_allies.py - the part of setup_star_gauntlet.py for the bosses of Kirby Star Allies. Lies beside it in mods/, uses its Compiler.
 
     import setup_star_allies as allies
-    dump = allies.dump([named folder or None], REPO)            the player's own dump, or None
+    dump = allies.dump([named folder or file or None], REPO, work)      the player's own dump, or None; made from the game file if there is only that
     made = allies.build(c, dump, work, allies.source(HERE))     everything made on this PC (only if dump): {boss: finished mod folder}
     allies.install(mods, made)
 
@@ -37,9 +37,52 @@ class Failed(Exception):
     pass
 
 
-def dump(named, repo):
-    """The player's dump: a folder with romfs and exefs/main. A named romfs folder is fine as well"""
-    for p in [p for p in named if p] + [os.path.join(repo, 'games', n) for n in ('StarAllies', 'Kirby Star Allies')]:
+def dump(named, repo, work=None):
+    """The player's dump: a folder with romfs and exefs/main. A named romfs folder is fine as well. Without one, the player's own game file is unpacked into work, once"""
+    own = [os.path.join(work, 'StarAllies', 'dump')] if work else []
+    found = _dump([p for p in named if p and not os.path.isfile(p)] + [os.path.join(repo, 'games', n) for n in ('StarAllies', 'Kirby Star Allies')] + own)
+    if not found and work:
+        package = game_file([p for p in named if p and os.path.isfile(p)], repo)
+        if package:
+            unpack(package, own[0], repo)
+            found = _dump(own)
+            if not found:
+                shutil.rmtree(own[0], ignore_errors=True)       # another version: nothing of it is of use here
+    return found
+
+
+def game_file(named, repo):
+    """The player's game file: named, or in games/ under its number or its name; updates (their numbers end in 800) are not wanted"""
+    for d in (os.path.join(repo, 'games'), repo):
+        for n in sorted(os.listdir(d)) if os.path.isdir(d) else ():
+            low = n.lower()
+            if low.endswith(('.nsp', '.xci', '.nsz')) and ('01007e3006dda000' in low or re.search(r'star.?allies', low)) and '01007e3006dda800' not in low and not re.search(r'update|\[v[1-9]', low):
+                named.append(os.path.join(d, n))
+    return named[0] if named else None
+
+
+def unpack(package, out, repo):
+    """With the unpacker of Kirby: Redream (tools/extract), as its installer does with Return to Dream Land Deluxe, and with the player's own prod.keys"""
+    print('  Kirby Star Allies: unpacking %s (about 3 GB, once, a few minutes) ...' % os.path.basename(package), flush=True)
+    env, part, keys = dict(os.environ), out + '.part', os.path.join(repo, 'games', 'prod.keys')
+    if 'SSBU_PROD_KEYS' not in env and os.path.isfile(keys):
+        env['SSBU_PROD_KEYS'] = keys
+    env.setdefault('SSBU_TMP', out + '.tmp')
+    shutil.rmtree(part, ignore_errors=True)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    r = subprocess.run([sys.executable, os.path.join(repo, 'tools', 'extract', 'dump_folder.py'), package, part], capture_output=True, text=True, errors='replace', env=env)
+    if env['SSBU_TMP'] == out + '.tmp':
+        shutil.rmtree(out + '.tmp', ignore_errors=True)
+    if r.returncode or not os.path.isfile(os.path.join(part, 'exefs', 'main')):
+        shutil.rmtree(part, ignore_errors=True)
+        why = [l.strip() for l in (r.stderr or r.stdout or '').splitlines() if l.strip()][-1:]
+        raise Failed('%s could not be unpacked: %s\nprod.keys has to be from the same console as the game: put it into the folder "games", or where the installer of Kirby: Redream found it.' % (os.path.basename(package), ''.join(why)))
+    shutil.rmtree(out, ignore_errors=True)
+    os.replace(part, out)
+
+
+def _dump(places):
+    for p in places:
         for d in (p, os.path.dirname(os.path.normpath(p))):
             if os.path.isfile(os.path.join(d, 'romfs', 'mint', 'Step.bin')) and os.path.isfile(os.path.join(d, 'exefs', 'main')):
                 with open(os.path.join(d, 'romfs', 'mint', 'Step.bin'), 'rb') as f:
@@ -333,7 +376,7 @@ def main():
         b = r'C:\Games\KirbyRedream\build'
     work = opt.get('work') or os.path.join(b, 'cache', 'star_gauntlet')
     os.makedirs(work, exist_ok=True)
-    sa = dump([opt['star-allies']], sg.REPO)
+    sa = dump([opt['star-allies']], sg.REPO, opt.get('work'))
     if not sa:
         sys.exit('%s has no "romfs" with the files of Kirby Star Allies and "exefs" with its program.' % opt['star-allies'])
     want = tuple(opt['bosses'].split(',')) if opt.get('bosses') else BOSSES

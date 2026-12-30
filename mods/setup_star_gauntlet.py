@@ -7,8 +7,8 @@ Everything is compiled and converted on this PC with the compiler that Kirby: Re
 - the bosses of Kirby's Dream Land need your own copy of that game (USA, Europe; .gb, or a .zip with it), named here or lying in the folder "games";
 - the bosses of Kirby's Dream Land 2 need your own copy of that one (USA, Europe), lying in the folder "games";
 - the bosses of Kirby's Adventure need your own copy of that one (NES, USA, Rev 1; .nes or .zip), lying in the folder "games";
-- the Star Allies bosses need your own unpacked copy of Kirby Star Allies (1.0.0 without an update; a folder with romfs and exefs), as games/StarAllies or named with
-  --star-allies FOLDER; it is remembered.
+- the Star Allies bosses need your own copy of Kirby Star Allies (1.0.0 without an update): the .nsp or .xci in games, unpacked here once with your own prod.keys (3 GB), or a
+  folder with romfs and exefs, as games/StarAllies or named with --star-allies FOLDER; it is remembered.
 Without any of them, the run has Deluxe's own bosses only.
 """
 import glob
@@ -156,7 +156,10 @@ def main():
     if not allies_files and os.path.isfile(seen):
         with open(seen, encoding='utf-8') as f:
             allies_files = f.read().strip()
-    dump = sa.dump([allies_files], REPO)
+    try:
+        dump = sa.dump([allies_files], REPO, work)
+    except sa.Failed as e:
+        stop(str(e))
     if dump:
         allies_files = os.path.join(dump, 'romfs')
         print('  making the bosses of Kirby Star Allies (the first time about five minutes) ...', flush=True)
