@@ -23,7 +23,7 @@ static int is_boss(const Adv *d,int type){ int t=adv_bosses[d->boss].type; type&
 /* health of the fight = what the original's own bar follows: the object in 59A once 59B says the bar runs (F0). The knights' object 30 (Meta Knight looking on) counts for
    all of them: each one that falls takes his share off. Shine and Bright have one value each */
 static int bar_on(const NES *g){ return !(R(0x59A)&0x80)||(R(0x59A)!=0xFF&&R(0x59B)==0xF0); }      /* midbosses have no 80 there and are ready at once */
-static int boss_total(const Adv *d,const NES *g){ int s=R(0x59A)&0x7F,n=0,t=adv_bosses[d->boss].type; if(!bar_on(g)) return 0; if(t==0x45){ for(s=9;s<18;s++) if(W(0x6128+s)==t&&!(W(0x61CA+s)&0x80)) n+=W(0x61CA+s); return n; }
+static int boss_total(const Adv *d,const NES *g){ int s=R(0x59A)&0x7F,n=0,t=adv_bosses[d->boss].type; if(!bar_on(g)) return 0; if(t==0x45){ int c=s,full=0,x; for(s=15;s<17;s++) if(s!=c&&W(0x6128+s)==t&&!(W(0x61CA+s)&0x80)){ x=W(0x61CA+s); n+=x; if(x>full) full=x; } /* the two are always in 15 and 16; the object the bar follows is a third one, it only repeats the health of the one that is down; while the bar fills it is what fills */ if(d->fight==ADV_F_INTRO&&c<18&&n) n-=full-W(0x61CA+c); return n; }
   if(s>17||W(0x6128+s)!=t||(W(0x61CA+s)&0x80)) return 0; return W(0x61CA+s); }
 
 static const u16 kWatch[]={0xCD1E,0xCD66,0xCD72,0xE48C,0xA2F9,0xF826,0xF859,0xCC63,0x8000,0x83BB,0x85BA,0x9DFD,0xA06F};
@@ -69,6 +69,7 @@ int adv_start_boss(Adv *d,const u8 *rom,u32 size,int boss,int extra){
   if(b->level==-2){ /* the Fountain of Dreams: the original's own two entries for a continued game (3D:9CAD): the Orb, and the Wizard with scene 4 before him */
     R(0x557)=R(0x558)=7; W(0x79E9)=7; R(0x55E)=R(0x55F)=0xFF; R(0x562)=(u8)b->room; R(0x563)=0; R(0x564)=b->screen; R(0x565)=b->pos; R(0x7F5)=boss==ADV_WIZARD?4:0; }
   else d->force=1;
+  if(extra>>8){ i=(extra>>8)-1; R(0x5EA)=(u8)i; R(0x5EB)=(u8)(i==3?3:i==8?4:i==9?5:i==0x17?0x0D:i==0x18?6:2); /* what he holds has its own number */ R(0x5EC)=0; }      /* what 14:8115 gives him in the next room */
   R(0x56A)=1; if(!arrive(d,600)) return 0;
   if(b->level<0&&b->level!=-2&&R(0x55E)!=(b->room&255)) return 0;
   if(boss==ADV_KRACKO&&!d->lead) for(i=0;i<4000&&(R(0xE1)||R(0xE0)>8);i++){ R(0x597)=R(0x596); frame(d,i>200?NES_UP:0); }      /* his small form breaks the floor and Kirby flies up 11 screens before the fight */
@@ -122,7 +123,8 @@ static void build(Adv *d,NES *n,AdvView *v){ const AdvLatch *l=&d->shown; const 
 static void outside_before(Adv *d){ NES *g=&d->n; int bk=W(0x62A3)&0x7F; if(bk>=0x20) d->held=1; else if(bk) d->held=0; R(0x597)=R(0x596); d->life_was=R(0x597); if(d->held) return; { int x=d->ox>>8,y=(d->oy>>8)-ADV_FEET; W(0x6075)=R(0x83)=(u8)x; W(0x6087)=R(0x95)=(u8)(x>>8); /* in the Orb's fight, and in the first frames of some rooms, the game works with his height in the picture: the difference stays as it is */ int off=(s16)((W(0x6099)|W(0x60AB)<<8)-(R(0xB9)|R(0xCB)<<8)); W(0x6099)=(u8)y; W(0x60AB)=(u8)(y>>8); y-=off; R(0xB9)=(u8)y; R(0xCB)=(u8)(y>>8);
   W(0x60E1)=W(0x60F3)=W(0x6105)=W(0x6117)=0; } }
 int adv_step(Adv *d,u8 buttons,AdvView *v){ NES *g=&d->n; int i,tot,first; if(!d->ok) return 0;
-  d->nsfx=d->nmusic=0; d->ev=0; if(d->outside){ buttons=0; outside_before(d); }
+  for(i=0;i<ADV_SLOTS;i++) if(d->hits[i]&&d->hitage[i]++>1) d->hits[i]=0;      /* the original looks in the next frame, rarely one later; a blow it does not look at then has missed and does not wait for him */
+  d->nsfx=d->nmusic=0; d->ev=0; if(d->outside){ buttons=(u8)(R(0x5E3)==0x18&&!d->held?buttons&NES_B:0); outside_before(d); if(buttons&&!d->held) W(0x61DD)=d->oleft?0xC0:0x40; }      /* the Star Rod against Nightmare stays the original's own: a player outside only says when and to which side */
   nes_frame(g,(u8)(buttons&~(NES_START|NES_SELECT))); d->frame++;
   /* what the console will show next: the page of sprites its NMI is about to send, and a whole picture drawn by a copy of the machine */
   av_copy(&d->shown,&d->page[(W(0x603D)&1)^1],sizeof(AdvLatch)); if(d->blind){ v->frame=d->frame; } else { av_copy(&d->next,g,(u32)((u8*)g->ln-(u8*)g)); d->next.nopic=0; nes_frame(&d->next,0); build(d,&d->next,v); }
@@ -139,8 +141,10 @@ int adv_step(Adv *d,u8 buttons,AdvView *v){ NES *g=&d->n; int i,tot,first; if(!d
   v->held=(u8)(d->outside&&d->held); v->cost=0; if(d->outside&&R(0x597)!=d->life_was) v->cost=(u8)((d->life_was-((R(0x597)&0x80)?-1:R(0x597))+7)/8);
   v->boss_health=tot; v->boss_health_max=d->max; v->frame=d->frame; v->events=d->ev; v->fight=d->fight; v->nsfx=d->nsfx; v->nmusic=d->nmusic; for(i=0;i<4;i++){ v->sfx[i]=d->sfx[i]; v->music[i]=d->music[i]; }
   return d->fight; }
+void adv_outside_side(Adv *d,int left){ d->oleft=left!=0; }
 void adv_outside(Adv *d,int on,s32 x,s32 y){ d->outside=on; d->ox=x; d->oy=y; }
-int adv_hit_points(Adv *d,int slot,int points){ int i; if(slot<9||slot>=ADV_SLOTS||points<1||(d->n.wram[0x128+slot]&0x80)) return 0; for(i=0;i<d->shown.nhz;i++) if(d->shown.hz[i].slot==slot&&d->shown.hz[i].hittable){ d->hits[slot]=points; return 1; } return 0; }
+int adv_hit_points(Adv *d,int slot,int points){ int i; if(slot<9||slot>=ADV_SLOTS||points<1||(d->n.wram[0x128+slot]&0x80)) return 0; for(i=0;i<d->shown.nhz;i++) if(d->shown.hz[i].slot==slot&&d->shown.hz[i].hittable){ if(points>d->hits[slot]) d->hits[slot]=points; d->hitage[slot]=0; return 1; } return 0; }
+int adv_can_hit(const Adv *d,int slot){ int i; for(i=0;i<d->shown.nhz;i++) if(d->shown.hz[i].slot==slot) return d->shown.hz[i].hittable&&!(d->n.wram[0x128+slot]&0x80); return 0; }
 int adv_hit_boss(Adv *d,int stars){ if(d->fight!=ADV_F_RUN||d->slot<0) return 0; return adv_hit_points(d,d->slot,stars*ADV_STAR); }
 int adv_take(Adv *d,int slot,int how){ if(slot<6||slot>=ADV_SLOTS||(d->n.wram[0x128+slot]&0x80)) return 0; if(how) return adv_hit_points(d,slot,255); d->take[slot]=1; return 1; }
 int adv_hazards(const Adv *d,AdvHazard *h,int max){ int i,n=0; for(i=0;i<d->shown.nhz&&n<max;i++) if((d->shown.hz[i].damage||(d->shown.hz[i].kind==ADV_K_BOSS&&d->shown.hz[i].hittable)||d->shown.hz[i].inhalable)&&d->shown.hz[i].kind!=ADV_K_ITEM) /* Bugzzy and the Turtle do not hurt by a touch, they take hold: they can be hit all the same */ h[n++]=d->shown.hz[i]; return n; }

@@ -403,7 +403,11 @@ static void begin_run(Ctx *c) { u64 t = c->x[0]; started = 1; set_env("DL1_POWER
 #ifdef BOT      /* test only: HUB_TWO=<who>: a second player from the first fight on, 1 to 3; a digit each for a third and fourth */
     { char w[8]; if (GetEnvironmentVariableA("HUB_TWO", w, 8) - 1 < 3) { u64 p = t + 1312, q = p + PLAYER; for (int i = 0; i < PLAYER; i += 4) api->log("%s%d", i ? " " : "hub: bot: player one's entry: ", PEEK(p + i, int32_t)); api->log("\nhub: bot: player two's was:"); for (int i = 0; i < PLAYER; i += 4) api->log(" %d", PEEK(q + i, int32_t)); api->log("\n"); for (int j = 0; w[j] && j < 3; j++, q += PLAYER) { PEEK(q, int32_t) = PEEK(p, int32_t); PEEK(q + 4, int32_t) = w[j] - '0'; for (int i = 8; i < 16; i += 4) PEEK(q + i, int32_t) = PEEK(p + i, int32_t); } } }
 #endif
-    for (int i = 0; i < 4; i++) { u64 p = t + 1312 + PLAYER * (u32)i, j = t + JOINED + 12 * (u32)i; int on = (PEEK(p, int32_t) & ~1) == 2; PEEK(j, u8) = (u8)on; if (on) PEEK(j + 4, int32_t) = PEEK(p + 4, int32_t), n++, api->log("hub: run: player %d is %d, ability %d, health %d\n", i + 1, PEEK(p + 4, int32_t), PEEK(p + 8, int32_t), PEEK(p + 12, int32_t)); }
+    for (int i = 0; i < 4; i++) { u64 p = t + 1312 + PLAYER * (u32)i, j = t + JOINED + 12 * (u32)i; int on = (PEEK(p, int32_t) & ~1) == 2;
+#ifdef BOT      /* test only: HUB_HEAL=1: full health before every fight, so that a long run is not lost by the bot */
+        { char w[4]; if (on && GetEnvironmentVariableA("HUB_HEAL", w, 4) && PEEK(p + 12, int32_t) < 40) PEEK(p + 12, int32_t) = 40; }
+#endif
+        PEEK(j, u8) = (u8)on; if (on) PEEK(j + 4, int32_t) = PEEK(p + 4, int32_t), n++, api->log("hub: run: player %d is %d, ability %d, health %d\n", i + 1, PEEK(p + 4, int32_t), PEEK(p + 8, int32_t), PEEK(p + 12, int32_t)); }
 #ifdef BOT
     { char w[8]; u32 k = GetEnvironmentVariableA("HUB_ABILITY", w, 8) - 1; if (k < 2) PEEK(t + 1312 + 8, int32_t) = k ? (w[0] - '0') * 10 + w[1] - '0' : w[0] - '0'; }
 #endif

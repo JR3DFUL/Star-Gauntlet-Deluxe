@@ -88,13 +88,13 @@ typedef struct Adv {
   u8 watch[0x2000]; int ok, boss, extra, lead, left, held, blind /* 1: adv_step gives no picture, only the fight's numbers and events (four times as fast) */, fight, over, main, slot, won_for, max, still, last, room;
   AdvLatch page[2], shown, work; AdvLatch ready_page[2]; /* as they were at the start of the fight */ u8 s68, s69; u16 serial[ADV_SLOTS]; u8 fresh; u8 known[ADV_SLOTS]; u16 knownser[ADV_SLOTS];
   u32 frame, ev; int nsfx, nmusic; u8 sfx[4], music[4]; int last_ability; u32 bghash; s32 lkx, lky;
-  int outside; s32 ox, oy; int hits[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
+  int outside, oleft; s32 ox, oy; int hits[ADV_SLOTS]; u8 hitage[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
 } Adv;
 
 /* From power on into the fight by the original's own program: title, new game, then its own door routine leads to the boss' room. ines = the player's own file
    (786448 bytes, the 1993 game Rev 1), must stay in memory. Returns 1, or 0 if this is not the known ROM. extra = 1: the original's Extra Game (Kirby has 3 bars of health instead of 6), + 2: with
    the way to the boss where the original has one (Whispy's upper screen, Kracko's climb of 11 screens); without it these two start right at the fight. */
-int  adv_start_boss(Adv *d, const u8 *ines, u32 size, int boss, int extra);
+int  adv_start_boss(Adv *d, const u8 *ines, u32 size, int boss, int extra);      /* extra: 1 Extra Game, 2 with the lead-in, + 256 * (the original's number of an ability + 1): he has it from the start */
 int  adv_step(Adv *d, u8 buttons, AdvView *v);                      /* one frame; NES_* buttons; returns View.fight. The View is the picture the console is ABOUT to show */
 int  adv_audio(Adv *d, s16 *out, int max);                          /* mono, 48000 Hz: 800 samples for every adv_step */
 int  adv_retry(Adv *d);                                             /* back to the start of the fight */
@@ -102,12 +102,14 @@ int  adv_solid(const Adv *d, int bx, int by);                       /* any block
 
 /* ---- an outside player (a 3D character) in Kirby's place: the original Kirby takes no buttons, cannot be touched and is not in the groups; he is only the point the original aims at.
    Give the character's place every frame: middle of the feet, room 1/256 pixel. He still takes what the original's Kirby has to take (Meta Knight's sword). */
+void adv_outside_side(Adv *d, int left);      /* where he looks: the Star Rod of the last two fights is swung by the original (his own shots), a player outside presses B in adv_step */
 void adv_outside(Adv *d, int on, s32 x, s32 y);
 void adv_kirby_at(const Adv *d, s32 *x, s32 *y);                      /* where the original has its Kirby now (feet), also before the first adv_step */
 void adv_put(Adv *d, int slot, s32 x, s32 y);                       /* moves one of its things there (middle, room 1/256) and stops it: while an outside player inhales it */
 /* hits the boss through the original's own hit routine, as `stars` spat stars would, in the next adv_step (event BOSS_HURT). 0 = not now. slot = -1: the boss (of two: the first that still stands) */
 int  adv_hit_boss(Adv *d, int stars);
 int  adv_hit_points(Adv *d, int slot, int points);                  /* the same for any object that can be hit, in the original's points (star 10) */
+int  adv_can_hit(const Adv *d, int slot);                          /* 1 while the original lets that object be hit; after each hit he has a pause (30 to 100 frames) in which nothing counts */
 int  adv_hazards(const Adv *d, AdvHazard *h, int max);              /* everything that hurts right now, that can be inhaled, and the bosses that can be hit; damage 0 = touching it does nothing */
 int  adv_take(Adv *d, int slot, int how);                           /* takes a thing away: 0 = just gone (inhaled), 1 = destroyed as by a hit of the original's */
 #endif
