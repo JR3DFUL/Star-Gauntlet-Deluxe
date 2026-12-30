@@ -31,9 +31,9 @@ sys.path.insert(0, os.path.join(MODS, 'StarGauntletDoorTest'))
 import start_door_test as door                               # noqa: E402
 
 NAMES = os.path.join(MODS, 'Star Gauntlet Names')              # a folder of its own: it has to come first in the alphabet, the first one wins
-FOLDERS = [os.path.join(MODS, m, 'romfs') for m in ('StarAlliesWhispy', 'StarAlliesYggy', 'DreamLand', 'Star Gauntlet Names')]
+FOLDERS = [os.path.join(MODS, m, 'romfs') for m in ('StarAlliesWhispy', 'StarAlliesYggy', 'DreamLand', 'DreamLand2', 'Star Gauntlet Names')]
 FIGHT, FIGHT2 = os.path.join(MODS, 'DreamLand', 'dl1_fight.off'), os.path.join(MOD, 'dl1_fight2.off')
-LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland')      # HUB: BOSS[] in hub.c
+LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland', 'dreamland2')      # HUB: BOSS[] in hub.c
 with open(os.path.join(MOD, 'bosses.json'), encoding='utf-8') as f_:
     LISTS = json.load(f_)
 GAMES, BOSSES = LISTS['games'], {b['id']: b for b in LISTS['bosses']}
@@ -54,7 +54,7 @@ def folders(on):
 
 def there(hub):
     """Is the mod for these bosses set up on this PC?"""
-    need = {'whispy': ['StarAlliesWhispy/star_whispy.off'], 'yggy': ['StarAlliesYggy/star_whispy.off'], 'dreamland': ['DreamLand/dl1_fight.off', 'DreamLand/dl1.gb']}
+    need = {'whispy': ['StarAlliesWhispy/star_whispy.off'], 'yggy': ['StarAlliesYggy/star_whispy.off'], 'dreamland': ['DreamLand/dl1_fight.off', 'DreamLand/dl1.gb'], 'dreamland2': ['DreamLand2/dl2_fight.off', 'DreamLand2/dl2.gb']}
     return all(os.path.isfile(os.path.join(MODS, n)) for n in need.get(hub, []))
 
 
@@ -179,10 +179,13 @@ def main():
     usual = {b['id'] for b in run}
     if not one and not only:
         run = list(playable.values())                        # all of them, for the menu on Magolor's screen; the usual ones are chosen
-    lines = ['%d %d %d %s' % (HUB.index(b['hub']), b.get('room') or b['dl1'] or 0, b['kind_no'] + 100 * b.get('after', 0) if b.get('room') else b['dl1_extra'], ('%s \u2605 %s' % (b['name'], b['short']))[:47]) for b in run]
+    lines = ['%d %d %d %s' % (HUB.index(b['hub']), b.get('room') or b['dl1'] or b.get('dl2') or 0, b['kind_no'] + 100 * b.get('after', 0) if b.get('room') else b['dl1_extra'], ('%s \u2605 %s' % (b['name'], b['short']))[:47]) for b in run]
     os.environ.update(HUB_MODS=MODS, HUB_RUN='\n'.join(lines), DL1_BOSS=str(run[0]['dl1'] or 0) if one else '0', DL1_EXTRA=str(run[0]['dl1_extra']) if one else '0', HUB_ROMFS=romfs(), HUB_PICS=pictures(), SA_STORY='1' if story else '0', SA_FRIEND=friend or '0', DL1_KIRBY='0', DL1_WORLD='0',
-                      DL1_LOOK=str(LOOKS.index(look)), DL1_ROM=os.path.join(MODS, 'DreamLand', 'dl1.gb'))
+                      DL1_LOOK=str(LOOKS.index(look)), DL1_ROM=os.path.join(MODS, 'DreamLand', 'dl1.gb'),
+                      DL2_BOSS=str(run[0].get('dl2') or 0) if one else '0', DL2_KIRBY='0', DL2_LOOK=str(LOOKS.index(look)), DL2_ROM=os.path.join(MODS, 'DreamLand2', 'dl2.gb'))
     os.environ.update(menu(run, usual))
+    if os.path.isfile(os.path.join(MODS, 'DreamLand2', 'dl2_fight.off')):
+        shutil.copyfile(os.path.join(MODS, 'DreamLand2', 'dl2_fight.off'), os.path.join(MOD, 'dl2_fight2.off'))
     if os.path.isfile(FIGHT):
         shutil.copyfile(FIGHT, FIGHT2)                       # the same code twice: once for each Kirby
     door.ON, door.OFF = os.path.join(MOD, 'hub.dll'), os.path.join(MOD, 'hub.off')

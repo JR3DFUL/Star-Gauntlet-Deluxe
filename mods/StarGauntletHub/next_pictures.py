@@ -26,6 +26,7 @@ W, H = 458, 156
 SHADES = [(0xE0, 0xF8, 0xD0), (0x88, 0xC0, 0x70), (0x34, 0x68, 0x56), (0x08, 0x18, 0x20)]      # as in the fights
 # names: Sg-<number of the boss's mod in start_hub.py>-<number of the boss in it>
 DREAM_LAND = ['3-%d' % i for i in range(8)]
+DREAM_LAND_2 = ['4-' + n for n in '0123456789abcde']
 STAR_ALLIES = {'1-0': 'Whispywoods', '2-0': 'Yggdrawoods'}
 FILE = os.path.join('lyt', 'Step', 'Parts.arc.cmp')
 
@@ -205,12 +206,12 @@ def scene(c, box):
     return [SHADES[c[(top + y // k) * 160 + left + x // k] - 1] + (shade(x, y),) for y in range(H) for x in range(W)]
 
 
-def dream_land(rom, dll):
-    f = ctypes.CDLL(os.path.abspath(dll)).dl1_portrait
+def dream_land(rom, dll, names=DREAM_LAND, function='dl1_portrait'):
+    f = getattr(ctypes.CDLL(os.path.abspath(dll)), function)
     f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
     with open(rom, 'rb') as g:
         rom = g.read()
-    for i, n in enumerate(DREAM_LAND):
+    for i, n in enumerate(names):
         out, box = ctypes.create_string_buffer(160 * 128), (ctypes.c_int * 4)()
         if f(rom, len(rom), i, out, box):
             yield n, scene(out.raw, list(box))
@@ -253,6 +254,9 @@ def main():
     a = sys.argv[1:]
     dx, out = a[:2]
     made = []
+    if '--dream-land-2' in a:                        # its rom and dl2_portrait.dll
+        k = a.index('--dream-land-2')
+        made += dream_land(a[k + 1], a[k + 2], DREAM_LAND_2, 'dl2_portrait')
     if '--dream-land' in a:
         k = a.index('--dream-land')
         made += dream_land(a[k + 1], a[k + 2])

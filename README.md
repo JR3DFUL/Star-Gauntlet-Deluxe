@@ -29,8 +29,8 @@ once. A new graphics driver compiles the shaders again when the game starts, in 
 This fork adds a boss rush made of bosses from several games. It is unfinished and in testing. It needs *Kirby's Return to Dream Land Deluxe* installed as above.
 
 1. Install the game as described above.
-2. Download this fork (green **Code** button, **Download ZIP**, unpack it) and, if you have it, put your own copy of *Kirby's Dream Land*
-   (USA, Europe; `.gb` or `.zip`) into a folder named `games` in it.
+2. Download this fork (green **Code** button, **Download ZIP**, unpack it) and, if you have them, put your own copies of *Kirby's Dream Land* and
+   *Kirby's Dream Land 2* (USA, Europe; `.gb` or `.zip`) into a folder named `games` in it.
 3. Double-click **`Setup Star Gauntlet.bat`**. It compiles the mods on your PC and takes about two minutes the first time.
 4. Double-click **`Play Star Gauntlet.bat`**. After you choose a file, the game begins inside Magolor's ship.
 
@@ -46,6 +46,7 @@ This fork adds a boss rush made of bosses from several games. It is unfinished a
 | --- | --- | --- |
 | Return to Dream Land Deluxe (all 21 fights of The True Arena) | nothing more | yes |
 | Dream Land (Whispy Woods, Poppy Bros. Sr., Lololo, Lololo & Lalala, Kabula, Kracko Jr., Kracko, King Dedede) | your copy of the game | yes |
+| Dream Land 2 (Whispy Woods, Nruff & Nelly, Sweet Stuff, Ice Dragon, Mr. Shine & Mr. Bright, Kracko, King Dedede, Dark Matter, Efreeti, Jumper Shoot, Master Green, Blocky, Mr. Frosty, Waiu, Captain Stitch) | your copy of the game | yes |
 | Star Allies (Whispy Woods, Yggy Woods) | your copy of the game | not yet: the setup cannot make their files on another PC so far |
 
 For testing: `Play Star Gauntlet.bat --list` lists all bosses, `--boss kracko` puts one of them behind the door, `--extra` adds the harder Extra Game versions of Dream Land's bosses, `--only poppy,kracko,landia-ex` makes a run of just these.

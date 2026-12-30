@@ -5,6 +5,7 @@
 
 Everything is compiled and converted on this PC with the compiler that Kirby: Redream brought along. Nothing of any game is in this folder:
 - the bosses of Kirby's Dream Land need your own copy of that game (USA, Europe; .gb, or a .zip with it), named here or lying in the folder "games";
+- the bosses of Kirby's Dream Land 2 need your own copy of that one (USA, Europe), lying in the folder "games";
 - the Star Allies bosses need files made from your own copy of Kirby Star Allies. This script cannot make those yet; if their mods are already there, they are used.
 Without either, the run has Deluxe's own Whispy Woods only.
 """
@@ -22,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path[:0] = [os.path.join(REPO, 'scripts')]
 import build_location                                       # noqa: E402
+import setup_dream_land_2 as dl2                            # noqa: E402
 
 DL_SIZE, DL_CRC = 262144, 0x40f25740
 DREAM, HUB, DOOR = (os.path.join(HERE, n) for n in ('DreamLand', 'StarGauntletHub', 'StarGauntletDoorTest'))
@@ -127,7 +129,7 @@ def main():
     mods, work = out or os.path.join(build, 'mods'), os.path.join(build, 'cache', 'star_gauntlet')
     os.makedirs(work, exist_ok=True)
     print('Star Gauntlet: setting up in %s' % mods, flush=True)
-    c, rom = Compiler(build, work), dream_land(args[0] if args else None)
+    c, rom, rom2 = Compiler(build, work), dream_land(args[0] if args else None), dl2.rom([], REPO)
 
     hub = c.dll('hub.dll', [(os.path.join(HUB, 'hub.c'), [])])
     if rom:
@@ -136,6 +138,15 @@ def main():
             f.write(''.join('#include "%s"\n' % os.path.join(DREAM, 'src', n).replace('\\', '/') for n in ('gb.c', 'dl1.c')))
         fight = c.dll('dl1_fight.dll', [(os.path.join(DREAM, 'src_world', 'host', 'star_whispy.c'), ['-DDL1', '-DSHIP', '-I' + os.path.join(HERE, 'StarAlliesWhispy', 'src')]), (machine, [])])
         world = c.dll('dl1_world.dll', [(os.path.join(DREAM, *n), ['-DDL1_LOOK=2']) for n in (('src', 'gb.c'), ('src', 'dl1.c'), ('src_mod', 'dl1_walk.c'))])
+        portraits = os.path.join(work, 'portraits.c')
+        with open(portraits, 'w') as f:
+            f.write(''.join('#include "%s"\n' % os.path.join(DREAM, 'src', n).replace('\\', '/') for n in ('gb.c', 'dl1.c', 'dl1_portrait.c')))
+            f.write('void *memcpy(void *d, const void *s, unsigned long long n) { for (unsigned long long i = 0; i < n; i++) ((volatile char *)d)[i] = ((const char *)s)[i]; return d; }\n'
+                    'void *memset(void *d, int c, unsigned long long n) { for (unsigned long long i = 0; i < n; i++) ((volatile char *)d)[i] = (char)c; return d; }\n')
+        portraits = c.dll('dl1_portrait.dll', [(portraits, [])])
+    if rom2:
+        fight2, portraits2 = dl2.build(c, work, HERE)
+    if rom or rom2:                                             # what the pixel figures of the old games are drawn with
         romfs, table = os.path.join(work, 'dl_romfs'), os.path.join(work, 'dx_table2.bin')
         if not os.path.isfile(table):
             print('  working out the colours (once, about a minute) ...', flush=True)
@@ -146,12 +157,6 @@ def main():
         if r.returncode:
             stop('making the pixel models did not work.\n%s' % (r.stdout + r.stderr)[-3000:])
         print('  made the pixel models', flush=True)
-        portraits = os.path.join(work, 'portraits.c')
-        with open(portraits, 'w') as f:
-            f.write(''.join('#include "%s"\n' % os.path.join(DREAM, 'src', n).replace('\\', '/') for n in ('gb.c', 'dl1.c', 'dl1_portrait.c')))
-            f.write('void *memcpy(void *d, const void *s, unsigned long long n) { for (unsigned long long i = 0; i < n; i++) ((volatile char *)d)[i] = ((const char *)s)[i]; return d; }\n'
-                    'void *memset(void *d, int c, unsigned long long n) { for (unsigned long long i = 0; i < n; i++) ((volatile char *)d)[i] = (char)c; return d; }\n')
-        portraits = c.dll('dl1_portrait.dll', [(portraits, [])])
 
     d = os.path.join(mods, 'StarGauntletDoorTest')
     put(os.path.join(DOOR, 'start_door_test.py'), d)
@@ -174,6 +179,10 @@ def main():
         with open(os.path.join(work, 'dl1.gb'), 'wb') as f:
             f.write(rom)
         more += ['--dream-land', os.path.join(work, 'dl1.gb'), portraits]
+    if rom2:
+        with open(os.path.join(work, 'dl2.gb'), 'wb') as f:
+            f.write(rom2)
+        more += ['--dream-land-2', os.path.join(work, 'dl2.gb'), portraits2]
     pictures = os.path.join(work, 'pictures')
     run([sys.executable, os.path.join(HUB, 'menu_layout.py'), c.romfs, pictures], 'Making the menu for Magolor\'s screen')
     shutil.copytree(os.path.join(pictures, 'lyt'), os.path.join(d, 'romfs', 'lyt'), dirs_exist_ok=True)
@@ -192,10 +201,14 @@ def main():
         with open(os.path.join(d, 'dl1.gb'), 'wb') as f:
             f.write(rom)
         shutil.copytree(romfs, os.path.join(d, 'romfs.off'), dirs_exist_ok=True)
+    if rom2:
+        dl2.install(mods, fight2, rom2)
+        shutil.copytree(romfs, os.path.join(mods, 'StarGauntletHub', 'romfs'), dirs_exist_ok=True)
     allies = [n for n in ('StarAlliesWhispy', 'StarAlliesYggy') if os.path.isfile(os.path.join(mods, n, 'star_whispy.off'))]
-    print('\nReady. Bosses in the run: Deluxe%s%s.' % (', Dream Land' if rom else '', ', Star Allies' if allies else ''))
-    if not rom:
-        print('For the bosses of Kirby\'s Dream Land, put your own copy (.gb or .zip) into the folder "games" and start this again.')
+    print('\nReady. Bosses in the run: Deluxe%s%s%s.' % (', Dream Land' if rom else '', ', Dream Land 2' if rom2 else '', ', Star Allies' if allies else ''))
+    for there, name in ((rom, 'Kirby\'s Dream Land'), (rom2, 'Kirby\'s Dream Land 2')):
+        if not there:
+            print('For the bosses of %s, put your own copy (.gb or .zip) into the folder "games" and start this again.' % name)
     print('Start it with "Play Star Gauntlet.bat".')
     return 0
 
