@@ -20,10 +20,11 @@ MAX = 160 * 1024
 TABLE = re.compile(rb'(?:\s*-?(?:0x[0-9a-fA-F]+|\d+(?:\.\d+)?)f?\s*,){400,}')                         # a long list of numbers is probably converted data
 CODED = re.compile(rb'[A-Za-z0-9+/=]{400,}|(?:\\x[0-9a-fA-F]{2}){100,}')
 KNOWN = {'mods/DreamLand/tools/gbtest.c': 'the processor timings, published in every Game Boy manual'}
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def git(*a):
-    return subprocess.run(['git'] + list(a), capture_output=True, check=True).stdout
+    return subprocess.run(['git'] + list(a), capture_output=True, check=True, cwd=ROOT).stdout
 
 
 def problems(name, data):

@@ -24,7 +24,10 @@ __declspec(dllimport) int SetEnvironmentVariableA(const char *, const char *);
 #define HP_MAX(h) DXAT(DXAT(h, 592, u64), 4, int)
 #include "dl1_hits.c"
 static s32 px_of(f32 v) { return (s32)(v * 4096.f); }      /* blocks -> 1/256 pixel */
-static void land(void *u, s32 bx, s32 by, Dl1Ground *g) { (void)u; DxCell c = dxg_cell(bx, -by - 1); if (bx < 0 || (dxg_grid && bx >= dxg_w)) { g->solid = 1; g->top_l = g->top_r = 16; return; }      /* the room's ends */
+/* the way to the Lor Starcutter: Kirby rides on Landia (Deluxe's "ability" 27). Deluxe leads and the controller is Landia's; the original stands on her back: under his feet, wherever they are, is ground */
+#define RIDE 27
+static int ride; static f32 ride_y;
+static void land(void *u, s32 bx, s32 by, Dl1Ground *g) { (void)u; if (ride) { s32 v = (s32)(ride_y * 16 + 64.5f) - 64, top = v - (-by - 1) * 16; if (top <= 0) return; g->solid = 1; g->top_l = g->top_r = (s8)(top > 16 ? 16 : top); return; } DxCell c = dxg_cell(bx, -by - 1); if (bx < 0 || (dxg_grid && bx >= dxg_w)) { g->solid = 1; g->top_l = g->top_r = 16; return; }      /* the room's ends */
     g->water = (u8)c.water; if (!c.land) return; g->top_l = (s8)(c.tl * 16 + .5f); g->top_r = (s8)(c.tr * 16 + .5f); g->bot_l = (s8)(c.bl * 16 + .5f); g->bot_r = (s8)(c.br * 16 + .5f); if (c.kind) g->oneway = c.ladder ? 2 : (u8)c.kind; else g->solid = 1; }      /* Dream Land has no ladders: where one leads down through a floor, DOWN drops him through it */
 static int env_no(const char *n, int d) { char b[16]; u32 k = GetEnvironmentVariableA(n, b, 16); return k && k < 16 && b[0] >= '0' && b[0] <= '9' ? b[0] - '0' : d; }
 static int read_rom(void) { char p[300]; u32 k = GetEnvironmentVariableA("DL1_ROM", p, 300), n = 0; if (!k || k >= 300) return 0; void *f = CreateFileA(p, 0x80000000u, 1, 0, 3, 0, 0); if (f == (void *)-1) return 0; int ok = GetFileSize(f, 0) == sizeof rom && ReadFile(f, rom, sizeof rom, &n, 0) && n == sizeof rom; CloseHandle(f); return ok; }
@@ -45,25 +48,33 @@ static void thing(const Dl1Group *g, f32 z) {
 /* a scene of Deluxe's leads its Kirby itself (Hero.BossDemoCtrl, startBossDemoModeNormal 76aae8 to endBossDemoMode 76ab10: the way to a boss, its entrance): then he is let go, and the original walks after him */
 static int led; static int led_by_deluxe(u64 h) { u64 m = dxg_peek(dxg_peek(h) + 384); return m ? DXAT(m, 648, u8) != 0 : 0; }
 /* the title screen is a small room with a Kirby too: nothing is touched before a stage begins (10f0354; the title does not go through it) */
-static ImportFn orig_stage; static int begun; static void stage(Ctx *c, void *u) { (void)u; begun = 1; orig_stage(c); }
+static ImportFn orig_stage; static int begun, fresh /* a stage has begun: he starts where Deluxe puts him, however near that is to where he was */; static void stage(Ctx *c, void *u) { (void)u; begun = 1; fresh = 1; orig_stage(c); }
 /* Deluxe's doors (0xdd3250, once per frame for each; its place is at +88 of what +376 or +384 points to). In Dream Land, Up in front of a door goes in and does not fly: so then Up is the door's alone */
 static ImportFn orig_door; static int door_at = -100; static void door(Ctx *c, void *u) { u64 d = c->x[0]; (void)u; orig_door(c); if (!on || !d) return;
     for (int i = 376; i <= 384; i += 8) { u64 q = dxg_peek(d + i), v = q ? dxg_peek(q + 88) : 0; union { u32 u; f32 f; } x = {(u32)v}, y = {(u32)(v >> 32)}; f32 a = x.f - put_at.x, b = y.f - put_at.y; if (v && a > -.6f && a < .6f && b > -1 && b < 1) door_at = frames; } }
 static u8 bot; static int by_door(void) { return dv.konground && frames - door_at < 3; }
 static ImportFn valid_again; static void on_valid(Ctx *c, void *u) { (void)u; valid_again(c); }
 static void no_ability(u64 m); static u64 his_powers;      /* the unseen Kirby's ability manager */
+#ifdef HP_WATCH
+#include "hp_watch.h"
+#endif
 static void walk(Ctx *c) {
     static u8 state_; seen_at++; frames++; u64 h = pix_hero(); int ground_ok = dxg_frame(h ? dxg_peek(h) : 0); { static int was = -1, now; now = (h != 0) | ground_ok << 1; if (now != was) { u64 ctx = h ? dxg_peek(h) : 0, man = dxg_peek(ctx + 280); api->log("dl1: frame %d, Kirby %s, ground %s (%d x %d; %d%d%d)\n", seen_at, h ? "there" : "not there", ground_ok ? "there" : "not there", dxg_w, dxg_h, ctx != 0, man != 0, dxg_peek(man + 16) != 0); was = now; } }
 #ifdef WALK_SPY      /* test only: what Deluxe does with its own Kirby */
     if (h && begun) { PixV3 q = pix_hero_at(); u64 m = dxg_peek(dxg_peek(h) + 384); static PixV3 l; if (frames % 60 == 0 || q.x - l.x > .5f || q.x - l.x < -.5f) api->log("spy: %d Kirby %d %d %d, health %d, demo %x, boss %d health %d, grid %p\n", frames, wm(q.x), wm(q.y), wm(q.z), HP(h), m ? DXAT(m, 648, u32) : 0, px_boss != 0, px_boss ? DXAT(px_boss, 1032, u64) ? *(int *)DXAT(px_boss, 1032, u64) : -1 : -1, (void *)dxg_grid); l = q; } on = 0; return;
 #endif
-    if (!rom_ok || !h || !begun) return; PixV3 k = pix_hero_at(); int low = on && put_at.y - k.y > .15f; if (!ground_ok) { on = 0; pix_hide_kirby(0); pix_begin(c); pix_end(c); return; }
+    { static u64 who; if (h && who && h != who) fresh = 1; if (h) who = h; }
+    if (!rom_ok || !h || !begun) return; if (fresh && ground_ok) fresh = on = 0; PixV3 k = pix_hero_at(); int low = on && put_at.y - k.y > .15f; if (!ground_ok) { on = 0; pix_hide_kirby(0); pix_begin(c); pix_end(c); return; }
     if (on && frames % 10 == 0 && (k.y - put_at.y > .1f || put_at.y - k.y > .1f)) { static int n; if (n++ < 60) api->log("dl1: %d the unseen one is at %d %d instead of %d %d\n", frames, wm(k.x), wm(k.y), wm(put_at.x), wm(put_at.y)); }
-    { int was = led; led = led_by_deluxe(h); if (led != was) api->log("dl1: %d Deluxe %s, Kirby at %d %d\n", frames, led ? "leads Kirby itself" : "lets Kirby go again", wm(k.x), wm(k.y)); if (led || was) put_at = k; }
-    if (led) { f32 a = k.x - dv.kx / 4096.f, b = k.y + (dv.ky / 256.f + 8) / 16; gb_buttons = a > .2f ? GB_RIGHT : a < -.2f ? GB_LEFT : 0; if (a > 2 || a < -2 || b > 2 || b < -2) on = 0; }
+    { int was = led; { u64 q = dxg_peek(h + 544); int r = q && (int)dxg_peek(q + 48) == RIDE; if (r != ride) api->log("dl1: %d %s\n", frames, r ? "up onto Landia" : "down from Landia"), on = 0; ride = r; ride_y = k.y; } led = led_by_deluxe(h) || ride; if (led != was) api->log("dl1: %d Deluxe %s, Kirby at %d %d\n", frames, led ? "leads Kirby itself" : "lets Kirby go again", wm(k.x), wm(k.y)); if (led || was) put_at = k; }
+    if (ride) { gb_buttons = 0; if (on && HP(h) > 0) dl1_world_put(&dl, px_of(k.x), px_of(-k.y)); put_at = k; }
+    else if (led) { f32 a = k.x - dv.kx / 4096.f, b = k.y + (dv.ky / 256.f + 8) / 16; gb_buttons = a > .2f ? GB_RIGHT : a < -.2f ? GB_LEFT : 0; if (a > 2 || a < -2 || b > 2 || b < -2) on = 0; }
     f32 dx = k.x - put_at.x, dy = k.y - put_at.y; int moved = dx > 1.5f || dx < -1.5f || dy > 1.5f || dy < -1.5f;
     if (!on || grid_was != dxg_grid || moved) {      /* a new room, a door, a new life: Deluxe has put him somewhere */
         api->log("dl1: %d Kirby stands at %d %d (room %d x %d, %s)\n", frames, wm(k.x), wm(k.y), dxg_w, dxg_h, !on ? "start" : moved ? "carried there" : "new room"); dl1_world(&dl, land, 0); dl1_world_put(&dl, px_of(k.x), px_of(-k.y)); power_due = DL1_P_NONE; if (!power_resting() && power_kept() != DL1_P_NONE && power_kept() != dl1_power(&dl)) power_due = power_kept(); on = 1; grid_was = dxg_grid; put_at = k; hp_was = HP(h); mouth_was = 0; }
+#ifdef HP_WATCH
+    hw_look(c, DXAT(h, 592, u64));
+#endif
     int hp = HP(h), top = HP_MAX(h); if (hp < hp_was && hp > 0) { int r = dl1_world_hurt(&dl, 1, pix_hero_right()); api->log("dl1: %d hurt by Deluxe, %d to %d: %d\n", frames, hp_was, hp, r); } if (hp <= 0 && hp_was > 0) dl1_world_health(&dl, 0), api->log("dl1: %d no health left\n", frames);
     if (hp > 0 && top > 0) { int n = (hp * 6 + top - 1) / top; if (dv.health != n && dv.health) dl1_world_health(&dl, n < 1 ? 1 : n); } hp_was = hp;
     /* his mouth: what the unseen Kirby has caught */
@@ -102,8 +113,8 @@ static void walk(Ctx *c) {
     if (dv.kstate != state_ || frames % 120 == 0) { static int n; if (n++ < 600) api->log("dl1: %d state %d at %d %d, feet on ground %d, things %d, health %d (Deluxe %d), mouth %d, faces lost %d, pix %d us\n", frames, dv.kstate, wm(k.x), wm(k.y), dv.konground, dv.ngroup, dv.health, hp, mouth, pix_stats.lost, (int)(pix_stats.ms * 1000)); state_ = dv.kstate; }
 }
 /* the controller goes to the original; Deluxe gets what the unseen Kirby needs, and everything while no room runs (menus, pause) */
-static ImportFn orig_pad; static void pad(Ctx *c, void *u) { u64 st = c->x[0]; int who = DXAT(c->x[1], 0, int); (void)u; orig_pad(c); if (who != 0 && who != 32) return;
-    static int last, idle; if (seen_at != last) last = seen_at, idle = 0; else if (idle < 1000) idle++; if (led) return; if (!on || idle > 6) { gb_buttons = 0; return; }
+static int idle; /* the controller was read so often since he last moved: a new room is on its way */ static ImportFn orig_pad; static void pad(Ctx *c, void *u) { u64 st = c->x[0]; int who = DXAT(c->x[1], 0, int); (void)u; orig_pad(c); if (who != 0 && who != 32) return;
+    static int last; if (seen_at != last) last = seen_at, idle = 0; else if (idle < 1000) idle++; if (led) return; if (!on || idle > 6) { gb_buttons = 0; return; }
     u64 b = DXAT(st, 8, u64); int x = DXAT(st, 16, int), y = DXAT(st, 20, int); if (!b && !x && !y && who == 32) return;
     static int held; int minus = (b & 0x800) != 0; if (minus && !held) { look = (look + 1) % 3; api->log("dl1: look %d\n", look); } held = minus;
     u8 g = 0; if (b & 1) g |= GB_A; if (b & 0xa) g |= GB_B; if ((b & 0x1000) || x < -12000) g |= GB_LEFT; if ((b & 0x4000) || x > 12000) g |= GB_RIGHT; if ((b & 0x2000) || y > 16000) g |= GB_UP; if ((b & 0x8000) || y < -16000) g |= GB_DOWN;
@@ -117,7 +128,11 @@ static ImportFn orig_catch; static void caught(Ctx *c, void *u) { u64 q = c->x[0
 /* the same for what comes in by another way (items, ability stars): the mouth keeps the abilities of what is in it in two lists (their lengths at +4176 and +4388) */
 static void no_ability(u64 m) { if (!m) return; int a = DXAT(m, 4176, int), b = DXAT(m, 4388, int); if (a > 0 || b > 0) { static int n; if (n++ < 40) api->log("dl1: %d %d and %d abilities in his mouth taken out\n", frames, a, b); DXAT(m, 4176, int) = DXAT(m, 4388, int) = 0; } }
 /* and where every ability in the end comes from, whatever gave it: e18108 (manager, ability) puts it on. The unseen Kirby gets none; the original one gets the power of his own that goes with it, if there is one */
-static ImportFn orig_power; static void power(Ctx *c, void *u) { (void)u; if (on && his_powers && c->x[0] == his_powers && (int)c->x[1]) { int p = pickup_power((int)c->x[1]); static int n; if (n++ < 40) api->log("dl1: %d ability %d refused, his own power %d instead\n", frames, (int)c->x[1], p); if (p != DL1_P_NONE) { if (power_resting()) power_keep(p), api->log("dl1: %d the %s is kept for the next fight\n", frames, power_name[p]); else power_due = p; } return; } orig_power(c); }
+static ImportFn orig_power; static void power(Ctx *c, void *u) { (void)u;
+#ifdef HP_WATCH
+    { static int n; if (n++ < 200) api->log("watch: %d ability %d for %llx (his %llx, on %d) from %llx, stage begun %d\n", frames, (int)c->x[1], c->x[0], his_powers, on, c->x[30], fresh); }
+#endif
+    if (on && idle <= 6 && his_powers && c->x[0] == his_powers && (int)c->x[1] && (int)c->x[1] != RIDE) { int p = pickup_power((int)c->x[1]); static int n; if (n++ < 40) api->log("dl1: %d ability %d refused, his own power %d instead\n", frames, (int)c->x[1], p); if (p != DL1_P_NONE) { if (power_resting()) power_keep(p), api->log("dl1: %d the %s is kept for the next fight\n", frames, power_name[p]); else power_due = p; } return; } orig_power(c); }
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; if (env_no("DL1_WORLD", 0) != 1) return; look = env_no("DL1_LOOK", DL1_LOOK) % 3; rom_ok = read_rom() && dl1_start_world(&dl, rom, sizeof rom); a->log("dl1: the original program %s, look %d\n", rom_ok ? "runs" : "was not found or is another version (DL1_ROM)", look); if (!rom_ok) return;
     pix_start(a); pix_frame = walk; { int n = hits_start(a); a->log("dl1: %d of %d ways to strike\n", n, H_N); }
