@@ -97,7 +97,11 @@ static void walk(Ctx *c) {
         static int hp0; int bh = px_boss && DXAT(px_boss, 1032, u64) ? *(int *)DXAT(px_boss, 1032, u64) : -1; if (bh != hp0) api->log("dl2: %d Deluxe's Whispy has %d\n", frames, bh); hp0 = bh; }
     gb_buttons = (bot & GB_UP) && by_door() ? bot & ~GB_UP : bot;
 #endif
-    int fight = dl2_step(&dl, gb_buttons, &dv); { static s16 pcm[2 * 1024]; int n = dl2_audio(&dl, pcm, 1024); if (n > 0) dl2_sound(pcm, n); }
+    int fight = dl2_step(&dl, gb_buttons, &dv); { static s16 pcm[2 * 1024]; int n = dl2_audio(&dl, pcm, 1024); if (n > 0) dl2_sound(pcm, n);
+#ifdef SND_LOG
+        static int k, bytes, sf; bytes += n; sf += dv.nsfx; for (int i = 0; i < dv.nsfx; i++) { static int m; if (m++ < 200) api->log("snd: %d the original starts sound %d, he is in state %d\n", frames, dv.sfx[i], dv.kstate); } if (++k % 300 == 0) { api->log("snd: %d in 300 steps %d samples, loudest %d of 32768, ran dry %d times, too many %d, %d sounds started\n", frames, bytes, ds_peak, ds_gaps, ds_over, sf); bytes = sf = 0; ds_peak = 0; }
+#endif
+        }
 #ifdef TEST_POWER      /* test only: another one every so many frames */
     if (!led && frames % TEST_POWER == 0) power_due = frames / TEST_POWER % DL2_POWERS;
 #endif
@@ -145,10 +149,16 @@ static ImportFn orig_power; static void power(Ctx *c, void *u) { (void)u;
     { static int n; if (n++ < 200) api->log("watch: %d ability %d for %llx (his %llx, on %d) from %llx, stage begun %d\n", frames, (int)c->x[1], c->x[0], his_powers, on, c->x[30], fresh); }
 #endif
     if (on && idle <= 6 && his_powers && c->x[0] == his_powers && (int)c->x[1] && (int)c->x[1] != RIDE) { int p = pickup_power((int)c->x[1]); static int n; if (n++ < 40) api->log("dl2: %d ability %d refused, his own %s instead\n", frames, (int)c->x[1], p < 0 ? "nothing" : power_name[p]); if (p != DL2_P_NONE && p != dl2_power(&dl)) power_due = p; return; } orig_power(c); }
+/* the sounds of Deluxe's Kirby: he goes along unseen and would jump, breathe in and land a second time to the ear. All his sources lie in one piece (hero+656; 8 to 1304: his own ones, from 1304 on those of the game, which stay), every start goes through 10fcd98, which itself returns without a sound when its source is off */
+static ImportFn orig_se; static void his_sound(Ctx *c, void *u) { (void)u; u64 h = px_hero, b = h ? dxg_peek(h + 656) : 0, r = c->x[0]; int his = b && r >= b + 8 && r < b + 1304, no = his && on && !ride && idle <= 6;      /* on Landia: Deluxe's, the original has nothing of that */
+#ifdef SND_LOG
+    static int n; if (n++ < 600) api->log("se: %d %s source %d, asked from %x, the original's own Kirby %s, state %d: %s\n", frames, his ? "KIRBY'S" : "another's", b && r >= b && r < b + 2000 ? (int)(r - b) : -1, (u32)(c->x[30] - DXG), on ? "walks" : "is off", dv.kstate, no ? "silent" : "heard");
+#endif
+    if (!no) orig_se(c); }
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; if (env_no("DL2_WORLD", 0) != 1) return; look = env_no("DL2_LOOK", DL2_LOOK) % 3; rom_ok = read_rom() && dl2_start_world(&dl, rom, sizeof rom); a->log("dl2: the original program %s, look %d\n", rom_ok ? "runs" : "was not found or is another version (DL2_ROM)", look); if (!rom_ok) return;
     pix_start(a); pix_frame = walk; { int n = hits_start(a); a->log("dl2: %d of %d ways to strike\n", n, H_N); }
 #ifdef HIT_LOG
     a->hook(DXG + 0xafa178, on_rec, 0, &orig_rec);
 #endif
-    dl2_sound_start(a->log); a->hook(DXG + 0xdd3250, door, 0, &orig_door); a->hook(DXG + 0xefe554, on_valid, 0, &valid_again); a->hook(DXG + 0xcf47a8, caught, 0, &orig_catch); a->hook(DXG + 0xe18108, power, 0, &orig_power); a->log("dl2: controller %d, stage %d\n", a->hook(DXG + 0x110a6a0, pad, 0, &orig_pad), a->hook(DXG + 0x10f0354, stage, 0, &orig_stage)); }
+    dl2_sound_start(a->log); a->hook(DXG + 0xdd3250, door, 0, &orig_door); a->hook(DXG + 0xefe554, on_valid, 0, &valid_again); a->hook(DXG + 0xcf47a8, caught, 0, &orig_catch); a->hook(DXG + 0xe18108, power, 0, &orig_power); a->log("dl2: his sounds %d\n", a->hook(DXG + 0x10fcd98, his_sound, 0, &orig_se)); a->log("dl2: controller %d, stage %d\n", a->hook(DXG + 0x110a6a0, pad, 0, &orig_pad), a->hook(DXG + 0x10f0354, stage, 0, &orig_stage)); }

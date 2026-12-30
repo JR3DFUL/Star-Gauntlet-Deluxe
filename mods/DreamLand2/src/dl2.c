@@ -48,10 +48,11 @@ static void on_pc(GB *g,u16 pc,void *user){
     dl_copy(d->cur.w,g->wram+0x1A00,0x200); dl_copy(d->cur.h,g->hram,0x80); d->pend=d->cur; return;
   case 0x07F7: s=slot_of_page(g->r[4]); if(s>=0){ d->serial[s]++; d->newobj[s]=1; } return;
   case 0x2588: /* is Kirby or one of his shots at object D? */
-    s=slot_of_page(HR(0xFF9A)); if(s<1) return; { u16 r=(u16)(W(0xDD29)|W(0xDD2A)<<8); d->cur.a[s][0x6F]=1; d->cur.a[s][0x6E]=gb_peek(g,(u16)(r+1));
+    s=slot_of_page(HR(0xFF9A)); if(s<1) return; { u16 r=(u16)(W(0xDD29)|W(0xDD2A)<<8); d->cur.a[s][0x6F]=1; d->cur.a[s][0x6E]=gb_peek(g,(u16)(r+1)); d->cur.a[s][0x70]=gb_peek(g,r);
       if(d->outside||d->hits||d->take[s]){ int boss=is_boss(d,S(HR(0xFF9A)<<8)),n=0;
-        if(boss&&d->hits&&(!d->hit_at||d->hit_at==s)&&!(S((HR(0xFF9A)<<8)+0x60)&0x90)){ n=d->hits*10; d->hits=0; d->hit_at=0; }
-        else if(d->take[s]==2&&!boss){ n=255; d->take[s]=0; }
+        if(boss&&d->hits&&(!d->hit_at||d->hit_at==s)&&!(S((HR(0xFF9A)<<8)+0x60)&0x90)){ n=d->hits; d->hits=0; d->hit_at=0; }
+        else if(d->take[s]==2&&(!boss||!d->life[s])){ n=255; d->take[s]=0; }
+        else if(d->take[s]==1){ d->take[s]=0; d->eaten=(u8)HR(0xFF9A); g->pc=0x2611; return; }      /* as when the original's own breath has it: its own script for that, and off into the mouth */
         if(n){ g->r[0]=(u8)(n>255?255:n); W(0xDD2B)=S(0xA004)<S((HR(0xFF9A)<<8)+4)?0:0xFF; g->pc=0x2696; } } } return;
   case 0x73A8: if(d->outside&&g->bank1==8) g->pc=0x73CA; return;                               /* nor does the edge of the picture kill him */
   case 0x6153: if(d->outside&&g->bank1==0x1D){ d->grab=6; g->pc=0x6177; } return;             /* King Dedede's grab has reached Kirby (bank 29): with the Kirby from outside the grab ends here (6177 frees it) and dl2_hazards tells of it, but he does not take hold: he would wait for ever for the throw to end, and cannot be hit while he holds him */
@@ -161,11 +162,11 @@ static void build(Dl2 *d,const GB *n,Dl2View *v){
   v->power_left=0; v->taken=0; v->cost=0;
   /* sprites: what is drawn first is in front */
   { u8 done[DL2_SLOTS+1]; int ord[DL2_SLOTS+1],no=0; for(i=0;i<=DL2_SLOTS;i++) done[i]=0; for(i=0;i<l->nown;i++) if(!done[l->own_slot[i]]){ done[l->own_slot[i]]=1; ord[no++]=l->own_slot[i]; }
-    v->kshown=done[0]; v->ngroup=0; for(i=no-1;i>=0;i--){ if(d->outside&&(ord[i]==0||ord[i]>=12)&&ord[i]!=DL2_SLOTS) continue; if(d->world&&ord[i]&&ord[i]<12&&offer_page(d,page_of_slot(ord[i]))>=0) continue; put_group(d,l,n,v,ord[i]); } }
+    v->kshown=done[0]; v->ngroup=0; for(i=no-1;i>=0;i--){ if(d->outside&&(ord[i]==0||(ord[i]>=12&&ord[i]<16))) continue; if(d->world&&ord[i]&&ord[i]<12&&offer_page(d,page_of_slot(ord[i]))>=0) continue; put_group(d,l,n,v,ord[i]); } }
   d->fresh=0; }
 int dl2_step(Dl2 *d,u8 buttons,Dl2View *v){
   GB *g=&d->gb; int i; d->nsfx=d->nmusic=0; d->latched=0; d->evout=0; buttons&=(u8)~(d->world?GB_START:GB_START|GB_SELECT); if(d->world) world_before(d);
-  if(d->outside){ s32 cx=(s16)(W(0xDB51)|W(0xDB52)<<8),sx=(d->ox>>8)+(s16)(W(0xDB51)|W(0xDB52)<<8),sy=(d->oy>>8)-DL2_ARENA_Y-7+(s16)(W(0xDB53)|W(0xDB54)<<8); buttons=0; if(sx<cx+8) sx=cx+8; if(sx>cx+152) sx=cx+152; if(sy<16) sy=16;
+  if(d->outside){ s32 cx=(s16)(W(0xDB51)|W(0xDB52)<<8),sx=(d->ox>>8)+(s16)(W(0xDB51)|W(0xDB52)<<8),sy=(d->oy>>8)-DL2_ARENA_Y-7+(s16)(W(0xDB53)|W(0xDB54)<<8); buttons=0; S(0xA055)=S(0xA057)=S(0xA059)=0; if(sx<cx+8) sx=cx+8; if(sx>cx+152) sx=cx+152; if(sy<16) sy=16;
     S(0xA004)=(u8)sx; S(0xA005)=(u8)(sx>>8); S(0xA007)=(u8)sy; S(0xA008)=(u8)(sy>>8); for(i=0x0D;i<=0x12;i++) S(0xA000+i)=0; S(0xA04C)=12; }
   gb_frame(g,buttons); d->frame++; if(d->world) world_after(d); if(d->reel) d->reel--; if(d->hurtt) d->hurtt--; if(d->hits&&++d->hit_age>2) d->hits=0; if(d->grab) d->grab--;
   if(g->vblank_seen){ u64 end; d->latched=0; dl_copy(&d->next,g,sizeof(GB)); end=d->next.cycles+60000; while(d->next.pc!=0x0281&&d->next.cycles<end) gb_step(&d->next); if(d->latched||d->fresh) build(d,&d->next,v); }
@@ -175,7 +176,7 @@ int dl2_step(Dl2 *d,u8 buttons,Dl2View *v){
     if(d->fight==DL2_F_INTRO&&W(0xCD00)==W(0xCD09)&&W(0xCD01)==W(0xCD0A)&&W(0xCD02)==W(0xCD0B)) /* the room has come up out of the white */ for(i=1;i<12;i++) if(d->life[i]&&d->cur.a[i][0x6F]) d->fight=DL2_F_RUN;
     if(d->fight==DL2_F_RUN&&d->kills>=forms(d->boss)){ d->fight=DL2_F_WON; d->won_for=0; }
     if(d->fight==DL2_F_WON){ int drop=0; d->won_for++; for(i=1;i<12;i++) if(S(page_of_slot(i)<<8)==0xA0) drop=1;      /* A0: the way out, after the Rainbow Drop or the star has been taken and the tune is through */
-      if(dl2_bosses[d->boss].mid?(gone&&d->won_for>150)||d->won_for>1200:drop||d->won_for>2400) d->fight=DL2_F_WON_OVER; }
+      if(dl2_bosses[d->boss].mid?(gone&&d->won_for>150&&(d->outside||(S(0xA051)!=1&&!(S(0xA050)==9&&S(0xA057)&0x80))))||d->won_for>1200:drop||d->won_for>2400) d->fight=DL2_F_WON_OVER; }
     if(gr&&!d->last_ground) d->ev|=DL2_E_LAND; d->last_ground=gr;
     if(d->fight<DL2_F_WON&&(d->over==2||(!d->outside&&S(0xA04C)==0))){ d->fight=DL2_F_LOST; d->ev|=DL2_E_KIRBY_DEAD; }
     if(d->fight>=DL2_F_WON) d->ev&=~(u32)(DL2_E_BOSS_HURT|DL2_E_PHASE); if(d->last_power!=(s8)S(0xA05B)) d->ev|=DL2_E_POWER; d->last_power=(s8)S(0xA05B);
@@ -184,12 +185,14 @@ int dl2_step(Dl2 *d,u8 buttons,Dl2View *v){
   v->frame=d->frame; v->events=d->evout; v->fight=d->fight; v->nsfx=d->nsfx; v->nmusic=d->nmusic; for(i=0;i<8;i++) v->sfx[i]=d->sfx[i]; for(i=0;i<4;i++) v->music[i]=d->music[i];
   return d->fight; }
 int dl2_power(const Dl2 *d){ return (s8)d->gb.sram[0x5B]; }
+void dl2_place(const Dl2 *d,s32 *x,s32 *y){ const GB *g=&d->gb; *x=((s16)(S(0xA004)|S(0xA005)<<8)-(s16)(W(0xDB51)|W(0xDB52)<<8))*256; *y=((s16)(S(0xA007)|S(0xA008)<<8)-(s16)(W(0xDB53)|W(0xDB54)<<8)+DL2_ARENA_Y+7)*256; }
 void dl2_outside(Dl2 *d,int on,s32 x,s32 y){ d->outside=on; d->ox=x; d->oy=y; }
-int dl2_hit_slot(Dl2 *d,int slot,int power){ if(power<1||d->fight!=DL2_F_RUN||!boss_page(d,&d->gb,0xA8)) return 0; d->hits=power; d->hit_at=slot; d->hit_age=0; return 1; }
+int dl2_hit_slot(Dl2 *d,int slot,int power){ return dl2_hit_points(d,slot,power*10); }
+int dl2_hit_points(Dl2 *d,int slot,int points){ if(points<1||d->fight!=DL2_F_RUN||!boss_page(d,&d->gb,0xA8)) return 0; d->hits=points; d->hit_at=slot; d->hit_age=0; return 1; }
 int dl2_hit_boss(Dl2 *d,int power){ return dl2_hit_slot(d,0,power); }
 int dl2_take(Dl2 *d,int slot,int how){ GB *g=&d->gb; int p; if(slot<1||slot>11) return 0; p=page_of_slot(slot)<<8; if(S(p)==0xFF||!S(p)) return 0; d->take[slot]=(u8)(how?2:1); return 1; }
 int dl2_hazards(const Dl2 *d,Dl2Hazard *h,int max){ const Dl2Latch *l=&d->shown; int s,k=0;
-  for(s=1;s<12&&k<max;s++){ u8 f=LA(s,0x60); if(LA(s,0)==0xFF||!LA(s,0x6F)) continue; { int q=kind_of(d,l,s); if(q!=DL2_K_BOSS&&q!=DL2_K_APPLE&&q!=DL2_K_GUST) continue; } h[k].kind=(u8)kind_of(d,l,s); h[k].slot=(u8)s; h[k].damage=LA(s,0x6E)&15; h[k].inhalable=!(f&8)&&!is_boss(d,LA(s,0)); h[k].hittable=!(f&0x90); h[k].bursts=!(f&1)&&LA(s,0x4C)<=2;
+  for(s=1;s<12&&k<max;s++){ u8 f=LA(s,0x60); if(LA(s,0)==0xFF||!LA(s,0x6F)) continue; { int q=kind_of(d,l,s); if(q!=DL2_K_BOSS&&q!=DL2_K_APPLE&&q!=DL2_K_GUST) continue; } h[k].kind=(u8)kind_of(d,l,s); h[k].slot=(u8)s; h[k].damage=LA(s,0x6E)&15; h[k].inhalable=!(f&8)&&d->boss!=DL2_DARK; h[k].power=LA(s,0x70)<DL2_POWERS?(s8)LA(s,0x70):DL2_P_NONE; h[k].beaten=0; h[k].hittable=!(f&0x90); h[k].bursts=!(f&1)&&LA(s,0x4C)<=2; if(LA(s,0x61)&0x40) h[k].damage=0; if(is_boss(d,LA(s,0))){ if(d->life[s]||f&8) h[k].inhalable=0; else h[k].kind=DL2_K_APPLE,h[k].beaten=1,h[k].damage=0; }
     place(l,s,&h[k].x,&h[k].y); h[k].hw=LA(s,0x5E)*256; h[k].hh=LA(s,0x5F)*256; k++; } 
   if(d->grab&&k<max){ place(l,0,&h[k].x,&h[k].y); h[k].kind=DL2_K_GUST; h[k].slot=12; h[k].damage=2; h[k].inhalable=h[k].hittable=h[k].bursts=0; h[k].hw=h[k].hh=8*256; k++; }      /* King Dedede's grab, where it caught him: costs 2 (36 of 36 grabs) */
   return k; }

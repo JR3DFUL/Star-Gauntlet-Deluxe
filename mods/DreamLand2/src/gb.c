@@ -295,9 +295,18 @@ static void exec(GB *g){
   }
   g->locked=1; g->pc--;                               /* D3 DB DD E3 E4 EB EC ED F4 FC FD: the processor hangs */
 }
+#ifdef GB_FAST      /* tools only: while the processor waits, up to the tick in which something happens */
+static void skip(GB *g){ int n,m; if(g->tima_reload||g->dma_on||!(g->lcdc&0x80)) return;
+  n=(g->mode==2?80:g->mode==3?g->m3len:g->mode==1&&g->dot<4?4:456)-g->dot; m=0x2000-(g->div&0x1FFF); if(m<n) n=m;
+  if(g->tac&4){ static const int b[4]={1024,16,64,256}; int p=b[g->tac&3]; m=p-(g->div&(p-1)); if(m<n) n=m; }
+  n=((n+3)&~3)-4; if(n<=0) return; g->cycles+=(u32)n; g->frame_cyc+=(u32)n; g->div=(u16)(g->div+n); g->dot+=n; }
+#endif
 void gb_step(GB *g){
   u8 pend=g->ie&g->iflag&31;
   if(g->locked){ tick(g); return; }
+#ifdef GB_FAST
+  if(g->halted&&!pend) skip(g);
+#endif
   if(g->halted){ if(!pend){ tick(g); return; } g->halted=0; }
   if(g->ime&&pend){ int i; g->ime=0; tick(g); tick(g); push(g,g->pc); pend=g->ie&g->iflag&31; g->pc=0; for(i=0;i<5;i++) if(pend>>i&1){ g->iflag&=~(1<<i); g->pc=(u16)(0x40+8*i); break; } tick(g); return; }
   if(g->ei_pend){ g->ei_pend=0; g->ime=1; }

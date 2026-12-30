@@ -44,7 +44,7 @@ enum { DL2_P_NONE=-1, DL2_P_BURNING, DL2_P_PARASOL, DL2_P_STONE, DL2_P_CUTTER, D
 /* the friends, in the original's own numbers (A071) */
 enum { DL2_A_NONE, DL2_A_RICK, DL2_A_KINE, DL2_A_COO, DL2_FRIENDS };
 
-typedef struct Dl2Hazard { u8 kind, slot, damage /* of 12 */, inhalable; s32 x, y, hw, hh; u8 bursts, hittable; } Dl2Hazard;
+typedef struct Dl2Hazard { u8 kind, slot, damage /* of 12 */, inhalable; s32 x, y, hw, hh; u8 bursts, hittable; s8 power /* what swallowing it gives: DL2_P_*, -1 nothing */; u8 beaten /* a beaten mid boss that lies there: can be taken in for his ability, a touch costs nothing and bursts him */; } Dl2Hazard;
 
 /* the seven bosses in the order of the levels, the true last one, then the seven mid bosses in the order in which the game brings them first */
 enum { DL2_WHISPY, DL2_NRUFF, DL2_SWEET, DL2_DRAGON, DL2_SHINE, DL2_KRACKO, DL2_DEDEDE, DL2_DARK, DL2_EFREETI, DL2_JUMPER, DL2_GREEN, DL2_BLOCKY, DL2_FROSTY, DL2_WAIU, DL2_STITCH, DL2_BOSSES };
@@ -83,7 +83,7 @@ typedef struct Dl2Pull { int id; int state; s32 x, y; } Dl2Pull;      /* state 1
 #define DL2_MAXOFFER 8
 typedef struct Dl2Offer { int id, power; s32 px, py, sx, sy; u8 used, seen, page, state, told, hw, hh; } Dl2Offer;
 
-typedef struct Dl2Latch { u8 a[DL2_SLOTS][0x70]; u8 w[0x200] /* DA00..DBFF */, h[0x80]; u8 own_slot[48], own_at[48]; int nown; } Dl2Latch;
+typedef struct Dl2Latch { u8 a[DL2_SLOTS][0x72]; u8 w[0x200] /* DA00..DBFF */, h[0x80]; u8 own_slot[48], own_at[48]; int nown; } Dl2Latch;
 typedef struct Dl2 {
   GB gb, next, ready; u8 watch[0x2000];
   int ok, fight, over, fresh, boss, setup, booting; u32 frame, ev, evout, tilehash[256];
@@ -91,7 +91,7 @@ typedef struct Dl2 {
   u16 serial[DL2_SLOTS]; u8 newobj[DL2_SLOTS];
   int nsfx, nmusic; u8 sfx[8], music[4]; u8 last_health, last_boss, last_ground, last_mouth, last_state; u8 life[DL2_SLOTS]; int kills, last_power, reel, won_for, bar_max, dead_mask;
   u8 cell[DL2_ROOM_CH][DL2_ROOM_CW];
-  int outside; s32 ox, oy; int hits, hit_at, hit_age, hurtt, grab; u8 take[DL2_SLOTS]; u16 seed;
+  int outside; s32 ox, oy; int hits, hit_at, hit_age, hurtt, grab; u8 take[DL2_SLOTS],eaten; u16 seed;
   int world; s32 orgx, orgy; Dl2Solid solid; void *suser; int drop; s32 dropy; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru /* he is dropping through a floor that carries only from above */; s32 thruy; Dl2GCache gc[64]; Dl2Offer of[DL2_MAXOFFER];
 } Dl2;
 
@@ -106,8 +106,10 @@ int  dl2_start_with(Dl2 *d, const u8 *rom, u32 size, int boss, int power, int fr
 int  dl2_power(const Dl2 *d);
 /* an outside player in Kirby's place, see dl1.h: x,y = the middle of his feet, the picture's places 1/256 */
 void dl2_outside(Dl2 *d, int on, s32 x, s32 y);
+void dl2_place(const Dl2 *d, s32 *x, s32 *y);                         /* where the original has put its own Kirby (his feet), for the start of a fight: ask before dl2_outside */
 int  dl2_hit_boss(Dl2 *d, int power);                                /* as many stars' worth of damage, through the original's own hit routine (0:2696) in the next step */
 int  dl2_hit_slot(Dl2 *d, int slot, int power);
+int  dl2_hit_points(Dl2 *d, int slot, int points);                   /* the same in the original's points, 10 to a star */
 int  dl2_hazards(const Dl2 *d, Dl2Hazard *h, int max);
 int  dl2_take(Dl2 *d, int slot, int how);                            /* 0 = gone (swallowed), 1 = destroyed by a blow, with the original's own burst */
 

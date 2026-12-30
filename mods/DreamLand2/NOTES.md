@@ -46,3 +46,24 @@ His blow's box: A05D kind (0 breathes in, 1 Burning and Stone, 2 and 3 Parasol, 
 ## Deluxe
 Water: 8c238c (land manager, point, layer) answers whether a point is water, from bit 11 of the cell in the room grid (src_mod/dx_ground.c); everything asks it (swimming, water gun, bubbles). A bit written into the grid stays for the next fight in the same room: answer there instead.
 Masks (table at 159f0a0): 1 Kirby, 2 Blue, 3 Green, 4 Yellow, 5 Dedede, 9 Waddle Dee, 13 Bonkers. Faces Mahoroa1 to 4 = the places N, Y, B, G of the health display.
+
+## Being hit (0:2588-2836), measured on the player's own ROM
+- Flags +60: bit7 shots pass; bit6 the star lives on; bit5 the air puff does nothing; bit4 shots do nothing (a star still bursts); bit3 not inhalable; bit2 A05D kind 2 (parasol) does nothing; bit1 body blows (A05D kinds 1 and 3) do nothing; bit0 a touch does not end it. +61 bit6: a touch does nothing.
+- Every boss goes between 2D (star and body blows count) and 3F (nothing counts: while he reels, and in some moves). Share of 3F: Mr. Shine & Mr. Bright about 60 %, Captain Stitch 4484 of 6500 steps.
+- Record byte 0 of a thing = what swallowing it gives. Shine & Bright's stars 0 (Burning) and 3 (Cutter), Mr. Frosty's ice 6 (Ice), everything else of the 15 fights nothing.
+- A beaten mid boss lies there with flags 00 from 65 steps after the last hit for about 244 steps and can be inhaled: Efreeti Burning, Jumper Shoot Parasol, Master Green Spark, Blocky Stone, Mr. Frosty Ice, Waiu Cutter, Captain Stitch Needle. Walking into him bursts him and costs nothing.
+- Dark Matter's room: Kirby has form 0D (Rainbow Sword), no breath. B = two strokes: box +8,0 half 12x20 for 8 steps, then +18,0 half 16x16 for 12 steps; 2 points each, A05D kind 3. The orbs (object D9, flags 00) struck by any blow become the thrown-back shot (object 02 in A5-A7): 10 points.
+- A star: 10 points, a bigger one 20. In Deluxe a star is 52: 5.2 of Deluxe's points are one of the original's.
+- "Taken by the breath": 2611 (the thing's own script for that, then off into the mouth).
+- The rooms of Efreeti, Jumper Shoot, Master Green, Blocky, Mr. Frosty and Captain Stitch have wall blocks in the picture's first and last column: Kirby walks 23..137 there, 8..152 elsewhere; Master Green's has a ceiling.
+- Where Kirby starts (DB51-relative): most rooms 24; mid bosses 40; Shine & Bright 72; Nruff 88; Master Green 113.
+- A thing that is struck by a body blow or bursts on Kirby runs its own script 5 (2836). Sweet Stuff's things (cd) then become a star (object 02 in A5-A7, 0E:4BD1) that flies on at the boss for 10 points: under water, where Kirby cannot breathe in, that is how he is beaten (state 0C, A05D 3 = the squirt).
+- Something in the mouth = A051 is 1. A057 bit 7 only says that the last breath had caught something and stays on after it.
+
+## Giving Deluxe's Kirby an ability
+e18108 (manager = hero+544, number) makes what steers it; e19330 (manager) puts hat and weapon on him; +128 = 2, +140 = 1 before, +72 = 1 after; fa8d70 shows its name; none again: e17c50. As ebece0 does at a stage's start and e4c0cc after swallowing. Without e19330 the hand's list of models (hero+304 -> +24, +38856) is empty, Scn.Step.Hero.MintModel.BindGearRHand (76e34c) leaves its pointer (16432c8) at 0 and Scn.Step.Gobj.GearAnim.Start (778c74) reads address 38: the end of the game at the first stroke.
+
+## Music and pauses
+1F:4232 with FF ends the music (as the original does at its own start). The room mode (dl2_start_world) must call it before its music calls are left out, or the title's music (2E) plays on for ever in Deluxe's rooms. Checked by tools/dl2hush.c.
+A pause of the fight is told by the controller being read 15 times without a step, never by the clock: a PC that stops for a quarter of a second is no pause. Checked by tools/dl2slip.c and by -DTEST_STALL=113.
+Deluxe's own Kirby goes along unseen: his sound sources are at hero+656 (8 .. 1304 his own, from 1304 on the game's), every start of a sound goes through 10fcd98 (source, bank, name).

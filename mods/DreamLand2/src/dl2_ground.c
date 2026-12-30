@@ -124,6 +124,7 @@ static void world_after(Dl2 *d){ GB *g=&d->gb; int i,full=S(0xA051)==1||(S(0xA05
     if(!o->seen&&o->state!=1){ offer_free(g,o); o->used=0; } o->seen=0; } }
 int dl2_start_world(Dl2 *d,const u8 *rom,u32 size){
   GB *g=&d->gb; int i; static const u16 kMore[]={0x11D7,0x1646,0x17A3,0x16EF,0x17C7,0x1716,0x184E,0x18D7,0x2653,0x36DE}; if(!boot(d,rom,size)) return 0; for(i=0;i<10;i++) d->watch[kMore[i]>>3]|=(u8)(1<<(kMore[i]&7));
+  g->r[3]=0xFF; call(g,0x1F,0x4232);                 /* the title's music ends, as the original ends it (number FF); from here on its music calls are left out */
   d->world=1; g->pc=0x40E8; if(!run_to(d,8,0x4107,0,600)) return 0;
   W(0xDB60)=0; W(0xDB61)=0; g->r[4]=(u8)(DL2_FIRST_ROOM>>8); g->r[5]=(u8)DL2_FIRST_ROOM; if(!run_to(d,0,0x1200,0,900)) return 0;            /* the game's first room, by its own record */
   for(i=0xA8;i<0xB3;i++) if(S(i<<8)!=0xFF){ g->r[4]=(u8)i; call(g,HR(0xFFA4),0x0BBA); }
