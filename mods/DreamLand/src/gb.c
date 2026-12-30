@@ -32,6 +32,9 @@ static void ch_step(GB *g,int c){
 }
 static void apu_run(GB *g){                         /* catches up apu_pend clocks */
   u32 left=g->apu_pend; g->apu_pend=0;
+#ifdef GB_BLIND
+  return;
+#endif
   while(left){
     s32 n=g->smp_left<(s32)left?g->smp_left:(s32)left; int c;
     if(g->apu_on) for(c=0;c<4;c++){
@@ -124,6 +127,9 @@ static void line_sprites(GB *g){
 }
 static void draw_to(GB *g,s32 end){                 /* pixels px..end-1 of line ly with the registers of now */
   int ly=g->ly; if(end>GB_W) end=GB_W;
+#ifdef GB_BLIND      /* tools only: neither picture nor sound, the program itself sees nothing of it */
+  if(g->px<end) g->px=end; return;
+#endif
   for(;g->px<end;g->px++){
     int x=g->px,i,c=0,win=0,who=GB_L_BG; u8 sh; 
     if(g->lcdc&1){ u32 map,t; int mx,my; u8 id;
@@ -295,9 +301,21 @@ static void exec(GB *g){
   }
   g->locked=1; g->pc--;                               /* D3 DB DD E3 E4 EB EC ED F4 FC FD: the processor hangs */
 }
+#ifdef GB_FAST      /* tools only: while the processor waits, up to the tick in which something happens */
+static void skip(GB *g,int by){ int n,m; if(g->tima_reload||g->dma_on||!(g->lcdc&0x80)) return;
+  n=(g->mode==2?80:g->mode==3?g->m3len:g->mode==1&&g->dot<4?4:456)-g->dot; m=0x2000-(g->div&0x1FFF); if(m<n) n=m;
+  if(g->tac&4){ static const int b[4]={1024,16,64,256}; int p=b[g->tac&3]; m=p-(g->div&(p-1)); if(m<n) n=m; }
+  n=by==4?((n+3)&~3)-4:(n/by-1)*by; if(n<=0) return; g->cycles+=(u32)n; g->frame_cyc+=(u32)n; g->div=(u16)(g->div+n); g->dot+=n; }
+#endif
 void gb_step(GB *g){
   u8 pend=g->ie&g->iflag&31;
   if(g->locked){ tick(g); return; }
+#ifdef GB_FAST
+  if(g->halted&&!pend) skip(g,4);
+#ifdef GB_IDLE      /* the program waits for the picture in a loop at this place: whole rounds of it are left out */
+  if(g->pc==GB_IDLE&&!pend&&!g->ei_pend&&(g->hram[0x0C]&0x60)) skip(g,g->hram[0x0C]&0x20?32:48);
+#endif
+#endif
   if(g->halted){ if(!pend){ tick(g); return; } g->halted=0; }
   if(g->ime&&pend){ int i; g->ime=0; tick(g); tick(g); push(g,g->pc); pend=g->ie&g->iflag&31; g->pc=0; for(i=0;i<5;i++) if(pend>>i&1){ g->iflag&=~(1<<i); g->pc=(u16)(0x40+8*i); break; } tick(g); return; }
   if(g->ei_pend){ g->ei_pend=0; g->ime=1; }

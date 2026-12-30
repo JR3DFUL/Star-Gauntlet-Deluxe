@@ -5,6 +5,7 @@ Facts learned from the player's own ROM (786448 bytes with header, CRC-32 of the
 ## Program flow
 - Main loop 3F:E48C. 056A = why a room ends: 1 new room, 2 hub, 3 died, 5 cleared.
 - Doors: 13:A06F -> A0EF (records of 5 bytes, pointers bank 12: 8F82 low, 90CB high); a level's boss door 13:A2B0 (level in 0558, table 13:9C4A); A2F9 = after room and place are set.
+- Colours of a room: 13:A6C5 puts them at 0182, but only a fade sends them (3E:C95B). A door fades out (01A2 to FC, black); in the new room an object (14:8196) fades in while 01A2 is not 0. Whoever changes the room without a door must set 01A2 = FC, or the whole fight has the colours of the room before.
 - Room variables: 055E/055F room, 0560 screen, 0561 place (y | x nibble), 0562-0565 where one comes back, 0558 level, 051C mode, 07F5 scene number (4 = way to the Wizard; 1/2/3 = ending scenes, rooms 11/13/12).
 - Continue table 3D:9CAD: progress 7 -> room 0F screen 4 place 47, 8 -> room 10/0/00 with 07F5=4.
 - $F4: 1 Extra Game, 2 VS Boss. Extra Game: 0596/0597 (Kirby's health now/most) = 17 (3 bars), lives 2. The healths of the bosses stay the same. Music F859, sound F826.

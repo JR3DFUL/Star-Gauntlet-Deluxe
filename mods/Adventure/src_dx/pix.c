@@ -136,7 +136,7 @@ static int px_boss_off, px_boss_quiet, px_boss_moved; static PixV3 px_boss_at; s
 static const u32 PX_MOVES[9] = {0x7992d0, 0x79934c, 0x7993c8, 0x799444, 0x7994b4, 0x799524, 0x799594, 0x7995e8, 0x798eb8};      /* Boss.Whispy.SetNextState...: his attacks, and his calling of enemies */
 static u64 px_boss_model(void) { return px_boss ? px_peek(px_peek(px_boss + 888) + 16) : 0; }
 static void px_boss_step(Ctx *c, void *u) {      /* 0xab2c20: Whispy's script, once per frame */
-    u64 b = px_peek(c->x[0] + 8); (void)u; px_orig_each(c); if (!b || !px_hero || px_peek(b) != px_comp) return; if (b != px_boss) px_api->log("pix: his boss is known, frame %d\n", px_no); px_boss = b; u64 cm = px_boss_model(); if (cm) DXAT(cm, 261, u8) = !px_boss_off;      /* Chara.Model.setVisibility */
+    u64 b = px_peek(c->x[0] + 8); (void)u; px_orig_each(c); if (!b || !px_hero || px_peek(b) != px_comp) return; if (b != px_boss) px_api->log("pix: his boss is known, frame %d\n", px_no); px_boss = b; u64 cm = px_boss_model(); static u64 hid; if (cm && (px_boss_off || hid == cm)) DXAT(cm, 261, u8) = !px_boss_off, hid = px_boss_off ? cm : 0;      /* Chara.Model.setVisibility. Only who has hidden him shows him again: two modules may be at work, the fight's and that of an old Kirby */
     if (px_boss_moved) { u64 l = px_peek(b + 864); if (l) { DXAT(l, 32, f32) = px_boss_at.x; DXAT(l, 36, f32) = px_boss_at.y; } }
     if (px_boss_quiet) { u64 q = px_peek(px_comp + 408); if (q && (int)px_peek(q + 424) == 1 && DXAT(q, 1893, u8) == 1) DXAT(q, 1893, u8) = 0; } }      /* and no Helper Magolor */
 static void px_boss_moves(Ctx *c, void *u) { int k = (int)(u64)u; if (px_boss_quiet && px_boss) return; px_orig_move[k](c); }
@@ -166,7 +166,7 @@ static void pix_solid_off(void) { if (px_ground) for (int k = 0; k < 2; k++) if 
 /* what belongs to the stage is known by the place in the game that puts it on a list: scenery, land, sunbeams, the far background's planes */
 static int px_stage_off; static void pix_hide_stage(int on) { px_stage_off = on; }
 static int px_is_stage(u32 from) { return from == 0xb44b30 || from == 0xb44b60 || from == 0xb44bbc || from == 0xb44bf4 || from == 0xb69240 || from == 0xb4a27c || from == 0x8eb990; }
-static ImportFn px_orig_add; static int px_on[PX_N];
+static ImportFn px_orig_add; static int px_on[PX_N], px_pass /* the hub keeps Kirby off the lists, behind all modules: another module beside this one hangs its own carriers on the same call */;
 static void px_add(Ctx *c, void *u) {
     u64 g = c->x[0], list = c->x[1], m = px_body(); (void)u;
 #ifdef PIX_LOG
@@ -176,7 +176,7 @@ static void px_add(Ctx *c, void *u) {
 
     if (!m || g < m || g >= m + 0x20000) { px_orig_add(c); return; }
     if (g == m + 72) for (int i = 0; i < PX_N; i++) if (px_on[i] && px_car[i].model) px_plain(c, px_orig_add, px_car[i].model + 48, list);
-    if (pix_hero_shown) px_orig_add(c); }
+    if (pix_hero_shown || px_pass) px_orig_add(c); }
 
 /* ---- one frame */
 static void px_put(Ctx *c, PxCarrier *k, PixV3 at, f32 scale, const f32 *right, const f32 *up, const f32 *back) {

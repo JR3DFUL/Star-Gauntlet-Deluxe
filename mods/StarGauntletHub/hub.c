@@ -75,22 +75,26 @@ static u64 save_at; static int worn(int p) { return save_at ? PEEK(save_at + WOR
 static void face_log(void);
 #endif
 #define OLD_KIRBY(p) (worn(p) == MASK_KIRBY_GREEN || worn(p) == MASK_KIRBY_BLUE || worn(p) == MASK_KIRBY_YELLOW)      /* 1992, 1993, 1995 */
-static void (*new_options[MODS])(void); static int friend_now = -1;
+static void (*star_leave[MODS])(Ctx *); static Ctx *leave_with; static int in_run; /* star_leave: a walk module gives everything back that it changed, before another one takes over in the same room; x0: the frame it is in, or nothing between two rooms */ static void (*new_options[MODS])(void); static int friend_now = -1;
 static int there[MODS], chosen = -2, chosen_mod = -1, loading = -1; static char mods_dir[260];
 static int (*move_file)(const char *, const char *, u32); static int (*set_env)(const char *, const char *);
 typedef struct { int mod, always; void (*repl)(Ctx *, void *); void *user; ImportFn *orig, own; } Gate; enum { GATES = 8192 }; static Gate gate[GATES]; static int gates;
 #ifndef OLD_IN_STAR
-#define OLD_IN_STAR 0      /* not yet: with Hyness the memory does not suffice */
+#define OLD_IN_STAR 1
+#endif
+#ifndef OLD_IN_OTHERS
+#define OLD_IN_OTHERS 1      /* the picked old Kirby stays himself in the fights of the other old games */
 #endif
 static int also = -1;      /* in a fight of Star Allies the original Kirby of 1992, 1993 or 1995 goes along: his module works beside the fight's own */
 static int active(void) { return chosen_mod; }
 static void through_gate(Ctx *c, void *u) { Gate *g = u; if (g->always || g->mod == active() || (also >= 0 && g->mod == also)) g->repl(c, g->user); else (*g->orig)(c); }
-static Gate *new_gate(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { if (gates == GATES) { api->log("hub: no place for another hook\n"); return 0; } Gate *g = &gate[gates++]; *g = (Gate){loading >= 0 ? loading : active(), addr == STAGE_BEGIN, repl, user, orig, 0}; if (!orig) g->orig = &g->own; return g; }
+static Gate *new_gate(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { if (gates == GATES) { api->log("hub: no place for another hook\n"); return 0; } Gate *g = &gate[gates++]; *g = (Gate){loading >= 0 ? loading : active(), addr == STAGE_BEGIN || (addr == 0x7100f0f5b8ull && loading > M_SA) /* a Kirby is made: everything that draws pixels must know it, also of a room it was not awake in */, repl, user, orig, 0}; if (!orig) g->orig = &g->own; return g; }
+static int (*star_hides[MODS])(u64); static ImportFn orig_addlist; static void on_addlist(Ctx *c, void *u) { (void)u; int k = also >= 0 ? also : active(); if (k >= 0 && star_hides[k] && star_hides[k](c->x[0])) return; orig_addlist(c); }      /* the first hook at that place, so the last one asked */
 static int hook_for(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { Gate *g = new_gate(addr, repl, user, orig); return g ? api->hook(addr, through_gate, g, g->orig) : 0; }
 static int hook_name_for(const char *name, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { Gate *g = new_gate(0, repl, user, orig); return g ? api->hook_name(name, through_gate, g, g->orig) : 0; }
 static void load_all(void) { static KirbyModApi mine; mine = *api; mine.hook = hook_for; mine.hook_name = hook_name_for;
     for (int i = 0; i < MODS; i++) { char p[300]; put(p, 300, mods_dir, "\\", MOD[i].file); void *m = LoadLibraryA(p); void (*start)(const KirbyModApi *) = m ? (void (*)(const KirbyModApi *))GetProcAddress(m, "kirby_mod_main") : 0;
-        int had = gates; new_options[i] = m ? (void (*)(void))GetProcAddress(m, "star_options") : 0; if (start) { if (MOD[i].env) set_env(MOD[i].env, MOD[i].val); loading = i; start(&mine); loading = -1; if (MOD[i].env) set_env(MOD[i].env, "0"); there[i] = gates > had; } api->log("hub: %s: %s, %d hooks\n", MOD[i].file, there[i] ? "ready" : "not there", gates - had); } }
+        int had = gates; new_options[i] = m ? (void (*)(void))GetProcAddress(m, "star_options") : 0; star_hides[i] = m ? (int (*)(u64))GetProcAddress(m, "star_hides") : 0; if (star_hides[i]) star_hides[i](0); star_leave[i] = m ? (void (*)(Ctx *))GetProcAddress(m, "star_leave") : 0; if (start) { if (MOD[i].env) set_env(MOD[i].env, MOD[i].val); loading = i; start(&mine); loading = -1; if (MOD[i].env) set_env(MOD[i].env, "0"); there[i] = gates > had; } api->log("hub: %s: %s, %d hooks\n", MOD[i].file, there[i] ? "ready" : "not there", gates - had); } }
 
 /* Star Allies' folders carry one changed script file, read once when the game starts: Whispy's order of attacks. For Deluxe's own Whispy the few changed bytes are put back in memory (both files are the player's own) */
 static u8 *script_new, *script_old, *script_at; static u32 script_n, from_, to_;
@@ -118,10 +122,17 @@ static int veh_at(char *t, uint64_t v) { void *m = 0; char f[300]; if (v < 0x100
 static long veh_(void **ep) { u8 *r = ep[0], *x = ep[1]; static int n; u32 code = *(u32 *)r; if ((code != 0xC0000005u && code != 0xC00000FDu) || n > 12) return 0; char t[80]; uint64_t rip = *(uint64_t *)(r + 16), sp = *(uint64_t *)(x + 152), v, g; if (!veh_at(t, rip)) t[0] = '?', t[1] = 0; n++; api->log("veh: %x at %s, rip %llx, %s %llx, sp %llx\n", code, t, rip, *(uint64_t *)(r + 32) ? "writing" : "reading", *(uint64_t *)(r + 40), sp);
     for (int i = 0, w = 0; i < 1500 && w < 45; i++) if (ReadProcessMemory((void *)-1, (void *)(sp + 8 * (uint64_t)i), &v, 8, &g) && veh_at(t, v)) api->log("veh:   %d %s\n", i, t), w++; return 0; }
 #endif
-static ImportFn orig_bossname, orig_settext; static int naming;
-static void on_bossname(Ctx *c, void *u) { (void)u; naming = 1; orig_bossname(c); naming = 0; }
-static void name_shown(int i, const u16 *base, u16 *d); static const u16 *who_shown(const u16 *s);
-static void on_settext(Ctx *c, void *u) { (void)u; if (!naming && c->x[1]) c->x[1] = (u64)who_shown((const u16 *)c->x[1]); if (naming && name_now >= 0) { static u16 own[NAME_N + 1]; u16 *n = own; const u16 *q = fight[name_now].room ? (const u16 *)c->x[1] : fight[name_now].name;      /* Deluxe's own bosses: the name the game gives, in the player's language */
+enum { PANEL_NAME = 0x7eae20 };
+static int name_kind; static u64 panel_of(int p); static ImportFn orig_bossname, orig_settext; static int naming;
+static int name_nr;      /* the number the bar is asked for: the EX form of the last boss of Star Allies has a second name for his last shape, number 3 */
+static void on_bossname(Ctx *c, void *u) { (void)u; naming = 1; name_nr = (int)c->x[1]; orig_bossname(c); naming = 0; }
+static void name_shown(int i, const u16 *base, u16 *d); static const u16 *who_shown(const u16 *s, u32 from, u64 panel);
+static void on_settext(Ctx *c, void *u) { (void)u; 
+#ifdef BOT      /* test only: who writes a name */
+    if (c->x[1]) { const u16 *q = (const u16 *)c->x[1]; if (q[0] == 'K' && q[1] == 'i' && q[2] == 'r') { static struct { u32 at; int n; } seen[24]; int k = 0; while (k < 24 && seen[k].at && seen[k].at != (u32)c->x[30]) k++; if (k < 24 && seen[k].n++ < 3) { seen[k].at = (u32)c->x[30]; u64 panel = panel_of(0); api->log("hub: a name from %x, panel %llx, ", (u32)c->x[30], panel); for (int r = 19; r < 29; r++) if (panel && c->x[r] >= panel - 0x4000 && c->x[r] < panel + 0x4000) api->log("x%d = panel %+d, ", r, (int)(c->x[r] - panel)); api->log("\n"); } } }
+#endif
+    if (!naming && c->x[1]) c->x[1] = (u64)who_shown((const u16 *)c->x[1], (u32)c->x[30], c->x[19] - 16); if (naming && name_now >= 0) { static u16 own[NAME_N + 1]; u16 *n = own; const u16 *q = fight[name_now].room ? (const u16 *)c->x[1] : fight[name_now].name;      /* Deluxe's own bosses: the name the game gives, in the player's language */
+    static const u16 soul[] = u"Void Soul"; if (chosen_mod == M_VOID_EX && name_nr == 3) q = soul;
     if (!q) { orig_settext(c); return; } name_shown(name_now, q, own);
 #ifdef BOT
     { char t[NAME_N + 1]; int k = 0; for (; k < NAME_N && n[k]; k++) t[k] = n[k] < 127 ? (char)n[k] : '*'; t[k] = 0; api->log("hub: bot: fight %d room %d is called %s\n", name_now, room_for(name_now), t); }
@@ -142,12 +153,14 @@ static int dl_loaded[MODS]; static void choose(int i) { int b = i >= 0 ? fight[i
     put_on();
 #endif
    
-    int old = OLD_KIRBY(0), m = i >= 0 ? BOSS[b].mod : -1, k = worn(1), f = k == MASK_WADDLE_DEE || k == MASK_STAFF_DEE ? 1 : k == MASK_BONKERS ? 2 : 0; int walk = !old ? -1 : worn(0) == MASK_KIRBY_YELLOW ? M_WALK2 : worn(0) == MASK_KIRBY_BLUE ? M_WALK3 : M_WALK, with = OLD_IN_STAR && m >= 0 && m <= M_SA ? walk : -1; if (old && m == -1) m = walk; if (old && m == M_DREAM) m = M_DREAM2; if (old && m == M_DL2) m = M_DL2K; if (old && m == M_ADV) m = M_ADV2;
+    int old = OLD_KIRBY(0), m = i >= 0 ? BOSS[b].mod : -1, k = worn(1), f = k == MASK_WADDLE_DEE || k == MASK_STAFF_DEE ? 1 : k == MASK_BONKERS ? 2 : 0; int walk = !old ? -1 : worn(0) == MASK_KIRBY_YELLOW ? M_WALK2 : worn(0) == MASK_KIRBY_BLUE ? M_WALK3 : M_WALK, with = -1; if (old) {      /* the one who was picked plays everywhere: in his own game it is the original with its own Kirby, in every other fight his walk goes along beside the fight, in the place where Deluxe's Kirby would play */
+        if (m == -1) m = walk; else if (m == M_DREAM && walk == M_WALK) m = M_DREAM2; else if (m == M_DL2 && walk == M_WALK2) m = M_DL2K; else if (m == M_ADV && walk == M_WALK3) m = M_ADV2; else if (OLD_IN_OTHERS && m > M_SA) with = walk; else if (OLD_IN_STAR && m <= M_SA) with = walk; else if (m == M_DREAM) m = M_DREAM2; else if (m == M_DL2) m = M_DL2K; else if (m == M_ADV) m = M_ADV2; }
     if (f != friend_now && m >= 0 && m <= M_SA) { friend_now = f; if (f || !starter_friend) { set_env("SA_FRIEND", f == 1 ? "dee" : f == 2 ? "joe" : "0"); for (int i = 0; i <= M_SA; i++) if (new_options[i]) new_options[i](); } api->log("hub: player two is %s\n", f == 1 ? "Parasol Waddle Dee" : f == 2 ? "Knuckle Joe" : "as chosen at the start"); }
-    if (i == chosen && m == chosen_mod && with == also) return; chosen = i; also = with; name_for(i);
+    if (i == chosen && m == chosen_mod && with == also) return; int also_was = also; chosen = i; also = with; set_env("OLD_HELD", with >= 0 && m <= M_SA ? "1" : 0); name_for(i);
     if (m == M_DL2 || m == M_DL2K) { int q = fight[i].dl1; if (dl_loaded[m] != q && new_options[m]) { char d[3] = {(char)(q > 9 ? '0' + q / 10 : '0' + q), (char)(q > 9 ? '0' + q % 10 : 0), 0}; set_env("DL2_BOSS", d); set_env("DL2_KIRBY", MOD[m].val); new_options[m](); set_env("DL2_KIRBY", "0"); dl_loaded[m] = q; } }
     if (m == M_ADV || m == M_ADV2) { int n = fight[i].dl1, q = n * 2 + fight[i].extra; if (dl_loaded[m] != q && new_options[m]) { char d[3] = {(char)('0' + n / 10), (char)('0' + n % 10), 0}; set_env("ADV_BOSS", d); set_env("ADV_EXTRA", fight[i].extra ? "1" : "0"); set_env("ADV_KIRBY", MOD[m].val); new_options[m](); set_env("ADV_KIRBY", "0"); dl_loaded[m] = q; } }      /* the starter begins with number 0, no extra */
     if (m == M_DREAM || m == M_DREAM2) { int q = fight[i].dl1 * 2 + fight[i].extra; if (dl_loaded[m] != q && new_options[m]) { char d[2] = {(char)('0' + fight[i].dl1), 0}; set_env("DL1_BOSS", d); set_env("DL1_EXTRA", fight[i].extra ? "1" : "0"); set_env("DL1_KIRBY", MOD[m].val); new_options[m](); set_env("DL1_KIRBY", "0"); dl_loaded[m] = q; } }
+    if (chosen_mod >= 0 && chosen_mod != m && star_leave[chosen_mod]) star_leave[chosen_mod](leave_with); if (also_was >= 0 && also_was != with && star_leave[also_was]) star_leave[also_was](leave_with);
     chosen_mod = m; for (int i = 0; i < MODS; i++) if (i != m) folder(i, 0); if (m >= 0) folder(m, 1);
     api->log("hub: %s %s%s%s, player one is %s%s\n", i >= 0 ? "the next boss is" : "no boss for now", i >= 0 ? BOSS[b].name : "", i >= 0 && m >= M_DREAM ? ", number " : "", i >= 0 && m >= M_DREAM ? (char[2]){NUMBER(fight[i].dl1), 0} : "", old && (m == M_WALK || m == M_WALK2 || m == M_WALK3 || m == M_DREAM2 || m == M_DL2K || m == M_ADV2 || also >= 0) ? "the original Kirby" : "Deluxe's Kirby", m >= 0 && !there[m] ? " (its mod is not there)" : ""); }
 
@@ -181,12 +194,12 @@ static void on_create(Ctx *c, void *user) { u64 door = c->x[0]; (void)user;
     making = in_ship(c->x[2]); making_room = c->x[2]; orig_create(c); making = 0; if (redirect(door) && !run_wanted()) choose(boss_now); }
 #ifdef BOT      /* test only: to the clerk (BOT 1), some presses there, then out of the exit door */
 static u64 bot_door; static float bot_x, bot_y; static int window_open, talk_done, bot_in;
-static void bot_(u64 *b, int32_t *stick) { static const u64 keys[] = {BOT_KEYS}; static int in, t, at, done, away, told; t++; *b = 0; stick[0] = stick[1] = 0; if (!bot_door && !window_open) { if (++away > 200 && t % 90 < 4) *b = 1; return; } if (away > 3000) done = at = 0; away = 0; bot_door = 0;
-    static float x, gx; x = bot_x; gx = wear[0] < 0 && !done ? CLERK_X / 16.f : 42.5f; if (window_open && !done && !talk_done) goto window;
+static void bot_(u64 *b, int32_t *stick) { static const u64 keys[] = {BOT_KEYS}; static int in, t, at, done, away, told, talks; if (!talks) { char w[4]; talks = GetEnvironmentVariableA("HUB_TALKS", w, 4) == 1 ? w[0] - '0' : 1; } t++; *b = 0; stick[0] = stick[1] = 0; if (!bot_door && !window_open) { if (++away > 200 && t % 90 < 4) *b = 1; return; } if (away > 3000) done = at = 0; away = 0; bot_door = 0;
+    static float x, gx; x = bot_x; gx = wear[0] < 0 && done < talks ? CLERK_X / 16.f : 42.5f; if (window_open && done < talks && !talk_done) goto window;
     if (t > told + 60) told = t, api->log("hub: bot at %d %d, to %d, masks %d %d, step %d\n", (int)(x * 100), (int)(bot_y * 100), (int)(gx * 100), worn(0), worn(1), at);
     if (!at && (x < gx - .4f || x > gx + .4f)) { *b = x < gx ? 0x4000 : 0x1000; return; }
-    if (done || wear[0] >= 0) { if (t % 20 < 3) *b = 0x2000; return; }
-    at++; if (talk_done) { done = 1; at = talk_done = window_open = in = 0; return; }
+    if (done >= talks || wear[0] >= 0) { if (t % 20 < 3) *b = 0x2000; return; }
+    at++; if (talk_done) { done++; at = talk_done = window_open = in = 0; return; }
     if (at < 80) { if (at >= 40 && at < 44) *b = 0x2000; return; }
     if (!window_open) { if (at % 40 < 4) *b = 1; return; }      /* through the talk */
     window: in++; bot_in = in; int k = in / 40 - 14; if (k < 0) return; if (in % 40 < 4) *b = k < (int)(sizeof keys / 8) ? keys[k] : k % 3 ? 1 : 2; if (*b >= 0x1000) stick[0] = *b == 0x4000 ? 32000 : *b == 0x1000 ? -32000 : 0, stick[1] = *b == 0x8000 ? -32000 : *b == 0x2000 ? 32000 : 0; }
@@ -225,7 +238,7 @@ static int bot_run(Ctx *c, u64 *b, int32_t *stick) { static int t, was, won; sta
     if (!room_at) { *b = t % 100 < 6; stick[0] = stick[1] = 0; return 1; }      /* no stage, as in the results: A now and then */
     { u64 hm = PEEK(room_at + 384, u64), h = hm && PEEK(hm + 312, int32_t) > 0 ? PEEK(hm + 320, u64) : 0, l = h ? PEEK(h + 264, u64) : 0; if (l && t % 150 == 0 && !in_fight() && room_now != SHIP_ALL) api->log("hub: bot: Kirby at %d %d\n", (int)(PEEK(l + 32, float) * 100), (int)(PEEK(l + 36, float) * 100)); }
     if (room_now >= 399 && room_now < 451 && room_now != SHIP_ALL && !in_fight() && (room_now < 401 || (room_now > 413 && room_now < 417))) { static int n, up; *b = 0; stick[0] = stick[1] = 0; static int rest = -1; if (rest < 0) { char w[8]; rest = GetEnvironmentVariableA("HUB_REST", w, 8) - 1 < 4 ? 0 : 120; if (!rest) for (int i = 0; w[i]; i++) rest = rest * 10 + w[i] - '0'; } if (t < rest) { n = up = 0; if (rest > 900 && t > 200) { int left = t < 200 + (rest - 200) / 2; *b = left ? 0x1000 : 0x4000; stick[0] = left ? -32000 : 32000; if (t % 90 < 20) *b |= 1; } return 1; } u64 hm = PEEK(room_at + 384, u64), h = hm && PEEK(hm + 312, int32_t) > 0 ? PEEK(hm + 320, u64) : 0, l = h ? PEEK(h + 264, u64) : 0; if (!l) return 1; float x = PEEK(l + 32, float), y = PEEK(l + 36, float);      /* the door stands on a ledge in the middle, at 13.5, 8 */
-        (void)n; if (up) { up--; if (up > 20 && up < 28) *b = 0x2000, stick[1] = 32000; return 1; } if (x < 13.3f || x > 13.7f) *b = x < 13.5f ? 0x4000 : 0x1000, stick[0] = x < 13.5f ? 20000 : -20000; else if (OLD_KIRBY(0) && room_now != 416) { static float was_y; int still = y - was_y < .001f && was_y - y < .001f; was_y = y; if (y > 7.9f && y < 8.1f && still) up = 60; else if (y < 8.3f) *b = 0x2000, stick[1] = 32000; else *b = t % 20 < 4 ? 2 : 0; /* the original flies up with Up and lets the air out above the ledge */ } else if (y > 7.9f && y < 8.1f) up = 60; else if (room_now == 416) { int q = t % 900; if (OLD_KIRBY(0)) *b = q < 700 ? 0x2000 : 0, stick[1] = q < 700 ? 32000 : 0; else *b = q >= 600 && q < 640 ? 0x800 : t % 24 < 8; if (t % 300 == 150) api->log("hub: bot: up to the star: %d %d, ability %d\n", (int)(x * 100), (int)(y * 100), PEEK(h + 544, u64) ? PEEK(PEEK(h + 544, u64) + 48, int32_t) : -1); } /* no door: a star high up, he floats there */ else if (t % 120 < 40) *b = 1; return 1; }
+        (void)n; if (up) { up--; if (up > 20 && up < 28) *b = 0x2000, stick[1] = 32000; return 1; } if (x < 13.3f || x > 13.7f) *b = x < 13.5f ? 0x4000 : 0x1000, stick[0] = x < 13.5f ? 20000 : -20000; else if (OLD_KIRBY(0) && room_now != 416) { static float was_y; int still = y - was_y < .001f && was_y - y < .001f; was_y = y; if (y > 7.9f && y < 8.1f && still) up = 60; else if (y < 8.3f) *b = t % 50 < 44 ? 0x2000 : 0, stick[1] = t % 50 < 44 ? 32000 : 0; else *b = t % 20 < 4 ? 2 : 0; /* the original flies up with Up and lets the air out above the ledge */ } else if (y > 7.9f && y < 8.1f) up = 60; else if (room_now == 416) { int q = t % 900; if (OLD_KIRBY(0)) *b = q < 700 && t % 50 < 44 ? 0x2000 : 0, stick[1] = q < 700 && t % 50 < 44 ? 32000 : 0; else *b = q >= 600 && q < 640 ? 0x800 : t % 24 < 8; if (t % 300 == 150) api->log("hub: bot: up to the star: %d %d, ability %d\n", (int)(x * 100), (int)(y * 100), PEEK(h + 544, u64) ? PEEK(PEEK(h + 544, u64) + 48, int32_t) : -1); } /* no door: a star high up, he floats there */ else if (t % 120 < 40) *b = 1; return 1; }
     if (in_fight() && fight[chosen].hub != 0) { static int soon = -1; if (soon < 0) { char w[8]; soon = 0; if (GetEnvironmentVariableA("HUB_SOON", w, 8) - 1 < 4) for (int i = 0; w[i]; i++) soon = soon * 10 + w[i] - '0'; } if (soon && t > soon && !won) won = win_now = 1, api->log("hub: bot: fight %d counts as won early\n", chosen); }
     if (in_fight() && blow) { *b = 0; stick[0] = stick[1] = 0; if (fight[chosen].hub == 0) { static int slow = -1; if (slow < 0) { char w[8]; slow = GetEnvironmentVariableA("HUB_SLOW", w, 8) - 1 < 4 ? 0 : 60 * 100; if (!slow) for (int i = 0; w[i]; i++) slow = slow * 10 + w[i] - '0'; }      /* Deluxe's own fall by a real blow only: there and back again with the sword, a jump now and then */
         u64 hm = PEEK(room_at + 384, u64), k = hm && PEEK(hm + 312, int32_t) > 0 ? PEEK(hm + 320, u64) : 0, l = k ? PEEK(k + 264, u64) : 0; int32_t *hp = 0;
@@ -245,10 +258,16 @@ static int bot_menu(u64 *b, int32_t *stick) { static char k[200]; static int hav
     u64 hm = PEEK(room_at + 384, u64), h = hm && PEEK(hm + 312, int32_t) > 0 ? PEEK(hm + 320, u64) : 0, l = h ? PEEK(h + 264, u64) : 0, g = PEEK(room_at + 296, u64), m = g ? PEEK(g + 768, u64) : 0; m = m && PEEK(m, u8) ? PEEK(m + 24, u64) : 0; if (!l) return 1; float x = PEEK(l + 32, float), to = m ? PEEK(m + 8, float) : 48; if (t % 120 == 1) api->log("hub: bot: at %d, Magolor at %d\n", (int)(x * 100), m ? (int)(to * 100) : -1);
     if (t < 240) return 1; float side = t / 600 % 2 ? 1.6f : -1.6f; to += side; if (x < to - .4f) *b = 0x4000, stick[0] = 20000; else if (x > to + .4f) *b = 0x1000, stick[0] = -20000; else if (t % 60 < 5) *b = 0x2000, stick[1] = 32000; if (t > 3000) done = 1, api->log("hub: bot: no menu came\n"); return 1; }
 #endif
+/* for the log, in the rest rooms, every five seconds: where Kirby is, who leads him, what the camera shows. Somebody once stood there with the picture zoomed in and could do nothing, and the log did not say why */
+static void rest_log(u64 st) { static int t, n; static u64 at; if (room_now <= 413 || room_now >= 417 || !room_at) return; if (at != room_at) at = room_at, t = 0; if (++t % 300 || n >= 400) return; n++;
+    u64 hm = PEEK(room_at + 384, u64), h = hm && PEEK(hm + 312, int32_t) > 0 ? PEEK(hm + 320, u64) : 0, l = h ? PEEK(h + 264, u64) : 0, s = h ? PEEK(h + 576, u64) : 0, q = PEEK(room_at + 144, u64), k = q ? PEEK(q + 24, u64) : 0, m = q ? PEEK(q + 16, u64) : 0; if (!l || !s || !k || !m) return;
+    api->log("hub: rest room %d, %d s: Kirby at %d %d, buttons %x, led %d, no controls %d; camera %d %d to %d %d, held at %d %d, flag %d\n", room_now, t / 60, (int)(PEEK(l + 32, float) * 100), (int)(PEEK(l + 36, float) * 100), (int)PEEK(st + 8, u64), PEEK(s + 53, u8), PEEK(h + 400, u64) ? PEEK(PEEK(h + 400, u64) + 356, u8) : -1,
+        (int)(PEEK(m + 16, float) * 100), (int)(PEEK(m + 20, float) * 100), (int)(PEEK(m + 24, float) * 100), (int)(PEEK(m + 28, float) * 100), (int)(PEEK(k + 32, float) * 100), (int)(PEEK(k + 36, float) * 100), PEEK(k + 2462, u8)); }
 static void on_pad(Ctx *c, void *user) {
     uint64_t st = c->x[0]; int who = *(int32_t *)c->x[1];
     (void)user;
     orig_pad(c);
+    if (begun && who == 0) rest_log(st);
 #ifdef FACE_LOG
     if (who == 0) face_log();
 #endif
@@ -268,7 +287,11 @@ static void on_pad(Ctx *c, void *user) {
 #endif
 }
 
-static void on_update(Ctx *c, void *user) { u64 door = c->x[0]; (void)user; int b = redirect(door);
+/* The character changes in the ship itself: the clerk's last step (CLERK_OVER, his talk is over) says that a mask may have been picked; the next frame of the ship then changes to the one who plays now */
+#define CLERK_OVER 0x710077f028ull
+static ImportFn orig_clerk; static int clerk_done; static void on_clerk(Ctx *c, void *u) { (void)u; orig_clerk(c); clerk_done = 1; }
+static void face_again(Ctx *c); static void ship_character(Ctx *c) { static int was = -1; if (chosen != -1 || !clerk_done) { was = worn(0); return; } clerk_done = 0; if (worn(0) == was) return; was = worn(0); leave_with = c; choose(-1); leave_with = 0; face_again(c); api->log("hub: another character in the ship: mask %d\n", was); }
+static void on_update(Ctx *c, void *user) { u64 door = c->x[0]; (void)user; int b = redirect(door); if (in_ship(PEEK(door, u64)) && !in_run) ship_character(c);
 #ifdef BOT
     if (in_ship(PEEK(door, u64))) { u64 hm = PEEK(PEEK(door, u64) + 384, u64), h = hm && PEEK(hm + 312, int32_t) > 0 ? PEEK(hm + 320, u64) : 0, l = h ? PEEK(h + 264, u64) : 0; if (l) { bot_door = door; bot_x = PEEK(l + 32, float); bot_y = PEEK(l + 36, float); } }
 #endif
@@ -282,6 +305,7 @@ static void on_begin(Ctx *c, void *user) {
     if (p[0] >= OUT_FIRST && p[0] < OUT_LAST) sign_up = 1;
     if (!begun || (p[0] >= OUT_FIRST && p[0] < OUT_LAST) || (p[0] >= SHIP_INSIDE && p[0] < SHIP_ALL)) p[0] = SHIP_ALL;      /* the first one always: a new save's story would begin elsewhere */
     begun = 1;
+    if (p[0] == SHIP_ALL && !in_run && save_at) choose(-1);      /* who was picked the last time plays from the start on */
     orig_begin(c);
 }
 
@@ -306,7 +330,16 @@ static const struct { const char *name; u8 mask, players, star, part, part2; } C
     [C_1992] = {"SgKirby1992", MASK_KIRBY_GREEN, 1, 0, M_WALK, M_DREAM2}, [C_1993] = {"SgKirby1993", MASK_KIRBY_BLUE, 1, 0, M_WALK3, M_ADV2}, [C_1995] = {"SgKirby1995", MASK_KIRBY_YELLOW, 1, 0, M_WALK2, M_DL2K},
     [C_DEE] = {"SgWaddleDee", MASK_WADDLE_DEE, 2, 1, M_ALLIES, M_YGGY}, [C_DEE2] = {"SgWaddleDee", MASK_STAFF_DEE, 2, 1, M_ALLIES, M_YGGY}, [C_JOE] = {"SgKnuckleJoe", MASK_BONKERS, 2, 1, M_ALLIES, M_YGGY}};
 static ImportFn orig_face_panel; static u64 face_of[4];
+/* the game puts a face up with FACE_SET(face, kind) and the name with NAME_SET(display + 16, kind), always both (0xfa8d70). Another character in the same room: both once more */
+#define FACE_SET 0x71007ebd94ull
+#define NAME_SET 0x71007ead04ull
+static ImportFn orig_faceset, orig_nameset; static u64 face_args[4][3];
+static void on_faceset(Ctx *c, void *u) { (void)u; for (int p = 0; p < 4; p++) if (face_of[p] && face_of[p] == c->x[0]) for (int i = 0; i < 3; i++) face_args[p][i] = c->x[1 + i]; orig_faceset(c); }
+static void on_nameset(Ctx *c, void *u) { (void)u; name_kind = (int)(u32)c->x[1]; orig_nameset(c); }
+static void face_again(Ctx *c) { u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; for (int p = 0; p < 1; p++) { u64 d = face_of[p] ? face_of[p] - PANEL_FACE : 0; if (!d || PEEK(d + PANEL_PLAYER, int32_t) != p) continue; c->x[0] = face_of[p]; for (int i = 0; i < 3; i++) c->x[1 + i] = face_args[p][i]; orig_faceset(c);
+    name_kind = (int)(u32)face_args[p][0]; c->x[0] = d + 16; c->x[1] = face_args[p][0]; orig_nameset(c); } for (int i = 0; i < 31; i++) c->x[i] = keep[i]; }
 static void on_face_panel(Ctx *c, void *user) { (void)user; int32_t n = c->x[0] ? PEEK(c->x[0] + PANEL_PLAYER, int32_t) : -1; if (n >= 0 && n < 4) face_of[n] = c->x[0] + PANEL_FACE; orig_face_panel(c); }
+static u64 panel_of(int p) { return face_of[p] ? face_of[p] - PANEL_FACE : 0; }
 static int face_for(int p) { int k = worn(p), f = 0;
 #ifdef BOT      /* test only: HUB_FACES=<a digit for each player>: the character's number in the list above */
     { char w[8]; if (GetEnvironmentVariableA("HUB_FACES", w, 8) > (u32)p) return w[p] > '0' && w[p] < '0' + CHARACTERS ? w[p] - '0' : 0; }
@@ -370,7 +403,7 @@ static void on_setup(Ctx *c, void *user) {
 #define RUN_FRESH 0x71010dcc48ull     /* sets the Arena's sequence up for a run from the start: players, list, time */
 enum { PLAYERS = 1016, PLAYERS_N = 648 /* in a stage's recipe: who plays, health, ability */, PLAYER = 92, JOINED = 2100, LIST = 2172, STEP = 4172, LIST_END = 34, STEP_FIGHT = 3, MODE_ARENA = 3, MODE_TRUE = 4, LIST_MAX = 21 };
 static const u64 STORY_NEXT[] = {0x71010f6408ull, 0x71010ebf0cull, 0x71010e9328ull, 0x71010f0788ull}; enum { STORIES = 4 };      /* what a sequence has next: 1 another sequence, 2 a scene, 0 nothing more */
-static ImportFn orig_what, orig_fresh; static u8 from_ship[PLAYERS_N]; static int started; static ImportFn orig_root, orig_rootdone, orig_run, orig_rundone, orig_list, orig_story[STORIES]; static int leaving, in_run, order[FIGHTS], run_n; static int32_t story_kept[15]; static int story_known; static u32 dice;
+static ImportFn orig_what, orig_fresh; static u8 from_ship[PLAYERS_N]; static int started; static ImportFn orig_root, orig_rootdone, orig_run, orig_rundone, orig_list, orig_story[STORIES]; static int leaving, order[FIGHTS], run_n; static int32_t story_kept[15]; static int story_known; static u32 dice;
 #ifndef BOT
 static ImportFn orig_over;
 #endif
@@ -387,7 +420,8 @@ static void on_root(Ctx *c, void *u) { u64 t = c->x[0]; (void)u; int32_t *w = (i
 static void on_rootdone(Ctx *c, void *u) { u64 t = c->x[0]; (void)u; orig_rootdone(c); if (leaving || in_run) PEEK(t + 8, int32_t) = 3; }      /* straight to the next sequence, not to the menu of the modes */
 #include "rush_menu.h"
 static void name_shown(int i, const u16 *base, u16 *d) { boss_title(i, base, d, NAME_N + 1); }
-static const u16 *who_shown(const u16 *s) { return *s == 'K' ? who_title(s) : s; }
+/* the player display's name: NAME_SET(display + 16, kind) writes it at PANEL_NAME; kind 0 and 35 to 38 are the characters, the others the names of abilities */
+static const u16 *who_shown(const u16 *s, u32 from, u64 panel) { if (from == PANEL_NAME) { if (name_kind && (name_kind < 35 || name_kind > 38)) return s; int p = panel ? PEEK(panel + PANEL_PLAYER, int32_t) : -1, f = p >= 0 && p < 4 ? face_for(p) : 0; const u16 *n = f || (!name_kind && p >= 0 && p < 4) ? panel_name(p, f, s) : s; static int said; if (n != s && said++ < 40) { char t[49]; int i = 0; for (; i < 48 && n[i]; i++) t[i] = n[i] < 127 ? (char)n[i] : '*'; t[i] = 0; api->log("hub: player %d is called %s\n", p + 1, t); } return n; } return *s == 'K' ? who_title(s) : s; }
 /* The game's list has room for LIST_MAX fights. A longer run shows it a part of itself: the place in the game's list is always the first at the start, the last at the end */
 static int run_at, pick[2 * LIST_MAX];
 static void list_window(int32_t *l) { int off = run_n > LIST_MAX ? run_at - LIST_MAX / 2 : 0; if (off > run_n - LIST_MAX) off = run_n - LIST_MAX; if (off < 0) off = 0; int n = run_n < LIST_MAX ? run_n : LIST_MAX; l[0] = n; l[1] = run_at - off;
@@ -477,7 +511,7 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
 #ifdef HUB_VEH
     { void *k = LoadLibraryA("kernel32.dll"); GetModuleHandleExA = (int (*)(u32, const char *, void **))GetProcAddress(k, "GetModuleHandleExA"); GetModuleFileNameA = (u32 (*)(void *, char *, u32))GetProcAddress(k, "GetModuleFileNameA"); ((void *(*)(u32, void *))GetProcAddress(k, "AddVectoredExceptionHandler"))(1, veh_); }
 #endif
-    load_all(); script_start(); if (script_new && (!a->hook(SCRIPTS_IN, on_scripts_in, 0, &orig_scripts_in) || !a->hook(SCRIPTS_NEED, on_scripts_need, 0, &orig_scripts_need))) a->log("hub: the script file cannot be followed\n"); run_start(a); menu_start(a);
+    a->hook(0x7100878208ull, on_addlist, 0, &orig_addlist); load_all(); script_start(); if (script_new && (!a->hook(SCRIPTS_IN, on_scripts_in, 0, &orig_scripts_in) || !a->hook(SCRIPTS_NEED, on_scripts_need, 0, &orig_scripts_need))) a->log("hub: the script file cannot be followed\n"); run_start(a); menu_start(a);
 #ifdef BOT
     a->hook(0x71010255acull, on_scene, 0, &orig_scene);
     for (int i = 0; i < SPIES; i++) a->hook(0x7100000000ull + SPY[i].at, spy, (void *)(u64)i, &spy_orig[i]);
@@ -488,6 +522,8 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     h2 = a->hook(DOOR_UPDATE, on_update, 0, &orig_update);
     h3 = a->hook(STAGE_BEGIN, on_begin, 0, &orig_begin);
     h4 = a->hook(MAP_STEP, on_map, 0, &orig_map);
+    if (!a->hook(CLERK_OVER, on_clerk, 0, &orig_clerk)) a->log("hub: the clerk's hook failed\n");
+    if (!a->hook(FACE_SET, on_faceset, 0, &orig_faceset) || !a->hook(NAME_SET, on_nameset, 0, &orig_nameset)) a->log("hub: the display's hooks failed\n");
     if (!a->hook(FACE_PANEL, on_face_panel, 0, &orig_face_panel)) a->log("hub: face hook failed\n");
     if (!a->hook(SCREEN_SETUP, on_setup, 0, &orig_setup) || !a->hook(PLAY_ANIM, on_play, 0, &orig_play)) a->log("hub: sign hooks failed\n");
     a->log("hub: hooks %d %d %d %d (0 = failed)\n", h1, h2, h3, h4);

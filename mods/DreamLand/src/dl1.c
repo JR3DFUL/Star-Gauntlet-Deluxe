@@ -21,7 +21,7 @@ static void call_keep(GB *g,int bank,u16 a,u32 max){ u8 r[8]; int i; for(i=0;i<8
 /* the outside player's hits, done at the start of the original's own collision pass (bank 5 is in, D02C says so) */
 static void outside_work(Dl1 *d,GB *g){
   int s;
-  if(d->hits){ int n=d->hits; d->hits=0; s=boss_slot(g); if(d->hit_at&&touchable(g,d->hit_at)&&(props(g,d->hit_at)[5]&8)) s=d->hit_at; d->hit_at=0;
+  if(d->hits){ int n=d->hits; d->hits=0; s=d->hit_at?(d->hit_at<16&&touchable(g,d->hit_at)&&(props(g,d->hit_at)[5]&8)?d->hit_at:0):boss_slot(g); d->hit_at=0;      /* struck while the original lets nothing touch him: nothing, and it does not fall on the other one of two */
     if(s){ u8 r[8]; int i; for(i=0;i<8;i++) r[i]=g->r[i];
       if(d->boss) while(--n>0&&W(0xD39A+s)>1&&W(0xD093)){ W(0xD410)=0; W(0xD411)=0x0F; g->r[0]=0; g->r[1]=(u8)s; gb_call(g,-1,0x448A,60000); }
       else while(--n>0&&W(0xD39A+s)>1){ W(0xD39A+s)--; if(W(0xD093)>1) W(0xD093)--; }        /* more than one star's worth */
@@ -258,6 +258,7 @@ int dl1_give(Dl1 *d,int power){ GB *g=&d->gb; int s; if(power<0||power>=DL1_POWE
   for(s=1;s<13&&W(0xD160+s);s++) {} if(s==13) return 0; d->give=power+1; d->give_wait=0; return 1; }
 int dl1_power(const Dl1 *d){ return power_of(d->gb.wram+0x1000,d->gb.hram); }
 int dl1_power_left(const Dl1 *d){ return power_left_of(d->gb.wram+0x1000,d->gb.hram); }
+void dl1_place(const Dl1 *d,s32 *x,s32 *y){ const GB *g=&d->gb; *x=W(0xD05C)*256; *y=(W(0xD05D)+DL1_ARENA_Y)*256; }
 void dl1_outside(Dl1 *d,int on,s32 x,s32 y){ d->outside=on; d->ox=x; d->oy=y; }
 int dl1_hit_boss(Dl1 *d,int power){ if(power<1||d->fight!=DL1_F_RUN||!boss_slot(&d->gb)) return 0; d->hits=power; return 1; }
 int dl1_hit_slot(Dl1 *d,int slot,int power){ if(!dl1_hit_boss(d,power)) return 0; d->hit_at=slot; return 1; }

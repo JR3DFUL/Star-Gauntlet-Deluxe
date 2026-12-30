@@ -32,21 +32,26 @@ static void body(Ctx *c) {      /* Chara.ObjColl.clearBodyColl, addBodyColl(node
         f32 r = (f32)b->hw / 4096.f; static f32 from[2], to[2]; from[0] = to[0] = 0; from[1] = (f32)b->hh / 4096.f - r; to[1] = W.ground - whispy->pos.y + r; callf(c, f_clear, 1, (u64[]){cl}); callf(c, f_body, 5, (u64[]){cl, 0, fl(r), P(from), P(to)}); api->log("dl1: %d his body: radius %d, from %d to %d round %d %d\n", frames_, m_(r), m_(from[1]), m_(to[1]), m_(whispy->pos.x), m_(whispy->pos.y)); }
     call(c, F_HITONLY, 1, (u64[]){cl}); }
 /* whether a blow was a spat star or thing: his mouth has just been emptied, he carries no ability, and it is a blow of a star's size (52 of 315; a kick or a flame has 6 to 22) */
-static int spat, mouth_was; static int mouth_now(void) { u64 h = hero_(), m = h ? peek(h + 528) : 0; return m ? (int)peek(m + 40) : 0; }
+static int spat, mouth_was_[4]; static int mouth_now(void) { u64 h = hero_(), m = h ? peek(h + 528) : 0; return m ? (int)peek(m + 40) : 0; }
 static int ability_now(void) { u64 h = hero_(), a = h ? peek(h + 544) : 0; return a ? (int)peek(a + 48) : 0; }
 /* a blow of so many of Deluxe's points on the boss in that slot (0 = the only one), as hits for the original */
+static int blow_at, blow_n, blow_hp, blow_sum[3]; static int left_(void) { return dl_boss_at ? dl.gb.wram[0x139A + dl_boss_at] : 0; }      /* his own count of the hits still to come (D39A); the bar goes down with every one, at Kabula with every fifth */
 static void blow(int cut, int slot) {
     u32 *h = AT(the_boss, 1032, u32 *); if (!h || cut <= 0) return; if (dv.fight != DL1_F_RUN) { api->log("dl1: %d a blow of %d does not count now (state %d)\n", frames_, cut, dv.fight); return; }
-    f32 bar = (f32)h[1] / THE.hits; int star = spat && frames_ - spat < 120 && (slot || cut * 9 >= (int)h[1]) && !ability_now(), hits = 0; if (star) hits = 1, spat = 0; else { dl_part += (f32)cut / bar; while (dl_part >= 1) dl_part -= 1, hits++; }
-    if (hits && !dl1_hit_slot(&dl, slot, hits)) { if (!star) dl_part += (f32)hits; hits = 0; } api->log("dl1: %d %s of %d (one hit is %d): %d hit%s for the original, %d of the next collected, his health %d\n", frames_, star ? "a star" : "a blow", cut, m_(bar), hits, hits == 1 ? "" : "s", m_(dl_part), dv.boss_health); }
+    /* a star of Deluxe's (52 of its points, a weak one 40) is a star of the original's, one hit, whatever health the hub gives him; everything else by the same measure. Kabula is fought with puffs of air in the original, one hit each: there a puff of Deluxe's (12) is one */
+    f32 one = THE.flying ? 12 : 52; int star = spat && frames_ - spat < 120 && cut >= 30 && !ability_now(), n; if (star) n = 1, spat = 0; else { dl_part += (f32)cut / one + .0001f; n = (int)dl_part; dl_part -= (f32)n; }
+    if (n) { if (!dl1_hit_slot(&dl, slot, n)) blow_sum[1]++; else blow_at = frames_, blow_n = n, blow_hp = left_(); } api->log("dl1: %d %s of %d (one hit is %d): %d hit%s for the original, %d of the next collected, his health %d\n", frames_, star ? "a star" : "a blow", cut, m_(one), n, n == 1 ? "" : "s", m_(dl_part), dv.boss_health); }
+/* whether the original took it: some of the time nothing can touch him (5:45B0) */
+static void blow_told(void) { if (!blow_n) return; int took = dl_events & (DL1_E_BOSS_HURT | DL1_E_BOSS_DEAD) || left_() != blow_hp; if (!took && frames_ - blow_at < 5) return; blow_sum[took ? 0 : 1]++; blow_sum[2] += took ? blow_n : 0; api->log("dl1: %d that blow of %d %s, health %d -> %d; so far %d took, %d did nothing, %d hits\n", frames_, blow_n, took ? "took" : "does nothing in the original now", blow_hp, left_(), blow_sum[0], blow_sum[1], blow_sum[2]); blow_n = 0; }
 static void health(Ctx *c) {
-    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_, m = mouth_now(); struck_ = 0; if (m < mouth_was && !ability_now()) { spat = frames_; static int n; if (n++ < 100) api->log("dl1: %d his mouth is empty again (%d)\n", frames_, mouth_was); } mouth_was = m;
+    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_; struck_ = 0; for (who = 0; who < nhero; who++) { int m = mouth_now(), was = mouth_was_[who]; if (m < was && !ability_now()) { spat = frames_; static int n; if (n++ < 100) api->log("dl1: %d the mouth of player %d is empty again (%d)\n", frames_, who + 1, was); } mouth_was_[who] = m; } who = 0;
     blow(cut, dl_boss ? dl_boss_at : 0); }
 
 /* ---- Kirby */
 /* what a touch costs: the original's points, of 6, as a share of the health he has here. Deluxe itself takes its own number first; its flinch and its moment of safety stay */
 static void pain(Ctx *c) {
-    if (!lost_[who] || dl_kirby) return; u64 h = hero_(); if (!h) return; Obj *k = ME, *by = struck_by && frames_ - struck_at < 20 ? struck_by : 0; struck_by = 0; if (!by) { api->log("dl1: %d Kirby hurt for %d by nothing of the original\n", frames_, lost_[who]); return; }
+    if (!lost_[who] || dl_kirby) return; u64 h = hero_(); if (!h) return; Obj *k = ME, *by = struck_by && frames_ - struck_at < 20 ? struck_by : 0; struck_by = 0; static Obj *last_by; static int last_at; if (!by && nhero > 1 && last_by && last_by->live && frames_ >= last_at && frames_ - last_at < 3) by = last_by;      /* two players in one place: what struck the one has struck the other */
+    if (by) last_by = by, last_at = frames_; if (!by) { api->log("dl1: %d Kirby hurt for %d by nothing of the original\n", frames_, lost_[who]); return; }
     int m = by->atk[0].power, *hp = &AT(AT(h, 592, u64), 0, int), want = (m * k->hp_max + 3) / 6, more = want - lost_[who], slot = slot_of(by); int burst = by->live && (dl_boss ? slot && dl_bursts[slot] : has(by->type, "Apple")) && dl1_take(&dl, slot, 1);      /* an apple bursts on him, a puff flies on: as there */
     api->log("dl1: %d Kirby hurt by %s, %d of 6: %d of %d, %d left%s\n", frames_, by->type + 27, m, want, k->hp_max, *hp - (more > 0 ? more : 0) > 0 ? *hp - (more > 0 ? more : 0) : 0, burst ? ", it bursts" : ""); if (more <= 0 || *hp <= 0) return;
     if (*hp > more) { *hp -= more; k->hp = *hp; bar_(c, h, 0); } else { *hp = 1; call(c, F_HURT, 3, (u64[]){h, 1, 0}); } }
@@ -134,11 +139,20 @@ static void show(Ctx *c) {
 /* ---- the buttons: Minus changes the look; for the original Kirby everything but Plus goes to the original, as long as the fight moves (in the game's menus it is the game's) */
 enum { PAD_A = 1, PAD_B = 2, PAD_PLUS = 0x400, PAD_MINUS = 0x800, PAD_LEFT = 0x1000, PAD_UP = 0x2000, PAD_RIGHT = 0x4000, PAD_DOWN = 0x8000 };
 #ifdef TEST_BOT
+#if TEST_BOT == 9
+#include "dl1_play.c"
+#else
 #include "dl1_bot.c"
 #endif
-static ImportFn orig_pads; static u64 pad_kept;      /* what was held when the fight went on after a pause: not heard before it is let go */
+#endif
+static ImportFn orig_pads; static int unheard_[2]; static u64 pad_kept;      /* what was held when the fight went on after a pause: not heard before it is let go */
 static void pads(Ctx *c, void *u) {
-    (void)u; u64 st = c->x[0]; int id = AT(c->x[1], 0, int); orig_pads(c); if (showing && place_tick && (int)(GetTickCount() - place_tick) > 1500) show_off("the room is not drawn any more"); if (id != 0 && id != 32) return; static int still_; int moves = running && !beaten && GetTickCount() - last_tick < 250; if (!moves) { still_ = 1; dl_buttons = 0;
+    (void)u; u64 st = c->x[0]; int id = AT(c->x[1], 0, int); orig_pads(c); if (showing && place_tick && (int)(GetTickCount() - place_tick) > 1500) show_off("the room is not drawn any more"); 
+#if TEST_BOT == 9      /* test only: the second player's buttons too */
+    if (id > 0 && id < 4) { if (running && !beaten && id < nhero && !dl_kirby && GetTickCount() - last_tick < 250) { pw = who = id; play(st); pw = who = 0; } return; }
+#endif
+    if (id != 0 && id != 32) return; static int still_; int moves = running && !beaten && unheard_[id == 32]++ < 15;      /* a pause: the game asks for the buttons, and the fight makes no step. Not by the clock: a PC that stops for a moment is no pause, what he holds down goes on */
+    if (!moves) { still_ = 1; dl_buttons = 0;
 #ifdef TEST_PAUSE      /* test only: Plus at that frame, and once more three seconds later */
         static int polls; if (running && !beaten && frames_ >= TEST_PAUSE && frames_ < TEST_PAUSE + 60) { if (++polls == 1) api->log("dl1: %d the fight stands still, the original's Kirby %d\n", frames_, dv.health); if (polls == 90) api->log("dl1: paused: picture frames went on %d, look %d, orthographic %d\n", px_no, dl_look, px_omode); if (polls > 180 && polls < 186) AT(st, 8, u64) = PAD_PLUS; }
 #endif
@@ -147,7 +161,11 @@ static void pads(Ctx *c, void *u) {
 #endif
         return; }
 #ifdef TEST_BOT
+#if TEST_BOT == 9
+    play(st);
+#else
     bot(st);
+#endif
 #endif
     u64 b = AT(st, 8, u64); static int lx; if (still_) still_ = 0, pad_kept = b; pad_kept &= b; static u64 was; if (b & ~was & PAD_MINUS && !(pad_kept & PAD_MINUS)) { dl_look = (dl_look + 1) % LOOKS; api->log("dl1: %d look %d\n", frames_, dl_look); } was = b; AT(st, 8, u64) = b & ~(u64)PAD_MINUS; if (!dl_kirby) return;
     int x = AT(st, 16, int), y = AT(st, 20, int), g = 0; (void)lx; u64 n = b & ~pad_kept; if (n & PAD_A) g |= GB_A; if (n & PAD_B) g |= GB_B; if (n & PAD_LEFT || x < -16000) g |= GB_LEFT; if (n & PAD_RIGHT || x > 16000) g |= GB_RIGHT; if (n & PAD_UP || y > 16000) g |= GB_UP; if (n & PAD_DOWN || y < -16000) g |= GB_DOWN;
@@ -172,7 +190,7 @@ static void over(Ctx *c) {
     if (!end) return; W.nev = 1; W.ev[0].what = EV_CLEAR; beaten = 1; u32 *h = AT(the_boss, 1032, u32 *); h[2] = 0; h[6] = 0; h[0] = 0; if (parked) { parked = 0; u64 k = hero_(); if (k) safe_(c, k, 0); } api->log("dl1: %d he is beaten (%s), over to the game\n", frames_, why); call(c, F_OVER, 2, (u64[]){arena_(), 1}); }
 static void planned(void) {
 #ifdef TEST_ALIVE      /* test only: kept healthy up to that frame, so that a long fight can be watched */
-    { u64 h = hero_(); if (h && !dl_kirby && frames_ < TEST_ALIVE) { int *hp = &AT(AT(h, 592, u64), 0, int); if (hp[0] > 0 && hp[0] < hp[1] / 2) { hp[0] = hp[1]; heroes[0].hp = hp[1]; } } }
+    for (who = 0; who < nhero; who++) { u64 h = hero_(); if (h && !dl_kirby && frames_ < TEST_ALIVE) { int *hp = &AT(AT(h, 592, u64), 0, int); if (hp[0] > 0 && hp[0] < hp[1] / 2) { static int n; api->log("play: %d help number %d: health %d of %d filled up again\n", frames_, ++n, hp[0], hp[1]); hp[0] = hp[1]; heroes[who].hp = hp[1]; } } } who = 0;
 #endif
 #ifdef TEST_BLOW      /* test only: small blows of that many points every half second */
     if (frames_ > 200 && frames_ % 30 == 0) { u32 *h = AT(the_boss, 1032, u32 *); h[0] -= TEST_BLOW; }
@@ -191,15 +209,18 @@ static int in_boss; static ImportFn orig_se; static void no_se(Ctx *c, void *u) 
 static ImportFn orig_fx0; static void no_fx(Ctx *c, void *u) { (void)u;
     if (running && the_boss && c->x[0] >= the_boss && c->x[0] < the_boss + 0x2000) { static int n; if (n++ < 12) api->log("dl1: %d effect %d of Deluxe's Whispy left out\n", frames_, (int)(u32)c->x[1]); c->x[0] = 0; return; } orig_fx0(c); }
 /* the ground, flat as the original's, and its platforms: blocks of 16 pixels = 1; collision number 1 carries from above, 2 is solid. In the sky there is no ground, but nobody falls out of the original's picture either */
-static void ground_(void) {
-    int n1 = 0, n2 = 0; if (THE.flying) { pix_solid(dl_left - 12, W.ground - 4, dl_left + 22, W.ground - 1); return; } pix_solid(dl_left - 12, W.ground - 4, dl_left + 22, W.ground); if (!dl_boss) return;
+static void ground_(int walls) {
+    int n1 = 0, n2 = 0; if (!walls) { pix_solid(dl_left - 12, W.ground - 4, dl_left + 22, W.ground - (THE.flying ? 1 : 0)); return; } if (THE.flying || !dl_boss) return;
     for (int y = 0; y < 7; y++) for (int x = 0; x < 10; x++) { int s = dv.solid[DL1_ARENA_Y / 8 + 2 * y][2 * x]; f32 a = dl_left + x, b = W.ground + 6 - y; if (s == 1) pix_shelf(a, b, a + 1, b + 1), n1++; else if (s == 2) pix_solid(a, b, a + 1, b + 1), n2++; } api->log("dl1: ground made, %d solid blocks and %d platforms\n", n2, n1); }
 static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *c, void *u) {
-    u64 boss = AT(c->x[0], 8, u64); (void)u; in_boss = boss == the_boss; orig_each(c); in_boss = 0; if (boss != the_boss || !ready || !running) return; idle = 0; last_tick = GetTickCount(); frames_++; boss_home = AT(the_boss, 0, u64); for (int i = 0; i < 4; i++) known[i] = player_(i); static int solid; if (frames_ == 1) solid = 0;
-    if (!solid && pix_solid_begin()) { solid = 1; ground_(); }      /* the ground, flat as the original's */
-    if (frames_ == 1) { far_l = 1e9f; far_r = far_u = -1e9f; pix_hero_put((PixV3){rx(dv.kx), dl_boss ? ry(dv.ky + 8 * 256) : W.ground, 0}); api->log("dl1: Kirby stands where the original's stood, %d\n", m_(rx(dv.kx) - dl_left)); }
-    heroes_in(); each(pain, c); planned(); if (!beaten) health(c); int dead = !dl_kirby && fallen_(hero_()); if (!dl_kirby) dl1_outside(&dl, 1, to_x(heroes[0].pos.x), to_y(heroes[0].pos.y));
-    if (!dead && dv.fight != DL1_F_WON_OVER && dv.fight != DL1_F_LOST_OVER) { sa_frame(); int n = dl1_audio(&dl, dl_pcm, 1024); dl1_sound(dl_pcm, n); if (dl_events & DL1_E_BOSS_HURT) api->log("dl1: %d the original's %s is hurt, health %d\n", frames_, THE.name, dv.boss_health); if (dl_events & DL1_E_KIRBY_HURT) api->log("dl1: %d the original's Kirby is hurt, health %d\n", frames_, dv.health); if (dl_kirby && dl_events & (DL1_E_STAR | DL1_E_SWALLOWED)) api->log("dl1: %d the original's Kirby %s\n", frames_, dl_events & DL1_E_STAR ? "spits a star" : "has his mouth full"); }
+    u64 boss = AT(c->x[0], 8, u64); (void)u; in_boss = boss == the_boss; orig_each(c); in_boss = 0; if (boss != the_boss || !ready || !running) return; idle = 0; unheard_[0] = unheard_[1] = 0; last_tick = GetTickCount(); frames_++; boss_home = AT(the_boss, 0, u64); for (int i = 0; i < 4; i++) known[i] = player_(i); static int solid; if (frames_ == 1) solid = 0;
+#ifdef TEST_STALL      /* test only: the PC stops for 0.4 s every so many steps */
+    if (frames_ % TEST_STALL == 0) Sleep(400);
+#endif
+    if (!solid && pix_solid_begin()) { solid = 1; ground_(0); } if (solid == 1 && frames_ >= 4) { solid = 2; ground_(1); }      /* the ground, flat as the original's, takes the place of Deluxe's at once; blocks and platforms only when Kirby is in his place: he comes from Deluxe's own start, left of the picture */
+    if (frames_ <= 3) { static f32 x, y; if (frames_ == 1) { x = rx(dl_startx); y = ry(dl_starty); if (y < W.ground) y = W.ground; } far_l = 1e9f; far_r = far_u = -1e9f; pix_hero_put((PixV3){x, y, 0}); if (frames_ == 1) api->log("dl1: Kirby stands where the original's stood, %d %d\n", m_(x - dl_left), m_(y - W.ground)); }
+    heroes_in(); each(pain, c); planned(); if (!beaten) health(c); int dead = !dl_kirby && all_fallen(); if (!dl_kirby) { Obj *k = first_up(); dl1_outside(&dl, 1, to_x(k->pos.x), to_y(k->pos.y)); }
+    if (!dead && dv.fight != DL1_F_WON_OVER && dv.fight != DL1_F_LOST_OVER) { sa_frame(); blow_told(); int n = dl1_audio(&dl, dl_pcm, 1024); dl1_sound(dl_pcm, n); if (dl_events & DL1_E_BOSS_HURT) api->log("dl1: %d the original's %s is hurt, health %d\n", frames_, THE.name, dv.boss_health); if (dl_events & DL1_E_KIRBY_HURT) api->log("dl1: %d the original's Kirby is hurt, health %d\n", frames_, dv.health); if (dl_kirby && dl_events & (DL1_E_STAR | DL1_E_SWALLOWED)) api->log("dl1: %d the original's Kirby %s\n", frames_, dl_events & DL1_E_STAR ? "spits a star" : "has his mouth full"); }
 #ifdef TEST_AGAIN      /* test only: the fight from its start once more, in the same room */
     { static int once; if (frames_ == TEST_AGAIN && !once) { once = 1;
 #ifdef TEST_AGAIN_KIRBY
@@ -222,7 +243,7 @@ static void begin(Ctx *c) {
     int made = 0; if (px_comp == boss_home) { px_c = c; for (int i = 0; i < PX_ONE; i++) made += px_make(c, i); }      /* everything that has to be read is read now, behind the game's curtain; then Redream's fast loading has to run out: half a second (star_whispy.c: ahead) */
     Sleep(540); api->log("dl1: fight on, home %d %d, room x 0 at %d, ground %d, Deluxe gives him %d of %d, Kirby %d of %d, %d carriers, %s Kirby\n", m_(hx), m_(hy), m_(dl_left), m_(g), last_hp, h ? (int)h[1] : 0, heroes[0].hp, heroes[0].hp_max, made, dl_kirby ? "the original" : "Deluxe's"); }
 static void fresh(void) {      /* before every fight, the first and all others */
-    boss_home = 0; dl_part = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = parked = lost_told = spat = mouth_was = taken_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
+    boss_home = 0; dl_part = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = parked = lost_told = spat = blow_n = taken_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) mouth_was_[i] = 0, known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
 static void wait_begin(Ctx *c, void *u) {
     struck_ = 0; the_gauge = 0; gauge_was = 1; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); fresh();
 #ifdef TEST_KIRBY2      /* test only: who plays the second fight */

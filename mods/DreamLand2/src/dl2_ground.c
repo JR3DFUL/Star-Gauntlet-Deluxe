@@ -92,6 +92,9 @@ static int world_pc(Dl2 *d,GB *g,u16 pc){ s32 x,y;
 static void start_floor(void *u,s32 x,s32 y,Dl2Ground *q){ (void)u; (void)x; if(y>=0){ q->solid=1; q->top_l=q->top_r=16; } }
 void dl2_world(Dl2 *d,Dl2Solid f,void *user){ d->solid=f; d->suser=user; }
 static void set16(GB *g,u16 a,int v){ if(a<0xC000){ S(a)=(u8)v; S(a+1)=(u8)(v>>8); } else { W(a)=(u8)v; W(a+1)=(u8)(v>>8); } }
+/* he is moved by x to the right, y down (pixels), and keeps what he does. Far: the whole room has moved, and everything of his goes along */
+void dl2_world_shift(Dl2 *d,s32 x,s32 y){ GB *g=&d->gb; if(!d->world||d->fight!=DL2_F_RUN) return; if(x>23||x<-23){ d->orgx+=x&~15; x&=15; } if(y>23||y<-23){ d->orgy+=y&~15; y&=15; }
+  set16(g,0xA004,(S(0xA004)|S(0xA005)<<8)+(int)x); set16(g,0xA007,(S(0xA007)|S(0xA008)<<8)+(int)y); }
 void dl2_world_put(Dl2 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) return;
   if(d->over||d->fight!=DL2_F_RUN) dl2_retry(d);
   for(i=0;i<DL2_MAXOFFER;i++){ offer_free(g,&d->of[i]); dl_zero(&d->of[i],sizeof(Dl2Offer)); }

@@ -57,7 +57,7 @@ static void on_pc(NES *g,u16 pc,void *user){
   case 0x83BB: if(BK8==0x39&&d->outside&&(W(0x6128+(R(0x6E)&31))&0x7F)!=5) g->pc=0x840E; return;       /* no touching the Kirby who is not there */
   case 0x85BA: if(BK8==0x39&&is_boss(d,W(0x6128+(R(0x6E)&31)))) d->ev|=ADV_E_BOSS_HURT; return;
   case 0x9DFD: if(BK8==0x21) d->ev|=ADV_E_KIRBY_HURT; return;
-  case 0xA06F: { const AdvBoss *b=&adv_bosses[d->boss]; if(BKA!=0x13||!d->force) return; d->force=0; if(d->world){ R(1)=R(2)=0; R(3)=0x90; R(4)=0; R(5)=0x26; g->pc=0xA0EF; return; }    /* the original's way into a room; led to the boss' door */
+  case 0xA06F: { const AdvBoss *b=&adv_bosses[d->boss]; if(BKA!=0x13||!d->force) return; d->force=0; R(0x1A2)=0xFC; /* as a door leaves it: faded to black. The new room's own object then fades in (14:8196), and only that sends the room's colours to the screen */ if(d->world){ R(1)=R(2)=0; R(3)=0x90; R(4)=0; R(5)=0x26; g->pc=0xA0EF; return; }    /* the original's way into a room; led to the boss' door */
       if(b->level>=0){ R(0x558)=(u8)b->level; R(0x55E)=(u8)b->level; R(0x55F)=0; R(1)=R(2)=0; g->pc=0xA2B0; }
       else { R(1)=R(2)=0; R(3)=(u8)b->room; R(4)=(u8)((b->room>>8)<<7|b->screen); R(5)=b->pos; g->pc=0xA0EF; } return; }
   } }
@@ -67,8 +67,8 @@ static int boot(Adv *d,const u8 *rom,u32 size,int extra){ NES *g=&d->n; int i; s
   for(i=0;i<(int)(sizeof kWatch/2);i++) d->watch[kWatch[i]>>3]|=(u8)(1<<(kWatch[i]&7)); g->watch=d->watch; g->watch_fn=on_pc; g->watch_user=d; g->nopic=1; d->boss=ADV_POPPY; d->extra=extra;
   for(i=0;i<1500&&!d->main;i++) frame(d,(i%20)<4?NES_START:0); if(!d->main) return 0; for(i=0;i<300;i++) frame(d,0);      /* he lands in the first room; leaving earlier would take his landing stars along into the fight */
   if(extra){ R(0xF4)=1; R(0x596)=R(0x597)=0x17; } return 1; }
-/* waits until the main loop runs in a new room */
-static int arrive(Adv *d,int max){ NES *g=&d->n; int i,m=d->main; for(i=0;i<max;i++){ frame(d,0); if(d->main>m+1&&!R(0x56A)) return 1; } return 0; }
+/* waits until the main loop runs in a new room and its colours are up */
+static int arrive(Adv *d,int max){ NES *g=&d->n; int i,m=d->main; for(i=0;i<max;i++){ frame(d,0); if(d->main>m+1&&!R(0x56A)&&!R(0x1A2)){ frame(d,0); frame(d,0); return 1; } } return 0; }
 int adv_start_boss(Adv *d,const u8 *rom,u32 size,int boss,int extra){
   NES *g=&d->n; const AdvBoss *b; int i; if(boss<0||boss>=ADV_BOSSES||!boot(d,rom,size,extra&1)) return 0; d->boss=boss; d->lead=extra>>1&1; b=&adv_bosses[boss];
   if(b->level==-2){ /* the Fountain of Dreams: the original's own two entries for a continued game (3D:9CAD): the Orb, and the Wizard with scene 4 before him */

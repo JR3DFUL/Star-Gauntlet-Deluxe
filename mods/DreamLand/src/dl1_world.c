@@ -104,6 +104,9 @@ static int world_pc(Dl1 *d,GB *g,u16 pc){
 static int loop_head(GB *g){ u64 end=g->cycles+300000; while(g->pc!=0x0201){ if(g->cycles>=end) return 0; gb_step(g); } return 1; }
 static void start_floor(void *u,s32 x,s32 y,Dl1Ground *q){ if(y>=0){ q->solid=1; q->top_l=q->top_r=16; } }
 void dl1_world(Dl1 *d,Dl1Solid f,void *user){ d->solid=f; d->suser=user; }
+/* he is moved by x to the right, y down (pixels), and keeps what he does. Far: the whole room has moved, and everything of his goes along */
+void dl1_world_shift(Dl1 *d,s32 x,s32 y){ GB *g=&d->gb; int r=(int)(x&15); if(!d->world||d->fight!=DL1_F_RUN) return; if(x>23||x<-23) d->orgx+=x-r; else r=(int)x;
+  if(y>23||y<-23) d->orgy+=y; else shift(d,g,0,(int)y,0); if(r){ shift(d,g,r,0,0); shift(d,g,-r,0,1); } }
 void dl1_world_put(Dl1 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) return;
   if(d->over||d->fight!=DL1_F_RUN) dl1_retry(d); else loop_head(g);
   for(i=0;i<DL1_MAXOFFER;i++){ if(d->of[i].slot) W(0xD160+d->of[i].slot)=0; dl_zero(&d->of[i],sizeof(Dl1Offer)); }

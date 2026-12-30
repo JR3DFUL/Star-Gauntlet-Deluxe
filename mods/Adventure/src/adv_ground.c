@@ -83,7 +83,9 @@ void adv_world_put(Adv *d,s32 x,s32 y){ NES *g=&d->n; int i; if(!d->world) retur
   d->hurt=0; W(0x78E7)=0; d->fresh=1; d->fight=ADV_F_RUN; }
 /* he sits on something that Deluxe moves (feet at x, y): the original knows level ground only at whole blocks, so he stands on a floor of his own in a world of his own, and only his place outside goes along. adv_world_put ends it */
 void adv_world_ride(Adv *d,s32 x,s32 y){ NES *g=&d->n; if(!d->world) return; if(!d->riding||d->fight!=ADV_F_RUN){ adv_world_put(d,0,0); d->riding=1; } d->orgx=((x+128)>>8)-(W(0x6075)|W(0x6087)<<8); d->orgy=((y+128)>>8)-ADV_FEET-(W(0x6099)|W(0x60AB)<<8); }
-void adv_world_shift(Adv *d,s32 x,s32 y){ NES *g=&d->n; int lx=(W(0x6075)|W(0x6087)<<8)+x,ly=(W(0x6099)|W(0x60AB)<<8)+y; if(!d->world||d->fight!=ADV_F_RUN) return;
+void adv_world_shift(Adv *d,s32 x,s32 y){ NES *g=&d->n; int lx,ly; if(!d->world||d->fight!=ADV_F_RUN) return;
+  if(x>23||x<-23){ d->orgx+=x&~15; d->gorgx+=x&~15; x&=15; } if(y>23||y<-23){ d->orgy+=y&~15; d->gorgy+=y&~15; y&=15; }      /* far: the whole room has moved, and everything of his goes along */
+  lx=(W(0x6075)|W(0x6087)<<8)+(int)x; ly=(W(0x6099)|W(0x60AB)<<8)+(int)y;
   W(0x6075)=R(0x83)=(u8)lx; W(0x6087)=R(0x95)=(u8)(lx>>8); W(0x6099)=R(0xB9)=(u8)ly; W(0x60AB)=R(0xCB)=(u8)(ly>>8); if(y>0&&(W(0x6117)&0x80)) W(0x6105)=W(0x6117)=0; }
 int adv_world_hurt(Adv *d,int points,int from_right){ NES *g=&d->n; if(!d->world||points<1||d->hurt||R(0x5F9)||(R(0x597)&0x80)||d->fight!=ADV_F_RUN) return 0; d->hurt=points>48?48:points; d->hurt_right=from_right; return 1; }
 void adv_world_health(Adv *d,int n){ NES *g=&d->n; if(!d->world||(R(0x597)&0x80)) return; if(n<1) n=1; if(n>48) n=48; R(0x597)=(u8)(n-1); }

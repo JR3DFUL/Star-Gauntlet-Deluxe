@@ -61,8 +61,8 @@ static void dl_objects(void) {
     dl_health(); }
 /* the world of the fight begins anew; the machine itself has been brought to the start of the fight long before (dl1_start_fight, once) */
 void sa_reset(void) { for (int i = 0; i < 96; i++) pool_o[i].live = 0; for (int i = 0; i < 16; i++) dl_held[i].hold = 0; m_set(&W, 0, sizeof W); dl_on = 0; dl_part = 0; }
-static Obj *dl_begin(V3 home) {
-    if (!dl_ok || !dl1_retry(&dl)) return 0; m_set(&dv, 0, sizeof dv); dl1_outside(&dl, !dl_kirby, 40 * 256, DL1_GROUND_Y * 256); dl_on = 1; dl_part = 0; Obj *b = obj_of(0); m_set(b, 0, sizeof *b); b->live = 1; b->id = 1; b->hp = 1; b->hp_max = b->hp_full = THE.bars * DL_BAR; dl_boss_at = 0; b->pos = home; b->visible = 1; b->body_attacks = 1; cp(b->type, dl_boss ? "KirbyDreamLand1.Original...Boss" : "KirbyDreamLand1.Original...Whispy", 96); return b; }
+static s32 dl_startx, dl_starty; static Obj *dl_begin(V3 home) {
+    if (!dl_ok || !dl1_retry(&dl)) return 0; m_set(&dv, 0, sizeof dv); dl1_place(&dl, &dl_startx, &dl_starty); dl1_outside(&dl, !dl_kirby, dl_startx, dl_starty); dl_on = 1; dl_part = 0; Obj *b = obj_of(0); m_set(b, 0, sizeof *b); b->live = 1; b->id = 1; b->hp = 1; b->hp_max = b->hp_full = THE.bars * DL_BAR; dl_boss_at = 0; b->pos = home; b->visible = 1; b->body_attacks = 1; cp(b->type, dl_boss ? "KirbyDreamLand1.Original...Boss" : "KirbyDreamLand1.Original...Whispy", 96); return b; }
 static s16 dl_pcm[2 * 1024]; static u32 dl_events; static int dl_buttons;
 void sa_frame(void) {      /* one step of the original; the buttons are only heard when the original Kirby plays */
     W.frame++; W.nev = 0; for (int s = 1; s <= 12; s++) if (dl_held[s].hold && pool_o[s].live) dl_move(s, to_x(dl_held[s].x), to_y(dl_held[s].y));

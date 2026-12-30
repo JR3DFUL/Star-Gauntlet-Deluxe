@@ -50,13 +50,21 @@ static void thing(const AdvGroup *g, f32 z) {
 }
 
 /* a scene of Deluxe's leads its Kirby itself (Hero.BossDemoCtrl, startBossDemoModeNormal 76aae8 to endBossDemoMode 76ab10: the way to a boss, its entrance): then he is let go, and the original walks after him */
-static int led; static int led_by_deluxe(u64 h) { u64 m = dxg_peek(dxg_peek(h) + 384); return m ? DXAT(m, 648, u8) != 0 : 0; }
+/* When he is not the player's to move. The game says it itself: the scene of a boss (Hero.BossDemoCtrl), the controls switched off for him (Hero.Hid +356, Hero.Manager.setHidDisable: scenes, and the fights of Star Allies), and what his
+   states tell of themselves (Hero.StateChecker, player +576): isDemo 53 (through a door, into and out of a room, a talk, the clerk), isCannon.. 21 23 24 25, isEaten 77, isWarpStarReady 78, isChallengeDoorWait 80, isVomited 81,
+   isUnlockLvMapDoorReady 92, isEnterChallengeDoor 95, isFestivalDance 132. 1: the original walks after him; 2: his ground is switched off too (Hero.MapColl +268, not by us): he is carried or thrown, and the original is where he is, every step */
+static int in_star; static int held; static u64 map_off; static int thru_on; static int led_by_deluxe(u64 h) {
+    static const u8 leads[] = {53, 21, 23, 24, 25, 77, 78, 80, 81, 92, 95, 132}; u64 m = dxg_peek(dxg_peek(h) + 384), q = dxg_peek(h + 400), s = dxg_peek(h + 576), mc = dxg_peek(h + 368); int yes = (m && DXAT(m, 648, u8)) || (q && DXAT(q, 356, u8)); if (s) for (u32 i = 0; i < sizeof leads; i++) yes |= DXAT(s, leads[i], u8) != 0;
+    return !yes ? 0 : mc && !DXAT(mc, 268, u8) && map_off != mc ? 2 : 1; }
+static int led;
 /* the title screen is a small room with a Kirby too: nothing is touched before a stage begins (10f0354; the title does not go through it) */
-static ImportFn orig_stage; static int begun, fresh /* a stage has begun: he starts where Deluxe puts him, however near that is to where he was */; static void stage(Ctx *c, void *u) { (void)u; begun = 1; fresh = 1; orig_stage(c); }
-/* Deluxe's doors (0xdd3250, once per frame for each; its place is at +88 of what +376 or +384 points to). In his own game, Up in front of a door goes in and does not fly: so then Up is the door's alone */
-static ImportFn orig_door; static int door_at = -100; static void door(Ctx *c, void *u) { u64 d = c->x[0]; (void)u; orig_door(c); if (!on || !d) return;
-    for (int i = 376; i <= 384; i += 8) { u64 q = dxg_peek(d + i), v = q ? dxg_peek(q + 88) : 0; union { u32 u; f32 f; } x = {(u32)v}, y = {(u32)(v >> 32)}; f32 a = x.f - put_at.x, b = y.f - put_at.y; if (v && a > -.6f && a < .6f && b > -1 && b < 1) door_at = frames; } }
-static int on_ladder /* there is a ladder where he stands: that is the original's to climb, not the unseen one's */; static u8 bot; static int by_door(void) { return dv.konground && frames - door_at < 3; }
+static ImportFn orig_stage; static int begun, fresh /* a stage has begun: he starts where Deluxe puts him, however near that is to where he was */; static void stage(Ctx *c, void *u) { (void)u; begun = 1; fresh = 1; SetEnvironmentVariableA("STAR_FLOOR", 0); orig_stage(c); }
+/* What Up means where he stands. Before each step the game looks what is there (e807a0, player +1120): a door +8 (open: component +152 -> +16), one of a challenge +33, of a level +64, of a side room +96 (not +97); while its Kirby stands, also
+   Magolor +8 and the mask clerk +9 (player +1136, the signs above them). These are its own answers, no places of ours. Then Up is Deluxe's alone; otherwise it is the original's alone */
+static int up_taken(void) { u64 h = pix_hero(), a = h ? dxg_peek(h + 1120) : 0, b = h ? dxg_peek(h + 1136) : 0, d = h ? dxg_peek(dxg_peek(h) + 152) : 0; return (a && ((DXAT(a, 8, u8) && d && (DXAT(d, 16, u8) & 1)) || DXAT(a, 33, u8) || DXAT(a, 64, u8) || (DXAT(a, 96, u8) && !DXAT(a, 97, u8)))) || (b && (DXAT(b, 8, u8) || DXAT(b, 9, u8))); }
+static int on_ladder /* there is a ladder where he stands: that is the original's to climb, not the unseen one's */; static ImportFn orig_door; static f32 door_x, door_y; static int door_at = -100; static void door(Ctx *c, void *u) { (void)u; u64 d = c->x[0]; orig_door(c); if (!on || !d) return;      /* only for the log: where the next door is */
+    for (int i = 376; i <= 384; i += 8) { u64 q = dxg_peek(d + i), v = q ? dxg_peek(q + 88) : 0; union { u32 u; f32 f; } x = {(u32)v}, y = {(u32)(v >> 32)}; f32 a = x.f - put_at.x, b = y.f - put_at.y; if (v && a > -1 && a < 1 && b > -1 && b < 1) door_x = a, door_y = b, door_at = frames; } }
+static u8 bot; static int by_door(void) { return dv.konground && !dv.kladder && up_taken(); }
 static ImportFn valid_again; static void on_valid(Ctx *c, void *u) { (void)u; valid_again(c); }
 static void no_ability(u64 m); static u64 his_powers;      /* the unseen Kirby's ability manager */
 #ifdef HP_WATCH
@@ -70,13 +78,14 @@ static void walk(Ctx *c) {
     { static u64 who; if (h && who && h != who) fresh = 1; if (h) who = h; }
     if (!rom_ok || !h || !begun) return; if (fresh && ground_ok) fresh = on = 0; PixV3 k = pix_hero_at(); int low = on && put_at.y - k.y > .15f; if (!ground_ok) { on = 0; pix_hide_kirby(0); pix_begin(c); pix_end(c); return; }
     if (on && frames % 10 == 0 && (k.y - put_at.y > .1f || put_at.y - k.y > .1f)) { static int n; if (n++ < 60) api->log("adv: %d the unseen one is at %d %d instead of %d %d\n", frames, wm(k.x), wm(k.y), wm(put_at.x), wm(put_at.y)); }
-    { int was = led; { u64 q = dxg_peek(h + 544); int r = q && (int)dxg_peek(q + 48) == RIDE; if (r != ride) api->log("adv: %d %s\n", frames, r ? "up onto Landia" : "down from Landia"), on = 0; ride = r; } led = led_by_deluxe(h) || ride; if (led != was) api->log("adv: %d Deluxe %s, Kirby at %d %d\n", frames, led ? "leads Kirby itself" : "lets Kirby go again", wm(k.x), wm(k.y)); if (led || was) put_at = k; }
-    if (ride) { nes_buttons = 0; if (on && HP(h) > 0) adv_world_ride(&dl, px_of(k.x), px_of(-k.y)); put_at = k; }
+    { int was = led; { u64 q = dxg_peek(h + 544); int r = q && (int)dxg_peek(q + 48) == RIDE; if (r != ride) api->log("adv: %d %s\n", frames, r ? "up onto Landia" : "down from Landia"), on = 0; ride = r; } { int now = led_by_deluxe(h); f32 ax = k.x - dv.kx / 4096.f, ay = k.y + (dv.ky / 256.f + 8) / 16; if (now != held && (now == 2 || held == 2 || (now ? !dv.konground : ax > .3f || ax < -.3f || ay > .3f || ay < -.3f))) on = 0;      /* carried, let go, or led away out of the air: he starts anew where the other one is */ if (now != held && now == 2) api->log("adv: %d he is carried, at %d %d\n", frames, wm(k.x), wm(k.y)); held = now; } led = held || ride; if (frames % 64 == 1) in_star = env_no("OLD_HELD", 0) == 1; if (led != was) api->log("adv: %d Deluxe %s, Kirby at %d %d\n", frames, led ? "leads Kirby itself" : "lets Kirby go again", wm(k.x), wm(k.y)); if (led || was) put_at = k; }
+    if (ride || held == 2) { nes_buttons = 0; if (on && HP(h) > 0) adv_world_ride(&dl, px_of(k.x), px_of(-k.y)); put_at = k; }
     else if (led) { f32 a = k.x - dv.kx / 4096.f, b = k.y + (dv.ky / 256.f + 7) / 16; nes_buttons = a > .2f ? NES_RIGHT : a < -.2f ? NES_LEFT : 0; if (a > 2 || a < -2 || b > 2 || b < -2) on = 0; }
     if (on && !led && !ride) {      /* walls and ceilings that are not in the ground (Deluxe's edges of an arena): it holds the unseen one there, so the original stands there too */
         static int wx, wy; f32 a = k.x - put_at.x, b = k.y - put_at.y; int px = 0, py = 0; wx = (a > .06f || a < -.06f) && a < 1.5f && a > -1.5f ? wx + 1 : 0; wy = b < -.06f && b > -1.5f && !dv.konground && !dxg_cell((int)k.x, (int)(k.y - .1f)).land ? wy + 1 : 0;
         if (wx > 1) px = (int)(a * 16 + (a < 0 ? -.5f : .5f)), put_at.x = k.x; if (wy > 5) py = (int)(-b * 16 + .5f), put_at.y = k.y; if (px || py) { adv_world_shift(&dl, px, py); static int n; if (n++ < 40) api->log("adv: %d Deluxe holds him back by %d %d\n", frames, px, py); } }
     f32 dx = k.x - put_at.x, dy = k.y - put_at.y; int moved = dx > 1.5f || dx < -1.5f || dy > 1.5f || dy < -1.5f;
+    if (on && moved && grid_was == dxg_grid && hp_was > 0 && HP(h) > 0) { api->log("adv: %d moved with the room, by %d %d to %d %d\n", frames, wm(dx), wm(dy), wm(k.x), wm(k.y)); adv_world_shift(&dl, (s32)(dx * 16 + (dx < 0 ? -.5f : .5f)), -(s32)(dy * 16 + (dy < 0 ? -.5f : .5f))); put_at = k; moved = 0; }
     if (!on || grid_was != dxg_grid || moved) {      /* a new room, a door, a new life: Deluxe has put him somewhere */
         api->log("adv: %d Kirby stands at %d %d (room %d x %d, %s)\n", frames, wm(k.x), wm(k.y), dxg_w, dxg_h, !on ? "start" : moved ? "carried there" : "new room"); adv_world(&dl, land, 0); { int kept = power_kept(); adv_world_put(&dl, px_of(k.x), px_of(-k.y)); power_due = -1; if (kept != power_had) power_had = adv_power(); } if (power_kept() >= 0 && power_kept() != adv_power()) power_due = power_kept(); on = 1; grid_was = dxg_grid; put_at = k; hp_was = HP(h); mouth_was = 0; }
 #ifdef HP_WATCH
@@ -86,7 +95,7 @@ static void walk(Ctx *c) {
     if (hp > 0 && top > 0) { int n = (hp * 48 + top - 1) / top; if (dv.points != n && dv.points) adv_world_health(&dl, n < 1 ? 1 : n); } hp_was = hp;
     /* his mouth: what the unseen Kirby has caught */
     u64 m = dxg_peek(h + 528); int mouth = m ? (int)dxg_peek(m + 40) : 0; int full = dv.kmouth;
-    { u64 q = his_powers = dxg_peek(h + 544); static int had; int now = q ? (int)dxg_peek(q + 48) : 0; if (now != had) api->log("adv: %d the unseen one's ability: %d\n", frames, now); had = now; }
+    { u64 q = his_powers = dxg_peek(h + 544); static int had; int now = q ? (int)dxg_peek(q + 48) : 0; if (now != had) api->log("adv: %d the unseen one's ability: %d\n", frames, now); if (now && now != RIDE && !led && !DXAT(q, 52, u8) && !DXAT(q, 112, u8)) { int p = pickup_power(now); if (p >= 0 && p != -1) power_due = p; DXAT(q, 112, u8) = 1; DXAT(q, 116, int) = 0; DXAT(q, 120, u8) = 0; } /* Hero.AbilityManager.clearAbility 76a9c4 */ had = now; }
     no_ability(m); if (mouth != mouth_was) api->log("adv: %d his mouth: %d\n", frames, mouth);
     if (mouth && !mouth_was) full_wait = 40, api->log("adv: %d Deluxe's Kirby has something in his mouth (%d)\n", frames, mouth); if (!mouth) full_wait = 0; mouth_was = mouth;
     if (full_wait && !full) { full_wait--; s32 side = dv.kfacing ? -10 * 256 : 10 * 256; int r = adv_world_offer(&dl, 1, dv.kx + side, dv.ky, 8 * 256, 8 * 256, catch_power); if (r == 2) full_wait = 0; }
@@ -115,33 +124,40 @@ static void walk(Ctx *c) {
     { int now = adv_power(); if (now != power_had) { api->log("adv: %d his ability: %s\n", frames, now < 0 ? "none" : power_name[now]); power_keep(now); power_had = now; } }
     if (fight == ADV_F_LOST_OVER && hp > 0) adv_world_put(&dl, px_of(k.x), px_of(-k.y));
     /* he drops through a floor that carries only from above: Deluxe's own switch for that (Hero.MapColl.setDetectSettingPassThroughLandAlways, 76d908: its map contact +270) lets the unseen one through as well */
-    { u64 mc = dxg_peek(h + 368); static int thr; int want = dv.kthru && !led; if (mc && (want || thr)) DXAT(mc, 270, u8) = (u8)want; if (want != thr) { static int n; if (n++ < 40) api->log("adv: %d through the floor: %d (%d)\n", frames, want, mc != 0); } thr = want; }
+    { u64 mc = dxg_peek(h + 368); int want = dv.kthru && !led; if (mc && (want || thru_on)) DXAT(mc, 270, u8) = (u8)want; if (want != thru_on) { static int n; if (n++ < 40) api->log("adv: %d through the floor: %d (%d)\n", frames, want, mc != 0); } thru_on = want; }
     /* off the ground the original is alone with the air: Deluxe's own switch (Hero.MapColl.setValid, 76d998: +268, and efe554 when it comes on again) keeps the unseen one from standing on its floor meanwhile */
-    { u64 mc = dxg_peek(h + 368); static u64 off; int want = mc && !led && hp > 0 && !dv.konground; if (off && (off != mc || !want)) { if (off == mc) { u64 k0[31]; for (int i = 0; i < 31; i++) k0[i] = c->x[i]; c->x[0] = mc; valid_again(c); for (int i = 0; i < 31; i++) c->x[i] = k0[i]; DXAT(mc, 268, u8) = 1; } off = 0; } if (want && !off) off = mc, DXAT(mc, 268, u8) = 0; }
+    /* a fight in the air has a lowest place (STAR_FLOOR, told by the fight's module): no ground, he only gets no lower, as in the original of such a fight */
+    if (!led && hp > 0) { char t[12]; u32 n = GetEnvironmentVariableA("STAR_FLOOR", t, 12); if (n && n < 12) { int v = 0, u; for (u32 i = 0; i < n; i++) v = v * 10 + t[i] - '0'; u = (int)((v * .001f + ((dv.ky >> 8) + 7) / 16.f) * 16 + .9f); if (u > 0 && u < 400) { adv_world_shift(&dl, 0, -u); dv.ky -= u * 256; for (int i = 0; i < dv.ngroup; i++) if (dv.group[i].kind == ADV_K_KIRBY) dv.group[i].y -= u * 256; } } }
+    { u64 mc = dxg_peek(h + 368); int want = mc && !led && hp > 0 && !dv.konground; if (map_off && (map_off != mc || !want)) { if (map_off == mc) { u64 k0[31]; for (int i = 0; i < 31; i++) k0[i] = c->x[i]; c->x[0] = mc; valid_again(c); for (int i = 0; i < 31; i++) c->x[i] = k0[i]; DXAT(mc, 268, u8) = 1; } map_off = 0; } if (want && !map_off) map_off = mc, DXAT(mc, 268, u8) = 0; }
     /* the unseen one goes along: at his feet, facing his way */
     k.x = dv.kx / 4096.f; k.y = -((dv.ky >> 8) + 7) / 16.f; if (led) ; else if (hp > 0) { pix_hero_put(k); put_at = k; u64 body = px_body(), q = body ? px_peek(body + 5784) : 0; if (q) DXAT(q, 0, u8) = !dv.kfacing; } else put_at = pix_hero_at();
     if (dv.events & ADV_E_STAR) star_with = mouth > 0; if (!led && hp > 0) hits(c, h, k);
     want_b = adv_world_breath(&dl) || (full_wait && !full) ? 1 : 0; if (dv.events & ADV_E_SWALLOWED) want_down = 6, api->log("adv: %d he has swallowed it\n", frames); else if (want_down) want_down--; { static int spit; if (dv.events & ADV_E_STAR) spit = 6; if (spit) spit--, want_b = spit > 2; } {      /* off the ground the unseen one jumps along, else Deluxe holds him to its floor */
       static int was, press; int air = !dv.konground; if (air && (!was || (press <= 0 && low))) press = 5; was = air; want_a = press > 0 && press--; want_up = !air; }
     { int x = (int)k.x, y = (int)k.y; on_ladder = dv.kladder || dxg_cell(x, y).ladder || dxg_cell(x, y - 1).ladder; }
-    pix_hide_kirby(1); pix_begin(c); if (dv.shown) for (int i = 0; i < dv.ngroup; i++) thing(&dv.group[i], k.z + (dv.ngroup - i) * .01f); pix_end(c);
+    pix_hide_kirby(1); pix_begin(c); if (dv.shown && !(held && !DXAT(h, 159, u8) /* the game hides him (Hero.setVisibility) */)) for (int i = 0; i < dv.ngroup; i++) thing(&dv.group[i], k.z + (dv.ngroup - i) * .01f); pix_end(c);
     if (dv.kstate != state_ || frames % 120 == 0) { static int n; if (n++ < 600) api->log("adv: %d state %d at %d %d, feet on ground %d, things %d, health %d (Deluxe %d), mouth %d, faces lost %d, pix %d us\n", frames, dv.kstate, wm(k.x), wm(k.y), dv.konground, dv.ngroup, dv.points, hp, mouth, pix_stats.lost, (int)(pix_stats.ms * 1000)); state_ = dv.kstate; }
 }
 /* the controller goes to the original; Deluxe gets what the unseen Kirby needs, and everything while no room runs (menus, pause) */
 static int idle; /* the controller was read so often since he last moved: a new room is on its way */ static ImportFn orig_pad; static void pad(Ctx *c, void *u) { u64 st = c->x[0]; int who = DXAT(c->x[1], 0, int); (void)u; orig_pad(c); if (who != 0 && who != 32) return;
-    static int last; if (seen_at != last) last = seen_at, idle = 0; else if (idle < 1000) idle++; if (led) return; if (!on || idle > 6) { nes_buttons = 0; return; }
+    static int last; if (seen_at != last) last = seen_at, idle = 0; else if (idle < 1000) idle++; static u8 still[2]; if (led || !on || idle > 6) still[who == 32] = NES_A | NES_B | NES_UP; if (led) return; if (!on || idle > 6) { nes_buttons = 0; return; }
     u64 b = DXAT(st, 8, u64); int x = DXAT(st, 16, int), y = DXAT(st, 20, int); if (!b && !x && !y && who == 32) return;
     static int held; int minus = (b & 0x800) != 0; if (minus && !held) { look = (look + 1) % 3; api->log("adv: look %d\n", look); } held = minus;
     u8 g = 0; if (b & 1) g |= NES_A; 
 #ifndef TEST_POWER
-    if (b & 4) g |= NES_SELECT;      /* lets go of the ability */
+    if (b & (in_star ? 0xc0 : 4)) g |= NES_SELECT;      /* lets go of the ability */
 #endif
     if (b & 0xa) g |= NES_B; if ((b & 0x1000) || x < -12000) g |= NES_LEFT; if ((b & 0x4000) || x > 12000) g |= NES_RIGHT; if ((b & 0x2000) || y > 16000) g |= NES_UP; if ((b & 0x8000) || y < -16000) g |= NES_DOWN;
 #ifdef WALK_BOT
     g = bot;
 #endif
-    nes_buttons = (g & NES_UP) && by_door() && (dv.kstate == ADV_KS_STAND || dv.kstate == ADV_KS_WALK) ? g & ~NES_UP : g;
-    u64 out = b & 0x400; if (want_a) out |= 1; if (want_b) out |= 2 | 8; if ((g & NES_UP) && want_up && !on_ladder) out |= 0x2000; if (want_down) out |= 0x8000; DXAT(st, 8, u64) = out; DXAT(st, 16, int) = 0; DXAT(st, 20, int) = want_down ? -32767 : 0; }
+    /* a button still down from a time when the buttons were another's (a talk, a menu, a door) is none for him until it is let go */
+    { u8 *q = &still[who == 32]; *q &= g; g &= ~*q; } int up = (g & NES_UP) && by_door();
+    {   /* a short press at a door may be over before Deluxe's Kirby, who lands behind the original, can take it: it lasts up to 20 steps, as long as the original stands there and nothing else is pressed. In the original one press is enough */
+        static u8 had[2]; static int till[2]; int w = who == 32, fresh_up = (g & NES_UP) && !had[w]; had[w] = g & NES_UP; if (up && fresh_up) till[w] = frames + 20; if (g & (NES_LEFT | NES_RIGHT | NES_DOWN | NES_A | NES_B)) till[w] = 0; if (!up && frames < till[w] && by_door()) up = 1;
+        if (fresh_up && dv.konground && frames - door_at < 3) { u64 h = pix_hero(), a = h ? dxg_peek(h + 1120) : 0, d = h ? dxg_peek(dxg_peek(h) + 152) : 0; api->log("adv: %d Up on the ground, the door %d %d from him: door here %d, open %d; Up goes to %s\n", frames, wm(door_x), wm(door_y), a ? DXAT(a, 8, u8) : -1, d ? DXAT(d, 16, u8) & 1 : -1, up ? "the game" : "the original"); } }
+     nes_buttons = up ? g & ~NES_UP : g;
+    u64 out = b & 0x400; if (in_star) out |= b & 4; /* X: the friend heart of Star Allies (gift.c) */ if (want_a) out |= 1; if (want_b) out |= 2 | 8; if (up) out |= 0x2000; if (want_down) out |= 0x8000; DXAT(st, 8, u64) = out; DXAT(st, 16, int) = 0; DXAT(st, 20, int) = want_down ? -32767 : 0; }
 /* what he catches: Deluxe gets no ability of it (enemy +68, copied into the mouth by cf47a8; with one, its Auto Swallow would gulp it down at once and the unseen Kirby would strike with it). The original gets the matching one of his own when he swallows */
 static ImportFn orig_catch; static void caught(Ctx *c, void *u) { u64 q = c->x[0], e = on && q ? dxg_peek(q + 40) : 0; (void)u; if (e) { int a = (int)dxg_peek(e + 68), p = pickup_power(a); if (p >= 0) catch_power = p; static int n; if (n++ < 40) api->log("adv: %d the unseen one catches something with ability %d, for him %s\n", frames, a, p < 0 ? "nothing" : power_name[p]); DXAT(e, 68, int) = 0; } orig_catch(c); }
 /* the same for what comes in by another way (items, ability stars): the mouth keeps the abilities of what is in it in two lists (their lengths at +4176 and +4388, before each length its list of numbers) */
@@ -163,6 +179,14 @@ static ImportFn orig_se; static void his_sound(Ctx *c, void *u) { (void)u; u64 h
     static int n; if (n++ < 600) api->log("se: %d %s source %d, asked from %x, the original's own Kirby %s, state %d: %s\n", frames, his ? "KIRBY'S" : "another's", b && r >= b && r < b + 2000 ? (int)(r - b) : -1, (u32)(c->x[30] - DXG), on ? "walks" : "is off", dv.kstate, no ? "silent" : "heard");
 #endif
     if (!no) orig_se(c); }
+/* the hub, behind all modules, asks for every model that goes on a list: is it the Kirby who is not to be seen */
+__declspec(dllexport) int star_hides(u64 g) { px_pass = 1; if (!g || pix_hero_shown) return 0; u64 m = px_body(); return m && g >= m && g < m + 0x20000; }
+/* the hub calls this inside the game's own step, before another Kirby is chosen in the middle of a room (c = 0: between two rooms, nothing of the old one is there any more): Deluxe's gets back what was changed about him. When the module comes on again the original starts where that one stands (on = 0) */
+__declspec(dllexport) void star_leave(Ctx *c) {
+    u64 h = c ? pix_hero() : 0, mc = h ? dxg_peek(h + 368) : 0, o = h ? hit_body(h) : 0; u64 k0[31]; if (c) for (int i = 0; i < 31; i++) k0[i] = c->x[i];
+    for (u32 p = 0; p < sizeof hit_part_on / sizeof *hit_part_on; p++) { if (hit_part_on[p] && o) hcall(c, H_CLEAR, 2, (u64[]){o, (u64)p}); hit_part_on[p] = 0; }
+    if (mc && map_off == mc) { c->x[0] = mc; valid_again(c); DXAT(mc, 268, u8) = 1; } if (mc && thru_on) DXAT(mc, 270, u8) = 0; if (c) for (int i = 0; i < 31; i++) c->x[i] = k0[i];
+    api->log("adv: %d he leaves, at %d %d\n", frames, h ? wm(pix_hero_at().x) : 0, h ? wm(pix_hero_at().y) : 0); map_off = 0; thru_on = on = led = held = ride = want_a = want_b = want_up = full_wait = mouth_was = 0; nes_buttons = 0; pix_hide_kirby(0); px_hero = 0; }
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; if (env_no("ADV_WORLD", 0) != 1) return; look = env_no("ADV_LOOK", ADV_LOOK) % 3; rom_ok = read_rom() && adv_start_world(&dl, rom, sizeof rom); a->log("adv: the original program %s, look %d\n", rom_ok ? "runs" : "was not found or is another version (ADV_ROM)", look); if (!rom_ok) return;
     pix_start(a); pix_frame = walk; { int n = hits_start(a); a->log("adv: %d of %d ways to strike\n", n, H_N + 1); }

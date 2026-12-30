@@ -182,6 +182,8 @@ int  dl1_power_left(const Dl1 *d);                                   /* see View
 /* on=1: the original Kirby takes no buttons, cannot be touched and is not in the View's groups; he only serves as the point the
    original aims at (apples roll to his side, the camera), so give the 3D character's place every frame: x,y = middle of the feet, room 1/256 px. */
 void dl1_outside(Dl1 *d, int on, s32 x, s32 y);
+/* where the original has put its own Kirby (middle of the feet, room 1/256 px); to be asked at the fight's start, before the first dl1_outside: from then on it is the outside player's place */
+void dl1_place(const Dl1 *d, s32 *x, s32 *y);
 /* hits Whispy as if a star had hit him, through the original's own hit routine. power = number of star hits (1 = one bar of his 6).
    Done inside the next dl1_step (event DL1_E_BOSS_HURT). Returns 0 (nothing done) while the fight has not begun or is over, else 1.
    NOTE: the original has no pause after a hit: a second star counts even while he reels. So call this ONCE per blow, not in every
@@ -204,6 +206,7 @@ int  dl1_take(Dl1 *d, int slot, int how);
    (so 1/3 steps are walked, 1/2 steps (8) are walls); his speed on slopes is that of flat ground; standing on a slope he does not slide. On full blocks nothing of this acts. */
 int  dl1_start_world(Dl1 *d, const u8 *rom, u32 size);               /* about 0.1 s; 0 = not the known ROM */
 void dl1_world(Dl1 *d, Dl1Solid f, void *user);
+void dl1_world_shift(Dl1 *d, s32 x, s32 y);                          /* pixels, y down: he is somewhere else and goes on with what he does */
 void dl1_world_put(Dl1 *d, s32 x, s32 y);                            /* x = his middle, y = his feet, world 1/256 pixel. Speeds 0; he keeps a full mouth and his health, unless he is dead: then everything starts anew */
 /* damage through the original's own hurt routine in the next dl1_step: knock back, 90 frames invulnerable. from_right: the blow came from his right. Returns 0 while he cannot be hurt. */
 int  dl1_world_hurt(Dl1 *d, int power, int from_right);

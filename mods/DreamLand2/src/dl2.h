@@ -121,6 +121,7 @@ int  dl2_take(Dl2 *d, int slot, int how);                            /* 0 = gone
    His body for the ground is the original's: 14 wide (x-7..x+6), 14 high. Slopes of 45 degrees are the original's own; gentler ones and steps of up to 7 pixels are ours: he walks over them without a jump, and the original is told "slope". */
 int  dl2_start_world(Dl2 *d, const u8 *rom, u32 size);               /* 0 = not the known ROM */
 void dl2_world(Dl2 *d, Dl2Solid f, void *user);
+void dl2_world_shift(Dl2 *d, s32 x, s32 y);                          /* pixels, y down: he is somewhere else and goes on with what he does */
 void dl2_world_put(Dl2 *d, s32 x, s32 y);                            /* x = his middle, y = his feet. Speeds 0; he keeps mouth, ability and health, unless he is dead: then everything starts anew */
 int  dl2_world_hurt(Dl2 *d, int power, int from_right);              /* power in his points (12 = all) through the original's own hurt routine, in the next step. Returns 0 while he cannot be hurt */
 void dl2_world_health(Dl2 *d, int n);                                /* 0..12 */
