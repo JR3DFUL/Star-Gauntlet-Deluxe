@@ -82,7 +82,7 @@ static void gift_step(Ctx *c) {
     { extern int rb_pic; (void)rb_pic; static int hit; if (frames_ < 5) hit = 0; if (!hit) for (int i = 0; i < 96; i++) if (pool_o[i].live && has(pool_o[i].type, "Kibidango") && pool_o[i].age == 9) { hit = 1; V3 z = {0}; ev(EV_STOP, 0, 60, 0, 0, z, 1); api->log("star: %d test: the heart stands still at %d %d\n", frames_, m_(pool_o[i].pos.x), m_(pool_o[i].pos.y)); } }
 #endif
     /* whatever happens, the arena goes on 45 seconds after his fall */
-    if (whispy->hp > 0 || !W.mode_arena) since = 0; else if (++since == 2700 && !beaten) { farewell = -1; if (dance == 1) dance = 2; ev(EV_CLEAR, 0, 0, 0, 0, (V3){0, 0, 0}, 1); api->log("star: %d the farewell takes too long\n", frames_); }
+    if (boss_hp(whispy) > 0 || !W.mode_arena) since = 0; else if (++since == 2700 && !beaten) { farewell = -1; if (dance == 1) dance = 2; ev(EV_CLEAR, 0, 0, 0, 0, (V3){0, 0, 0}, 1); api->log("star: %d the farewell takes too long\n", frames_); }
     if (dance_t) return;
     for (int i = 0; i < 4; i++) { u64 h = i < nhero ? player_(i) : 0; int x = h && !own_(i) && may_take(i) && (AT(peek(h + 400), 268, u32) & 0x400) != 0, lying = 0; for (int k = 0; k < nhero; k++) lying |= down[k].on; if (lying) { hold_n[i] = 0; heart_up(i, (V3){0, 0, 0}); continue; }
         Obj *k = &heroes[i]; V3 mid = {k->pos.x, k->pos.y + .5f, 0}, hand = {mid.x, mid.y + .9f, 0};

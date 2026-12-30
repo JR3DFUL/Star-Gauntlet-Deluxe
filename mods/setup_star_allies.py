@@ -23,7 +23,7 @@ import sys
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BOSSES = ('whispy', 'yggy', 'kracko', 'thunder', 'bknight', 'fire', 'ice', 'thunderex', 'fireex', 'iceex', 'hiness')
+BOSSES = ('whispy', 'yggy', 'kracko', 'thunder', 'bknight', 'fire', 'ice', 'thunderex', 'fireex', 'iceex', 'hiness', 'mknight', 'dedede', 'ponkon')
 STEP = 13158704, 0x49281660      # size and check number of romfs/mint/Step.bin of version 1.0.0: places in his files are known for this one only
 SCRIPTS = ('App', 'Default', 'Step')
 MADE = ('hero_auto.h', 'aura_curve.h', 'blur_curve.h', 'fruit_curve.h', 'fx_anim.h', 'fx_table.h', 'fx_table_yggy.h', 'fx_rows_ability.h')     # never in the repo
@@ -221,6 +221,8 @@ class Maker:
         if b in self.B.LIGHT:
             p, a = self.B.LIGHT[b]
             self.tool('boss_light.py', S + '\\gfx\\Step\\Decoration\\' + p.replace('/', '\\') + '.bfres.cmp', a, os.path.join(top, 'light.bin'), boss=b)
+        if b in self.B.CAMS:
+            self.tool('boss_cam.py', S + '\\gfx\\' + self.B.CAMS[b].replace('/', '\\') + '.bfres.cmp', os.path.join(top, 'cams.txt'), boss=b)
 
     # ---------------------------------------------------------------- sounds
     def sounds(self, pool, bosses):
@@ -294,6 +296,9 @@ class Maker:
         light = os.path.join(self.gen if first else top, 'light.bin')
         if os.path.isfile(light):
             link(light, os.path.join(data, 'light.bin'))
+        cams = os.path.join(top, 'cams.txt')
+        if not first and os.path.isfile(cams):
+            link(cams, os.path.join(data, 'cams.txt'))
         missing = []
         for i in self.B.sounds(b):
             p = self.path('snd', '%d.raw' % i)

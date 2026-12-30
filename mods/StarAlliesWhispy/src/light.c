@@ -18,15 +18,15 @@ static void light_go(int i, int trigger) {
 }
 /* "BgAmbient_Tgr01" */
 static void light_signal(const char *n) {
-#ifdef LIGHT_ANIMS      /* one animation for all six lights: 01 to the second set, 02 back to the room's own */
-    if (has(n, "LightAnim")) { int e = s_len(n), k = n[e - 1] - '0'; u64 s[2]; if (!zones || !light_sets(s)) return; lit = 1; api->log("star: %d light %s\n", frames_, n); for (int i = 0; i < 6; i++) { light_read(s[0], i, la[i].from); la[i].live = 1; la[i].f = 0; la[i].zone = k == 1; la[i].total = LIGHT_ANIMS; la[i].n = 0; } return; }
+#ifdef LIGHT_ANIMS      /* one animation for all six lights: 01 to the second set, 02 back to the room's own or on to a third (boss_light.py), 00 = back to the room's own */
+    if (has(n, "LightAnim")) { int e = s_len(n), k = n[e - 1] - '0'; u64 s[2]; if (!zones || !light_sets(s)) return; lit = 1; api->log("star: %d light %s\n", frames_, n); for (int i = 0; i < 6; i++) { light_read(s[0], i, la[i].from); la[i].live = 1; la[i].f = 0; la[i].zone = k; la[i].total = LIGHT_ANIMS; la[i].n = 0; } return; }
 #endif
     int g = n[0] == 'B' ? 0 : n[0] == 'L' ? 1 : 2, e = 0, d = 0; for (; n[e]; e++) if (n[e] == 'D') d = 1; if (e < 6) return;
     lit = 1; api->log("star: light %s\n", n); light_go(g * 2 + d, n[e - 1] - '0');
 }
 static void light_back(void) { if (!lit) return; lit = 0;
 #ifdef LIGHT_ANIMS
-    light_signal("LightAnim02"); lit = 0; return;
+    light_signal("LightAnim00"); lit = 0; return;
 #endif
     for (int i = 0; i < 6; i++) light_go(i, 2); }
 static void light_step(void) {

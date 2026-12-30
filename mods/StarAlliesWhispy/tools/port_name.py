@@ -7,7 +7,7 @@ import msbt
 
 DX, OUT = sys.argv[1:3]
 OLD, ADD = 'Whispy Woods'.encode('utf-16-le'), ' \u2605 Star Allies'.encode('utf-16-le')
-NAME = {'yggy': 'Yggy Woods', 'kracko': 'Kracko', 'bknight': 'Morpho Knight', 'fire': 'Flamberge', 'ice': 'Francisca', 'iceex': 'Francisca', 'fireex': 'Flamberge', 'thunderex': 'Zan Partizanne', 'thunder': 'Zan Partizanne', 'hiness': 'Hyness'}.get(os.environ.get('SA_BOSS'), 'Whispy Woods').encode('utf-16-le')
+NAME = {'ponkon': 'Pon & Con', 'dedede': 'King Dedede', 'yggy': 'Yggy Woods', 'kracko': 'Kracko', 'bknight': 'Morpho Knight', 'fire': 'Flamberge', 'ice': 'Francisca', 'iceex': 'Francisca', 'fireex': 'Flamberge', 'thunderex': 'Zan Partizanne', 'thunder': 'Zan Partizanne', 'hiness': 'Hyness', 'mknight': 'Meta Knight'}.get(os.environ.get('SA_BOSS'), 'Whispy Woods').encode('utf-16-le')
 KEYS = {'Step.msbt': ('CharaWhispy',), 'Omen.msbt': ('Whispywoods',)}
 n = 0
 for p in glob.glob(DX + r'\msg\Ark\**\*.msbt', recursive=True):

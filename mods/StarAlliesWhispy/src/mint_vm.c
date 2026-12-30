@@ -92,7 +92,7 @@ static const char *VAL[] = {"Scn.Step.Chara.Desc", "Scn.Step.CharaUtil.AttackInf
 static int szof(Cls *c);
 static int size_var(const char *t) {
     char b[200]; int n = 0, k = 1; while (t[n] && t[n] != '[' && n < 199) { b[n] = t[n]; n++; } b[n] = 0;
-    if (t[n] == '[' && t[n + 1] >= '0' && t[n + 1] <= '9') { k = 0; for (const char *p = t + n + 1; *p >= '0' && *p <= '9'; p++) k = k * 10 + *p - '0'; } else if (t[n] == '[') return 8;
+    if (t[n] == '[' && t[n + 1] >= '0' && t[n + 1] <= '9') for (const char *p = t + n; *p == '[' && p[1] >= '0' && p[1] <= '9'; p++) { int d = 0; for (p++; *p >= '0' && *p <= '9'; p++) d = d * 10 + *p - '0'; k *= d; }      /* all of its measures: [3][4] is twelve */ else if (t[n] == '[') return 8;
     int arr = t[n] == '['; for (int i = 0; SZ[i].t; i++) if (s_eq(SZ[i].t, b)) return (arr && i < 6 ? 8 : SZ[i].n) * k;   /* lists of plain values take 8 bytes each */
     for (int i = 0; VAL[i]; i++) if (s_eq(VAL[i], b)) return 128 * k;
     Cls *c = get(vm_hash(b), K_CLS); if (c && c->flag & 4) return szof(c) * k; if (c && c->flag == 2) return (arr ? 8 : 4) * k; return 8 * k;
@@ -242,3 +242,7 @@ const char *vm_enum(const char *cls, int v) {
     for (u32 i = 0; i < rd(b, cl); i++) { u32 o = rd(b, cl + 4 + 4 * i); if (rd(b, o + 4) != c->hash) continue; u32 k = rd(b, o + 16); for (u32 q = 0; q < rd(b, k); q++) { u32 z = rd(b, k + 4 + 4 * q); if ((int)rd(b, z + 4) == v) return txt(b, rd(b, z)); } }
     return 0;
 }
+/* the other way round: the number of a name (Mint.Enum.Parse, MintManager.enumValue); -1 if there is none */
+int vm_enum_no(u32 h, const char *n) { Cls *c = get(h, K_CLS); if (!c || !n) return -1; const u8 *b = c->m->b; u32 cl = rd(b, 28);
+    for (u32 i = 0; i < rd(b, cl); i++) { u32 o = rd(b, cl + 4 + 4 * i); if (rd(b, o + 4) != c->hash) continue; u32 k = rd(b, o + 16); for (u32 q = 0; q < rd(b, k); q++) { u32 z = rd(b, k + 4 + 4 * q); if (s_eq(txt(b, rd(b, z)), n)) return (int)rd(b, z + 4); } }
+    return -1; }

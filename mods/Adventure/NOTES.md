@@ -72,3 +72,23 @@ A move of the whole room (rebase) sweeps Deluxe's Kirby through what lies betwee
 Lost places of the picture (feet, in pixels): Heavy Mole y < 16, y > 200, x < 16, x >= 240; the Orb y < 8.
 The Orb after the win (work/t50.c): with nothing pressed the original's Kirby stays at the same height of the picture until the end, and the picture goes on down; in the other 21 fights he stands on ground from the win to the room's end, normal and Extra. Lost in the air (work/t51.c): 60 frames still, then a leap of some 50 pixels, then out of the picture. The lower end of the Orb's room has ground (work/t52.c): from about step 3570 on Kirby stands there, 889 in the room, and the picture leaves him behind.
 Shine and Bright: the two are always objects 15 and 16; the bar's own object (10) only repeats the health of the one that is down, so it does not count: 60, not 90.
+
+## The Kirby of 1993 outside of his own rooms (src/adv_ground.c, src_mod/)
+The original program runs in an empty room of its own (0x90) that never scrolls and makes no enemies (051E = 0: 3F:E6F3 does nothing); its questions about the ground are answered from outside:
+- 3F:EF90 what is at a point (X/$4B x, Y/$4C y; the number comes back in A at EFE4). 3F:F6FB what is at a point for one of the four measuring routines (F14D ceiling, F241 floor, F39E left, F4E2 right; number in A at F766, $11/$12 = place inside the block).
+- Numbers: 00 air, 0D solid, 0E from above, DOWN drops through it, 0F from above only, 10 "/" 45 degrees, 11 "\" 45 degrees, 12 low and 13 high half rising, 14 low and 15 high half falling, 16 and 17 ceiling slopes, 22 top of a ladder, 23 ladder; + 30 the same under water. Slopes of a third do not exist: answered as 45 degrees with $11/$12 set so that the height is right.
+- 05C0 to 05C7 limits of the camera, 05C8 to 05CD Kirby's own (without them he falls to his death at once).
+- 0501 to 0508 the weapon of the frame: kind (FF none, 0 breathing in, 1 slide, ... 4 in his hand, 5 body, untouchable), place, half size, strength. Shots: slots 6 to 8, kind in 6200 + slot (0 star, 1 fire, 2 Cutter, 3 Laser, 5 puff, 6 Beam, 8 U.F.O.'s big one, 13 Star Rod; 4 Mike and 7 Crash strike everything in the picture), strength in 61CA + slot.
+- 05E0 state (1 = mouth full), 05E1 what he does (8 climbs, 0D flies), 05E2 ability in his mouth, 05E3 ability, 05E5 being drawn in, 0597 health 0 to 2F.
+- He gets an ability by his own swallowing script (18:B32E through 3E:CCA7); a thing to breathe in is a real object of his (hit record of an ordinary enemy, 630E = 22, script held by 62A2 >= 80).
+- Strengths: puff 2, slide 2, water gun 2, Laser, Beam, U.F.O. 3 (big shot 25), Cutter, Fireball, Wheel, Ice 4, Fire, Sword 5, Parasol, Freeze, Tornado 6, Star Rod 7 and its star 10, Spark, Needle, Hi-Jump 8, star, Hammer, Stone, Mike 10, Ball 16, Throw 18, Crash 29. Light does nothing in a lit room; Back Drop and Throw need somebody who has been drawn in.
+In Deluxe: the mask is Kirby (Blue) = number 2 in the table 159f0a0, label KirbyBlue in Omen.msbt of all 15 languages. A contact object has four parts for blows (8e72c8).
+
+### Found late (the Kirby outside)
+- Greatest falling speed: script 14:B82B switches his weight off; whoever puts him somewhere must keep the speed (6105/6117), or he hangs.
+- Back Drop / Throw: weapon kind 3 (0501 = 3) takes hold; the thing's hit record bytes 15..17 name its own script for that (common one 16:A9CE); held = shot type 11 (10 points), thrown = type 9 (18 points).
+- An ability taken: the original stops all other things in the list 6032/613A for about 64 steps (3E:DFE5 sets 80 in 62A2, 3E:DFFB takes it away). A star on its way stands still for so long. Its own way, stays.
+- Music: every room chooses by itself on the way in (F859, seen 12 steps after the start: 0C bosses and knights, 14/32/2A minibosses). FF ends it: used once when the world mode starts, or the piece from the start of the game would play on in Deluxe's rooms.
+- Deluxe's unseen Kirby: sound sources hero+656, 8 .. 1304 his own; silent through 10fcd98 while the original's walks (adv_walk.c) or fights (adv_deluxe.c).
+- Pause in a fight: counted by controller reads without a step (15), not by the clock.
+- On Landia (Deluxe's fight "Lor EX & Magolor", room 427): level ground at a height that is not a whole block is unknown to the original, he falls without end in it. adv_world_ride gives him a floor of his own (gorgx/gorgy = the ground's origin) and only moves his place outside (orgx/orgy).

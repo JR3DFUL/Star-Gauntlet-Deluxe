@@ -16,7 +16,7 @@ static void throw_(Ctx *c) {
     if (on && (fallen_(h) || o->hp <= 0 || down[who].on)) { o->state[0] = 0; on = 0; }
     if (!on && !thrown[who]) return; u64 m = peek(peek(h + 304) + 24); f32 *l = &AT(AT(h, 264, u64), 32, f32), *r = m ? &AT(m, 5784, f32) : 0;
     if (on && !thrown[who]) { thrown[who] = 1; safe_(c, h, 1); call(c, F_FALL, 1, (u64[]){h}); api->log("star: %d player %d is thrown up, from %d %d\n", frames_, who + 1, m_(o->pos.x), m_(o->pos.y)); }
-    if (on) { controls(h, 0); if (o->placed || o->hitstop > 0) { l[0] = o->pos.x - OX; l[1] = o->pos.y - OY; l[2] = o->pos.z; u64 v = peek(h + 280); if (v) { AT(v, 8, u64) = 0; AT(v, 16, f32) = 0; } } o->placed = 0; if (o->pos.y > W.ground + .6f || o->hitstop > 0) pose(c, h, 37); }      /* DamageEtc, as there */
+    if (on) { controls(h, 0); if (o->placed || o->hitstop > 0) { l[0] = o->pos.x - OX; l[1] = o->pos.y - OY; l[2] = o->pos.z; u64 v = peek(h + 280); if (v) { AT(v, 8, u64) = 0; AT(v, 16, f32) = 0; } } o->placed = 0; if (o->pos.y > ground_of(o->pos.y) + .6f || o->hitstop > 0) pose(c, h, 37); }      /* DamageEtc, as there */
     if (r) r[7] = r[8] = on ? o->rv.cur * 57.29578f : 0;
     if (!on) { thrown[who] = 0; l[2] = 0; safe_(c, h, 0); controls(h, 1); call(c, F_FALL, 1, (u64[]){h}); /* lands as he always does */ api->log("star: %d player %d is down again, at %d %d\n", frames_, who + 1, m_(o->pos.x), m_(o->pos.y)); } }
 
@@ -25,17 +25,17 @@ static void throw_(Ctx *c) {
 static ImportFn orig_dead; static int fight_lost;
 static int standing(void) { int n = 0; for (int i = 0; i < nhero; i++) { u64 h = player_(i); if (h && !down[i].on && !fallen_(h) && AT(AT(h, 592, u64), 0, int) > 0) n++; } return n; }
 static void dead_check(Ctx *c, void *u) { (void)u; idle++; u64 d = c->x[0], h = peek(d); int i = -1; if (here_() && !beaten && h) for (int k = 0; k < nhero; k++) if (known[k] == h) i = k;      /* the list from the last frame of the fight: the real one is gone once he is left */
-    if (i == 0 && down[0].over && !fight_lost && whispy && whispy->hp > 0) { fight_lost = 1; lost_fight(); }      /* nobody helped player 1 up in time: that ends it too */
+    if (i == 0 && down[0].over && !fight_lost && whispy && boss_hp(whispy) > 0) { fight_lost = 1; lost_fight(); }      /* nobody helped player 1 up in time: that ends it too */
     if (i >= 0 && own_(i)) AT(d, 10, u8) = 0;      /* Deluxe's own 'nobody dies now' (set for its hidden player by its own phase change, and left on): for a Star Allies hero his own script says so, see cannot_die */
 #ifdef PAD2
     if (i >= 0 && !down[i].on && AT(AT(h, 592, u64), 0, int) <= 0) { static int n; if (n++ < 12) api->log("star: %d player %d has nothing left: flags %d %d, over %d, cannot %d, standing %d\n", frames_, i + 1, AT(d, 8, u8), AT(d, 10, u8), down[i].over, cannot_die(i), standing()); }
 #endif
     if (i < 0 || AT(d, 8, u8) || AT(d, 10, u8) || AT(AT(h, 592, u64), 0, int) > 0 || down[i].over) { orig_dead(c); return; }
-    if (whispy && whispy->hp <= 0) { AT(AT(h, 592, u64), 0, int) = 1; return; }      /* nobody falls any more once he is beaten */
+    if (whispy && boss_hp(whispy) <= 0) { AT(AT(h, 592, u64), 0, int) = 1; return; }      /* nobody falls any more once he is beaten */
     if (cannot_die(i)) return;      /* nor while he is in his mouth or on the way out */
     if (!standing() && !fight_lost) { fight_lost = 1; lost_fight(); }
     if (!down[i].on) { if (!standing()) { orig_dead(c); return; } down[i].on = 1; down[i].left = i ? 1200 : 720; down[i].charge = 0; down[i].fresh = 1; api->log("star: %d player %d falls, %d others stand\n", frames_, i + 1, standing()); } }
-static int won_(void) { return whispy && whispy->hp <= 0; }
+static int won_(void) { return whispy && boss_hp(whispy) <= 0; }
 /* half his health, as StateCureHelper gives it */
 static void helped(Ctx *c, u64 h, struct Down *q) { int n = (AT(AT(h, 592, u64), 4, int) + 1) / 2; if (own_(who)) { ME->hp = (ME->hp_max + 1) / 2; hx_run(who, "Scn.Step.Hero.Damage.StateReviveHelper2", "ChangeState(Scn.Step.Hero.Obj)"); } else ME->hp = n; AT(AT(h, 592, u64), 0, int) = n; bar_(c, h, 1); hx_down[who] = hx_up[who] = 0; if (own_(who)) { q->on = 0; return; } q->on = 0; safe_(c, h, 0); call(c, F_SHIELD, 2, (u64[]){peek(h + 560), 120}); controls(h, 1); }
 static void fallen(Ctx *c) {

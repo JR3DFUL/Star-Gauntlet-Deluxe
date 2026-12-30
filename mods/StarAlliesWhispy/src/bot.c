@@ -15,7 +15,7 @@ static void bot(u64 st) {
     if (frames_ == 3 || frames_ == 300 || frames_ == 900) { int n = 0, cs = 0; for (int i = 0; i < 96; i++) { n += pool_o[i].live != 0; cs += car[i].made; if (pool_o[i].live) api->log("again: fight %d frame %d object %d %s %s at %d %d\n", bot_fights, frames_, i, pool_o[i].type + 27, pool_o[i].state, m_(pool_o[i].pos.x), m_(pool_o[i].pos.y)); }
         u64 en = enemies(); api->log("again: fight %d frame %d: %d objects, %d stand-ins, %d enemies of the game, Kirby %d %d health %d mouth %d, picture %d to %d ground %d camera %d %d high %d, boss %d of %d angry %d face %s, beaten %d music %d arena %d blur %d stands %d\n", bot_fights, frames_, n, cs, en ? AT(en, 424, int) : -1, m_(heroes[0].pos.x), m_(heroes[0].pos.y), heroes[0].hp, bot_full(), m_(W.left), m_(W.right), m_(W.ground), m_(W.cam_target.x), m_(W.cam_target.y), m_(W.cam_height), whispy->hp, whispy->hp_max, whispy->angry, whispy->state, beaten, want_music, W.mode_arena, sa_blur, staged); }
     Obj *k = &heroes[0], *o = 0; f32 px = k->pos.x, py = k->pos.y, d = whispy->pos.x - px, best = 99; int dir = d > 0 ? 1 : -1, full = bot_full(); const char *does = "nothing";
-    if (frames_ < 60 || staged || k->captor || held || k->hp <= 0 || whispy->hp <= 0 || down[0].on || (BOT_IDLE && frames_ >= BOT_IDLE)) goto out;
+    if (frames_ < 60 || staged || k->captor || held || k->hp <= 0 || boss_hp(whispy) <= 0 || down[0].on || (BOT_IDLE && frames_ >= BOT_IDLE)) goto out;
     if (jump) jump--;
 #ifdef BOT_LURE      /* he goes where the boss breathes in: 1 stands, 2 crouches, 3 stands and cannot be hurt */
     if (has(whispy->state, "StateVacuum")) { does = "is lured"; f32 far = d * dir; if (BOT_LURE == 2 && far < 6) y = -1; else x = far > 2.6f ? dir : 0;

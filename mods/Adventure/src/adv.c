@@ -27,6 +27,9 @@ static int boss_total(const Adv *d,const NES *g){ int s=R(0x59A)&0x7F,n=0,t=adv_
   if(s>17||W(0x6128+s)!=t||(W(0x61CA+s)&0x80)) return 0; return W(0x61CA+s); }
 
 static const u16 kWatch[]={0xCD1E,0xCD66,0xCD72,0xE48C,0xA2F9,0xF826,0xF859,0xCC63,0x8000,0x83BB,0x85BA,0x9DFD,0xA06F};
+static const u16 kWorld[]={0xE4A2,0xEF90,0xEFE4,0xF14D,0xF241,0xF39E,0xF4E2,0xF6FB,0xF649,0xF677,0xF6A0,0xF6C8,0xF766};
+static void frame(Adv *d,u8 b); static int boot(Adv *d,const u8 *rom,u32 size,int extra); static int arrive(Adv *d,int max);
+#include "adv_ground.c"
 static void box(Adv *d,NES *g){                       /* 39:8000: object 6E tests itself against Kirby's weapons, his shots and Kirby; its record is at (27) */
   int s=R(0x6E); u16 p=(u16)(R(0x27)|R(0x28)<<8); u8 fl=nes_peek(g,(u16)(p+2)),touch=nes_peek(g,(u16)(p+4)); AdvHazard *h; if(s>17) return;
   if(d->hits[s]){ int n=d->hits[s]; d->hits[s]=0; if(!(fl&0x20)){ R(0x508)=(u8)(n>255?255:n); g->pc=0x8396; } }
@@ -37,6 +40,7 @@ static void box(Adv *d,NES *g){                       /* 39:8000: object 6E test
     h->health=W(0x61CA+s); h->kind=h->type==5?ADV_K_ITEM:is_boss(d,h->type)&&((fl&0xC0)||(h->type>=0x32&&h->type<=0x35))?ADV_K_BOSS:h->inhalable?ADV_K_ENEMY:h->damage?ADV_K_HAZARD:ADV_K_FX; d->known[s]=h->kind; d->knownser[s]=d->serial[s]; } }
 static void on_pc(NES *g,u16 pc,void *user){
   Adv *d=(Adv*)user; int i,s; AdvLatch *w=&d->work;
+  if(d->world>1&&pc>=0xEF00&&pc<0xF800){ world_pc(d,g,pc); return; }      /* also for the copy that only draws: it walks on the same ground */
   if(g!=&d->n) return;                                /* the scratch machine only shows, it must not count */
   switch(pc){
   case 0xCD1E: d->s68=R(0x68); d->s69=R(0x69); d->kept=g->x; return;                                /* object X is about to draw itself: its sprites go in at 68 upwards or at 69 downwards */
@@ -45,14 +49,15 @@ static void on_pc(NES *g,u16 pc,void *user){
   case 0xCD72: { AdvLatch *p=&d->page[W(0x603D)&1]; av_copy(w->r,g->ram,0x600); av_copy(w->w,g->wram,0x700); av_copy(p,w,sizeof *w); w->n=0; w->nhz=0; return; }      /* the picture's list of sprites is complete */
   case 0xE48C: d->main++; if(d->ok&&d->fight<ADV_F_WON&&R(0x56A)==1) d->left=1; for(s=2;s<ADV_SLOTS;s++) if(d->take[s]==1){ u8 a=g->a,x=g->x,y=g->y; d->take[s]=0; g->x=(u8)s; if(!(W(0x6128+s)&0x80)) nes_call(g,0xD655,20000); g->a=a; g->x=x; g->y=y; } return;
   case 0xA2F9: if(BKA==0x13&&d->boss==ADV_WHISPY&&!d->lead){ R(0x560)=adv_bosses[ADV_WHISPY].screen; R(0x561)=adv_bosses[ADV_WHISPY].pos; } return;      /* the original lets Kirby in one screen higher and he walks down to Whispy; here he starts beside him */
+  case 0xE4A2: if(d->world>1) world_work(d,g); return;
   case 0xF826: if(d->nsfx<4) d->sfx[d->nsfx++]=g->a; return;
-  case 0xF859: if(d->nmusic<4) d->music[d->nmusic++]=g->a; return;
+  case 0xF859: if(d->world){ g->pc=0xEFA6; return; } if(d->nmusic<4) d->music[d->nmusic++]=g->a; return;
   case 0xCC63: s=g->x; if(s<ADV_SLOTS){ d->serial[s]++; if(s>=6&&s<9) d->ev|=ADV_E_SHOT; else if(s>=9) d->ev|=ADV_E_NEW; } return;
-  case 0x8000: if(BK8==0x39) box(d,g); return;
+  case 0x8000: if(BK8==0x39) { if(!d->offering) box(d,g); } return;
   case 0x83BB: if(BK8==0x39&&d->outside&&(W(0x6128+(R(0x6E)&31))&0x7F)!=5) g->pc=0x840E; return;       /* no touching the Kirby who is not there */
   case 0x85BA: if(BK8==0x39&&is_boss(d,W(0x6128+(R(0x6E)&31)))) d->ev|=ADV_E_BOSS_HURT; return;
   case 0x9DFD: if(BK8==0x21) d->ev|=ADV_E_KIRBY_HURT; return;
-  case 0xA06F: { const AdvBoss *b=&adv_bosses[d->boss]; if(BKA!=0x13||!d->force) return; d->force=0;    /* the original's way into a room; led to the boss' door */
+  case 0xA06F: { const AdvBoss *b=&adv_bosses[d->boss]; if(BKA!=0x13||!d->force) return; d->force=0; if(d->world){ R(1)=R(2)=0; R(3)=0x90; R(4)=0; R(5)=0x26; g->pc=0xA0EF; return; }    /* the original's way into a room; led to the boss' door */
       if(b->level>=0){ R(0x558)=(u8)b->level; R(0x55E)=(u8)b->level; R(0x55F)=0; R(1)=R(2)=0; g->pc=0xA2B0; }
       else { R(1)=R(2)=0; R(3)=(u8)b->room; R(4)=(u8)((b->room>>8)<<7|b->screen); R(5)=b->pos; g->pc=0xA0EF; } return; }
   } }
@@ -118,16 +123,18 @@ static void build(Adv *d,NES *n,AdvView *v){ const AdvLatch *l=&d->shown; const 
   /* sprites: the lists give who drew which; the lowest numbers are in front */
   { u8 who[64],bk[64]; int e; for(i=0;i<64;i++){ who[i]=ADV_SLOTS; bk[i]=0; } for(i=0;i<l->n;i++) for(x=l->own[i].a;x<l->own[i].b&&x<64;x++){ who[x]=l->own[i].o; bk[x]=l->own[i].back; }
     v->ngroup=0; v->kshown=0; for(e=64;e>0;){ i=e-1; while(i>0&&who[i-1]==who[e-1]&&bk[i-1]==bk[e-1]) i--; if(who[i]==1) v->kshown=1; if(!(d->outside&&who[i]<6)) put_group(d,l,n,v,who[i],i,e,bk[i]); e=i; } }
+  if(d->world>1){ s32 ax=d->orgx*256,ay=d->orgy*256; v->cam_x+=ax; v->cam_y+=ay; v->kx+=ax; v->ky+=ay; v->kbox_y+=ay; for(i=0;i<v->ngroup;i++) v->group[i].x+=ax,v->group[i].y+=ay; }      /* world pixels */
   d->fresh=0; }
 /* Kirby's own routines are in banks 14 to 17 (00:D786 = none for a moment). From bank 20 on something else moves him: Dedede's mouth, Bugzzy's and the Turtle's grip, a scene */
 static void outside_before(Adv *d){ NES *g=&d->n; int bk=W(0x62A3)&0x7F; if(bk>=0x20) d->held=1; else if(bk) d->held=0; R(0x597)=R(0x596); d->life_was=R(0x597); if(d->held) return; { int x=d->ox>>8,y=(d->oy>>8)-ADV_FEET; W(0x6075)=R(0x83)=(u8)x; W(0x6087)=R(0x95)=(u8)(x>>8); /* in the Orb's fight, and in the first frames of some rooms, the game works with his height in the picture: the difference stays as it is */ int off=(s16)((W(0x6099)|W(0x60AB)<<8)-(R(0xB9)|R(0xCB)<<8)); W(0x6099)=(u8)y; W(0x60AB)=(u8)(y>>8); y-=off; R(0xB9)=(u8)y; R(0xCB)=(u8)(y>>8);
   W(0x60E1)=W(0x60F3)=W(0x6105)=W(0x6117)=0; } }
 int adv_step(Adv *d,u8 buttons,AdvView *v){ NES *g=&d->n; int i,tot,first; if(!d->ok) return 0;
   for(i=0;i<ADV_SLOTS;i++) if(d->hits[i]&&d->hitage[i]++>1) d->hits[i]=0;      /* the original looks in the next frame, rarely one later; a blow it does not look at then has missed and does not wait for him */
-  d->nsfx=d->nmusic=0; d->ev=0; if(d->outside){ buttons=(u8)(R(0x5E3)==0x18&&!d->held?buttons&NES_B:0); outside_before(d); if(buttons&&!d->held) W(0x61DD)=d->oleft?0xC0:0x40; }      /* the Star Rod against Nightmare stays the original's own: a player outside only says when and to which side */
-  nes_frame(g,(u8)(buttons&~(NES_START|NES_SELECT))); d->frame++;
+  d->nsfx=d->nmusic=0; d->ev=0; if(d->world&&d->fight==ADV_F_LOST_OVER){ v->fight=d->fight; v->events=0; v->nsfx=v->nmusic=0; return d->fight; } if(d->world) buttons=world_before(d,buttons); if(d->outside){ buttons=(u8)(R(0x5E3)==0x18&&!d->held?buttons&NES_B:0); outside_before(d); if(buttons&&!d->held) W(0x61DD)=d->oleft?0xC0:0x40; }      /* the Star Rod against Nightmare stays the original's own: a player outside only says when and to which side */
+  nes_frame(g,(u8)(buttons&~(NES_START|(d->world?0:NES_SELECT)))); d->frame++;
   /* what the console will show next: the page of sprites its NMI is about to send, and a whole picture drawn by a copy of the machine */
   av_copy(&d->shown,&d->page[(W(0x603D)&1)^1],sizeof(AdvLatch)); if(d->blind){ v->frame=d->frame; } else { av_copy(&d->next,g,(u32)((u8*)g->ln-(u8*)g)); d->next.nopic=0; nes_frame(&d->next,0); build(d,&d->next,v); }
+  if(d->world){ world_after(d); if(d->fight==ADV_F_RUN&&(R(0x597)&0x80)){ d->fight=ADV_F_LOST; d->ev|=ADV_E_KIRBY_DEAD; } if(R(0x56A)) d->fight=ADV_F_LOST_OVER; world_view(d,v); tot=0; first=-1; goto told; }
   tot=boss_total(d,g); first=-1; for(i=0;i<d->shown.nhz&&first<0;i++) if(d->shown.hz[i].kind==ADV_K_BOSS&&d->shown.hz[i].hittable&&d->shown.hz[i].health>0&&d->shown.hz[i].health<128) first=d->shown.hz[i].slot;
   d->slot=first; i=R(0x55E)|R(0x55F)<<8;
   if(tot==d->last) d->still++; else { d->still=0; d->last=tot; }
@@ -137,6 +144,7 @@ int adv_step(Adv *d,u8 buttons,AdvView *v){ NES *g=&d->n; int i,tot,first; if(!d
   if(d->left&&d->fight<ADV_F_WON) return adv_retry(d)?adv_step(d,buttons,v):0;      /* he walked out of the room through its door before the win: the fight begins anew */
   if(R(0x56A)||i!=d->room){ if(d->fight==ADV_F_WON) d->fight=ADV_F_WON_OVER; else if(d->fight==ADV_F_LOST) d->fight=ADV_F_LOST_OVER; }
   if(d->fight==ADV_F_WON) d->won_for++;
+told:
   i=R(0x5E3)==0xFF?-1:R(0x5E3); if(i!=d->last_ability&&i>=0) d->ev|=ADV_E_ABILITY; d->last_ability=i;
   v->held=(u8)(d->outside&&d->held); v->cost=0; if(d->outside&&R(0x597)!=d->life_was) v->cost=(u8)((d->life_was-((R(0x597)&0x80)?-1:R(0x597))+7)/8);
   v->boss_health=tot; v->boss_health_max=d->max; v->frame=d->frame; v->events=d->ev; v->fight=d->fight; v->nsfx=d->nsfx; v->nmusic=d->nmusic; for(i=0;i<4;i++){ v->sfx[i]=d->sfx[i]; v->music[i]=d->music[i]; }

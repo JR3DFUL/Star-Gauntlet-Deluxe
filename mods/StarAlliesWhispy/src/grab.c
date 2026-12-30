@@ -16,8 +16,9 @@ CA("chkCapture(int,Scn.Step.Capture.SlotKind,int,int,const ref Hel.Geo.Aabb3)") 
     RI(yes) }
 CA("isCapture()const") { int w = gr_who(a[1].p); int n = 0; if (w >= 0) n = gr_held(w); else for (int i = 0; i < 4; i++) n += heroes[i].captor == O(1); RI(n > 0) }
 CA("attackerCountMax()const") RI(gr_who(a[1].p) >= 0 ? NSLOT : 1)
+CA("setNextStateKind(int)") { if (gr_who(a[0].p) < 0) EACH(O(0)) if (h->cap_ix == 0) h->cap_next = a[1].i, h->cap_nset = 1; }      /* the first one held (sa 19c694) */
 CA("setNextStateKind(int,int)") { int w = gr_who(a[0].p), s = a[1].i; if (w < 0) { int kk = a[2].i; EACH(O(0)) if (h->cap_ix == s) h->cap_next = kk, h->cap_nset = 1; return; } if (w >= 0 && s >= 0 && s < NSLOT && grab[w][s].o) { grab[w][s].kind = a[2].i; grab[w][s].set = 1; grab[w][s].right = heroes[w].right; } }
-CA("setConstraintOffset(int,const ref Hel.Vector3)") { int w = gr_who(a[0].p), s = a[1].i; if (w >= 0 && s >= 0 && s < NSLOT) grab[w][s].off = *V(2); }
+CA("setConstraintOffset(int,const ref Hel.Vector3)") { int w = gr_who(a[0].p), s = a[1].i; if (w >= 0 && s >= 0 && s < NSLOT) grab[w][s].off = *V(2); if (w < 0) { V3 q = *V(2); if (!O(0)->right) q.x = -q.x, q.z = -q.z; EACH(O(0)) if (h->cap_ix == s) { h->cap_off = q; h->cap_set = 1; } } }
 CA("resetConstraintOffset(int)") { int w = gr_who(a[0].p), s = a[1].i; if (w >= 0 && s >= 0 && s < NSLOT) grab[w][s].off = (V3){0, 0, 0}; }
 CA("setIsResistible(bool)") { if (gr_who(a[0].p) < 0) EACH(O(0)) h->cap_res = a[1].w != 0; }      /* the things of this fight do not struggle; whoever is in his mouth does while he chews */
 CA("resistPower(int)const") RI(0)

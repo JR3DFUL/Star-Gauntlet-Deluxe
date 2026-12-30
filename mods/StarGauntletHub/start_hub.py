@@ -33,16 +33,16 @@ import start_door_test as door                               # noqa: E402
 NAMES = os.path.join(MODS, 'Star Gauntlet Names')              # a folder of its own: it has to come first in the alphabet, the first one wins
 STAR_ALLIES = {'whispy': 'StarAlliesWhispy', 'yggy': 'StarAlliesYggy', 'sa-kracko': 'StarAlliesKracko', 'sa-zan': 'StarAlliesZan', 'sa-morpho': 'StarAlliesMorpho', 'sa-flamberge': 'StarAlliesFlamberge', 'sa-francisca': 'StarAlliesFrancisca',
                'sa-zan-ex': 'StarAlliesZanEx', 'sa-flamberge-ex': 'StarAlliesFlambergeEx', 'sa-francisca-ex': 'StarAlliesFranciscaEx', 'sa-hyness': 'StarAlliesHyness',
-               'sa-meta-knight': 'StarAlliesMetaKnight', 'sa-dedede': 'StarAlliesDedede', 'sa-pon-con': 'StarAlliesPonCon', 'sa-void': 'StarAlliesVoid'}      # each boss is a mod of his own
+               'sa-meta-knight': 'StarAlliesMetaKnight', 'sa-dedede': 'StarAlliesDedede', 'sa-pon-con': 'StarAlliesPonCon', 'sa-void': 'StarAlliesVoid', 'sa-void-ex': 'StarAlliesVoidEx'}      # each boss is a mod of his own
 FOLDERS = [os.path.join(MODS, m, 'romfs') for m in list(STAR_ALLIES.values()) + ['DreamLand', 'DreamLand2', 'Star Gauntlet Names']]
 ADV, ADV2 = os.path.join(MODS, 'Adventure', 'adv_fight.off'), os.path.join(MOD, 'adv_fight2.off')
 FIGHT, FIGHT2 = os.path.join(MODS, 'DreamLand', 'dl1_fight.off'), os.path.join(MOD, 'dl1_fight2.off')
-LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland', 'dreamland2', 'adventure', 'sa-kracko', 'sa-zan', 'sa-morpho', 'sa-flamberge', 'sa-francisca', 'sa-zan-ex', 'sa-flamberge-ex', 'sa-francisca-ex', 'sa-hyness', 'sa-meta-knight', 'sa-dedede', 'sa-pon-con', 'sa-void')      # HUB: BOSS[] in hub.c
+LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland', 'dreamland2', 'adventure', 'sa-kracko', 'sa-zan', 'sa-morpho', 'sa-flamberge', 'sa-francisca', 'sa-zan-ex', 'sa-flamberge-ex', 'sa-francisca-ex', 'sa-hyness', 'sa-meta-knight', 'sa-dedede', 'sa-pon-con', 'sa-void', 'sa-void-ex')      # HUB: BOSS[] in hub.c
 with open(os.path.join(MOD, 'bosses.json'), encoding='utf-8') as f_:
     LISTS = json.load(f_)
 GAMES, BOSSES = LISTS['games'], {b['id']: b for b in LISTS['bosses']}
 
-MASKS = {'KirbyGreen': 'Kirby \u2605 Dream Land', 'KirbyYellow': 'Kirby \u2605 Dream Land 2', 'Waddledee': 'Parasol Waddle Dee \u2605 Star Allies', 'CastWaddleDee': 'Parasol Waddle Dee \u2605 Star Allies',
+MASKS = {'KirbyGreen': 'Kirby \u2605 Dream Land', 'KirbyBlue': 'Kirby \u2605 Adventure', 'KirbyYellow': 'Kirby \u2605 Dream Land 2', 'Waddledee': 'Parasol Waddle Dee \u2605 Star Allies', 'CastWaddleDee': 'Parasol Waddle Dee \u2605 Star Allies',
          'Bonkers': 'Knuckle Joe \u2605 Star Allies'}         # the masks that make somebody else of a player: see choose() in hub.c
 
 
@@ -99,7 +99,7 @@ def named(b, new):
 
 def names(game):
     """The names in the character select, made on this PC from the game's own text files"""
-    from_game = {'KirbyGreen': 'DreamLand/dl1_world.off', 'KirbyYellow': 'DreamLand2/dl2_world.off'}
+    from_game = {'KirbyGreen': 'DreamLand/dl1_world.off', 'KirbyYellow': 'DreamLand2/dl2_world.off', 'KirbyBlue': 'Adventure/adv_world.off'}
     here = {k: v for k, v in MASKS.items() if os.path.isfile(os.path.join(MODS, from_game.get(k, 'StarAlliesWhispy/star_whispy.off')))}      # without his game it is the usual mask
     new = {'Omen.msbt': here}
     shutil.rmtree(os.path.join(NAMES, 'romfs.off'), ignore_errors=True)

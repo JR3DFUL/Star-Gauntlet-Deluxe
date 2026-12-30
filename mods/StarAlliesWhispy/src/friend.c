@@ -58,7 +58,7 @@ static void friend_out(Ctx *c) {
     static char was[128]; if (!s_eq(was, o->state)) { cp(was, o->state, 128); static int n; if (n++ < 300) api->log("star: %d friend: %s, %s, at %d %d, health %d\n", frames_, o->state + 14, o->anim_name, m_(o->pos.x), m_(o->pos.y), o->hp); } }
 /* what reaches him: every box of theirs against his body */
 static void friend_strikes(void) {
-    Obj *k = &heroes[1]; if (!hxs[1].on || k->hp <= 0 || k->captor || down[1].on || (whispy && whispy->hp <= 0)) return; if (W.stop > 0 || (k->has_next && has(k->next, "Damage."))) return;      /* everything stands still for a few frames after a hit, and one hit counts once */
+    Obj *k = &heroes[1]; if (!hxs[1].on || k->hp <= 0 || k->captor || down[1].on || (whispy && boss_hp(whispy) <= 0)) return; if (W.stop > 0 || (k->has_next && has(k->next, "Damage."))) return;      /* everything stands still for a few frames after a hit, and one hit counts once */
     f32 x = k->pos.x, y = k->pos.y + .5f;
     for (int i = 0; i < 96; i++) { Obj *o = &pool_o[i]; if (!o->live || o->dying || o->owner || car[i].pull || has(o->type, "Kibidango")) continue; for (int b = 0; b < 9; b++) { Branch *t = b < 8 ? &o->atk[b] : &o->root; if (t->is_hit || !t->active || t->power <= 0 || t->power >= 999 || (b == 8 && !o->body_attacks)) continue;
         int round = b == 8 && !t->n && o->radius > 0; if (round) { f32 dx = o->pos.x + o->center.x - x, dy = o->pos.y + o->center.y - y, d = o->radius + .4f; if (dx * dx + dy * dy < d * d && hx_hurt(1, o, t, (V3){o->pos.x, o->pos.y + .5f, 0})) { api->log("star: %d the friend runs into %s, strength %d, %d left\n", frames_, o->type + 27, t->power, k->hp); return; } }

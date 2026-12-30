@@ -45,10 +45,18 @@ def props():
 def background():
     d = fres.load(G + '\\%sBg\\%s.bfres.cmp' % (D, W['bg'])); f, B = multi.parts(d); b = next(iter(B.values())); f, M = multi.parts(fres.load(G + '\\%sBg\\Parts.bfres.cmp' % D)); bones, shapes = [('TopL', None, *b.srt(0))], []
     other = [n for n in b.bones[1:] if not n.startswith(D + 'Bg')]
+    up = set()                                                # a place without a picture that carries one with a picture stays
+    for i, n in enumerate(b.bones):
+        if i and n not in other:
+            j = b.parent[i]
+            while j > 0: up.add(b.bones[j]); j = b.parent[j]
+    other = [n for n in other if n not in up]
     if other: print('  places in the background without a picture (left out):', len(other), other[:3])
     for i, n in enumerate(b.bones[1:], 1):
         if n in other: continue
-        k = re.sub(r'L\d+$', '', n)[len(D + 'Bg'):]; m = M[k]; bones += [('Sa' + n, b.bones[b.parent[i]], *b.srt(i)), (n + '_' + k, 'Sa' + n, *m.srt(0))]
+        above = b.bones[b.parent[i]]; above = above if b.parent[i] == 0 or not above.startswith(D + 'Bg') else 'Sa' + above
+        if not n.startswith(D + 'Bg'): bones.append((n, above, *b.srt(i))); continue
+        k = re.sub(r'L\d+[a-z]?(_\d+)?$', '', n)[len(D + 'Bg'):]; m = M[k]; bones += [('Sa' + n, above, *b.srt(i)), (n + '_' + k, 'Sa' + n, *m.srt(0))]
         shapes += [(m, j, n + '_' + k) for j in range(len(m.shapes)) if not is_light(m, j)]
     save(L + r'\Bg\Bg.bfres.cmp', build(fres.load(DX + L + r'\Bg\Bg.bfres.cmp'), [('TopL', bones, shapes)], ('TopL', BGMAT)))
 

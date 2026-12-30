@@ -2,9 +2,9 @@
 
     import setup_adventure as adv
     rom3 = adv.rom([named file or None], REPO)              the bytes of the player's own copy, or None
-    fight3, portraits3 = adv.build(c, work, HERE)           compiled on this PC (only if rom3)
+    fight3, world3, portraits3 = adv.build(c, work, HERE)   compiled on this PC (only if rom3)
     more += ['--adventure', file with rom3, portraits3]     for next_pictures.py and player_faces.py
-    adv.install(mods, fight3, rom3)
+    adv.install(mods, fight3, world3, rom3)
 
 The fight draws with the same empty models as the bosses of Dream Land (tools/dx_carrier.py there).
 """
@@ -39,19 +39,21 @@ def rom(named, repo):
 
 
 def build(c, work, mods_source):
-    """The fights and the portraits. c: the Compiler of setup_star_gauntlet.py; mods_source: the folder mods of this project"""
+    """The fights, the original Kirby for all rooms and the portraits. c: the Compiler of setup_star_gauntlet.py; mods_source: the folder mods of this project"""
     here, r = os.path.join(mods_source, 'Adventure'), []
     for name, files in (('adv_machine.c', ('nes.c', 'adv.c')), ('adv_portraits.c', ('nes.c', 'adv.c', 'adv_portrait.c', 'adv_mem.c'))):
         r.append(os.path.join(work, name))
         with open(r[-1], 'w') as f:
             f.write(''.join('#include "%s"\n' % os.path.join(here, 'src', n).replace('\\', '/') for n in files))
     fight = c.dll('adv_fight.dll', [(os.path.join(here, 'src_world', 'host', 'adv_host.c'), ['-DSHIP']), (r[0], [])])
-    return fight, c.dll('adv_portrait.dll', [(r[1], [])])
+    world = c.dll('adv_world.dll', [(os.path.join(here, 'src_mod', 'adv_walk.c'), []), (r[0], [])])
+    return fight, world, c.dll('adv_portrait.dll', [(r[1], [])])
 
 
-def install(mods, fight, data):
+def install(mods, fight, world, data):
     d = os.path.join(mods, 'Adventure')
     os.makedirs(d, exist_ok=True)
     shutil.copyfile(fight, os.path.join(d, 'adv_fight.off'))
+    shutil.copyfile(world, os.path.join(d, 'adv_world.off'))
     with open(os.path.join(d, 'adv.nes'), 'wb') as f:
         f.write(data)

@@ -21,19 +21,19 @@ struct Obj {
     Rot rh, rd, rv, rha, rva, rda; Fx fx[10]; f32 scale_base, scale_model, scale_state, scale; int visible;
     Branch atk[8], hit[8], root; int body_hits, body_attacks, no_body; char on_dmg[128], on_atk[128];
     void *custom; char custom_cls[128]; int trig[16]; u32 signal; int eat_weight;      /* Vacuum.Receiver.setEatWeight: 2 = he counts as two in the mouth */ int angry, angry_max;      /* Chara.AngryCtrl (1898e0): how angry he is, 0 not yet, and the last degree he has */ f32 angry_rate[6]; char angry_fn[6][96];
-    const char *nname[24]; f32 se_less; V3 prev; int hitstop, sf_new, placed, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow; struct { char def[3], on[3]; int set, mode, id, n; V3 off; f32 r; V2 sum, dir; } nu;      /* Chara.NururiCtrl (sa_host.c: nururi) */ V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age; f32 mtx_sc;
+    const char *nname[24]; f32 se_less; V3 prev; int hitstop, sf_new, placed, land, wall; char model_path[96], anim_path[96]; int inst, use_map, thru, shadow; struct { int off, def_off, y, n, i; } bb; struct { char def[3], on[3]; int set, mode, id, n; V3 off; f32 r; V2 sum, dir; } nu; struct { int on, n; struct { Box3 b; f32 f[4]; } a[4]; } hs;      /* Hero.NururiSender (sa_host.c: hero_push) */ int rot_off;      /* Chara.NururiCtrl (sa_host.c: nururi) */ V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age; f32 mtx_sc;
     int can_capture, vac_res, vac_off, anim_mem, sub_slots, nplay; f32 blend; char anim_name[64], entry[32];                         /* what is played, which model of the file */
     Dmg dmg, kept, cand; int hurt_wait;      /* DamageInfoCtrl: the hit of this frame, the last one there was, and the strongest that has reached it and is still to be answered */
     struct { int hp, part; } corpse; struct { int on, prev; } sflag[2]; int no_change, no_burst, cap_ignore, only_seen, dead_asked;      /* hitPointCorpse; StateChecker damageState, iceCubeState; ObjCollReactor; Capture.Receiver; DeadEffectCtrl */
     V3 shk, shdir; Fiber *shf;                        /* shaken by a hit: his ShakeScript */
     struct { Fiber *f; int live; f32 r, g, b, a, rate; } flash;       /* coloured by a hit: his FlashScript */
-    struct { int on, end; f32 frame, len; char name[64]; int node[8], n; } eye;      /* an animation on some bones only */
-    const char *no_mesh[4]; int guard_type, hp_part, pop_item;      /* tenths already taken off the next point */ int level, ability, brain_new, caged, corrected, bone_on, mesh_off, through, ncoll, coll[8][3], coll_now[2], safe[22], safe_wait, safe_flash; Hflash hf[5]; V3 bone_t[9];                               /* from the one who made it; which ability it carries (Star Allies' number) */
+    struct { int on, end, loop; f32 frame, len; char name[64]; int node[8], n; } eye;      /* an animation on some bones only */
+    const char *no_mesh[4]; f32 cage_x, cage_y; int cage_tv; f32 gp_deg, gp_deg_rate, gp_line, gp_to, gp_less, gp_eff; int gp_hold;      /* GuardCtrl: see guard_calc */ int guard_type, hp_part, pop_item;      /* tenths already taken off the next point */ int level, ability, brain_new, caged, corrected, bone_on, mesh_off, through, ncoll, coll[8][3], coll_now[2], safe[22], safe_wait, safe_flash; Hflash hf[5]; V3 bone_t[9];                               /* from the one who made it; which ability it carries (Star Allies' number) */
     V3 st3, st3_was; f32 st_was; /* the state's scale by axis (0: 1, 1, 1) and the one of the state before */
     V3 nscale[2];                                     /* stretched bones 0 and 1 (0 = as it is) */
     struct { int on, end, loop; f32 frame, len, rate; char name[64]; int node[4], n; } eye2;      /* the same on the second place for part animations (the first is eye) */ f32 eye_rate;
     int dir_type; f32 hp_rate; V3 node_dir[2]; int node_dir_on;      /* node_dir: front and up of a bone a script turns by hand (G3D.NodeRef.editorSetRotate); node_dir_on = 1 + the bone */
-    Obj *con_to; int con_id, con_node, con_on; V3 con_at; Obj *shake_of;      /* CharaUtil.ConstraintCtrl: drawn at another one's bone, or at a place */
+    Obj *con_to; int con_id, con_node, con_w, con_on, stepped; V3 con_at, con_off; Obj *shake_of;      /* CharaUtil.ConstraintCtrl: drawn at another one's bone, or at a place */
     int gim, renewed; void *gmod;      /* a thing of the room (Scn.Step.Gimmick) and its model */
     int team;       /* OColl.TeamNo as its settings say; 0 = not said */
     int owner;      /* 1 + the player whose weapon this is, 0 for everything of the boss */ Obj *captor; V3 cap_off; u32 cap_sig, sets; f32 resist; int dead_fx, dead_se, dead_quake, chewed; V3 cap_at, cap_po; int cap_on, cap_set, cap_res, cap_try, uncaged; f32 sq_amt; int sq_n, sq_i; V2 cdiff; int can_capture0, no_death; int cap_kind, cap_next, cap_nset, cap_ix, cap_ndon; struct { Obj *o; int i, w; } cap_nd; f32 dead_fxs; V3 node_deg; int node_deg_on; Obj *flash_of; /* his colour flashes are another's (FlashCtrl.setParent) */ int cap_mon; f32 cap_mx[3][4]; int parent1; /* 1 + who made it (Owner.parentId) */ int root1; /* 1 + the thing at the root of who made it (OColl.Owner.rootId), 0: itself */ V3 rot_m[3]; int rot_age; const char *an_res[3]; u32 res_of[3]; int hp_full, retry_kind, handicap, lost, wait_more, no_count;                       /* swallowed: who holds this hero, where */
@@ -45,11 +45,12 @@ typedef struct {
     int mode_arena, frame; u32 seed;
     /* what happened this frame, for the game to carry out */
     struct { int what; int a, b; f32 x, y, z, s; char name[64]; Obj *o; } ev[256]; int nev; V3 quake; int stop; f32 white, white_down; int blur; V3 blur_at;     /* everything stands still; white picture; blur at his defeat */
+    V2 hero_push[4];      /* by falling rocks (sa_host.c: hero_push); the game moves its players by it */
 } World;
 enum { EV_SE = 1, EV_SE_STOP, EV_BGM, EV_BGM_FADE, EV_EFFECT, EV_EFFECT_END, EV_QUAKE, EV_LIGHT, EV_PANEL, EV_CREATE, EV_DEAD, EV_HITSTOP, EV_CLEAR, EV_CINEMA, EV_SHAKE, EV_ITEM, EV_CAPTURE, EV_RELEASE, EV_HURT, EV_STOP, EV_CHEW };
 #define CAGE_SIDE .8f
 #define CAGE_TOP 1.2f
-typedef struct { int used; Box3 box; V3 v; } Wind; extern Wind winds[8]; extern World W; extern Obj pool_o[96]; extern Obj heroes[4]; extern int nhero;
+typedef struct { int used; Box3 box; V3 v; } Wind; extern Wind winds[8]; extern World W; extern Obj pool_o[96]; extern Obj heroes[4]; extern int nhero; extern f32 sa_floor[4]; extern int sa_floors; extern int sa_ghosts; extern Fn *sa_thrown[4]; void sa_cams(const char *s, int size); int boss_hp(Obj *one); int boss_hp_max(Obj *one); void sa_thing(const char *kind, int x, int y, const char *const *kv); f32 ground_of(f32 y);      /* halls above one another (FLOORS): their grounds from the top one down; else there is one, W.ground */
 void sa_register(void); void sp_set(int, int, V3);
 Obj *sa_spawn(const char *type, const char *minit, int variation, int model_kind, V3 pos, int right);
 void sa_reset(void);

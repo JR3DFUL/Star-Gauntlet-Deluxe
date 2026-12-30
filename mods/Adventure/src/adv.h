@@ -55,7 +55,7 @@ extern const AdvBoss adv_bosses[ADV_BOSSES];
 
 enum { ADV_KS_STAND, ADV_KS_WALK, ADV_KS_JUMP, ADV_KS_FALL, ADV_KS_DUCK, ADV_KS_FLY, ADV_KS_SLIDE, ADV_KS_CLIMB, ADV_KS_HURT, ADV_KS_DEAD, ADV_KS_OTHER };
 enum { ADV_F_INTRO, ADV_F_RUN, ADV_F_WON /* his health is 0; the original goes on with its own ending */, ADV_F_WON_OVER /* it leaves the arena */, ADV_F_LOST, ADV_F_LOST_OVER };
-enum { ADV_E_KIRBY_HURT=1, ADV_E_BOSS_HURT=2, ADV_E_SHOT=4 /* new shot of Kirby's */, ADV_E_ABILITY=8 /* View.ability has changed to an ability */, ADV_E_BOSS_DEAD=16, ADV_E_KIRBY_DEAD=32, ADV_E_NEW=64 /* a new thing that is not Kirby's */ };
+enum { ADV_E_KIRBY_HURT=1, ADV_E_BOSS_HURT=2, ADV_E_SHOT=4 /* new shot of Kirby's */, ADV_E_ABILITY=8 /* View.ability has changed to an ability */, ADV_E_BOSS_DEAD=16, ADV_E_KIRBY_DEAD=32, ADV_E_NEW=64 /* a new thing that is not Kirby's */, ADV_E_STAR=128 /* the world only: he has spat */, ADV_E_INHALE=256 /* the world only: his mouth is full now */, ADV_E_SWALLOWED=512 /* the world only */ };
 
 typedef struct AdvView {
   u32 frame; int fight; u32 events; u8 shown /* 0: the original shows a blank picture (loading) */;
@@ -77,9 +77,18 @@ typedef struct AdvView {
   u8 cost;                      /* outside player: bars the original has taken from its own Kirby in this step (being swallowed and the like) */
   u8 held;                      /* outside player: 1 = something of the original's has hold of Kirby and moves him (swallowed, thrown, a scene): put the character at kx, ky until it is 0 again */
   int nsfx; u8 sfx[4]; int nmusic; u8 music[4];
+  u8 konground, kmouth /* he has something in it */, kthru /* he is dropping through a floor */, kladder;      /* the world only */
 } AdvView;
 #define ADV_FEET 7
 
+/* ---- WORLD: what the ground is (see adv_start_world below) */
+typedef struct AdvGround { u8 solid, oneway /* carries from above only: 1; 2 = he can drop through it with DOWN */, ladder /* 1; 2 = its uppermost block */, water; u8 top_l, top_r, bot_l, bot_r; /* height of the ground's upper and lower edge at the block's left and right side, 0..16 from the block's bottom */ } AdvGround;
+typedef void (*AdvSolid)(void *user, s32 bx, s32 by, AdvGround *g);   /* block numbers = world pixel >> 4, y DOWN; *g comes zeroed */
+#define ADV_MAXOFFER 6
+#define ADV_POWERS 25
+typedef struct AdvPull { int id, state /* 1 on its way into his mouth, at x, y; 2 told once: it is in his mouth */; s32 x, y; } AdvPull;
+typedef struct AdvOffer { int used, id, seen, state, told, power, slot; u8 hw, hh; s32 px, py, sx, sy; } AdvOffer;
+typedef struct AdvGCache { int ok; s32 bx, by; AdvGround g; } AdvGCache;
 typedef struct AdvLatch { u8 r[0x600], w[0x700]; int n, nhz; struct { u8 o, a, b, back; } own[44]; AdvHazard hz[24]; } AdvLatch;      /* RAM 0000-05FF, 6000-66FF, who owns which sprites, the boxes tested */
 typedef struct Adv {
   NES n;                        /* the machine */
@@ -89,6 +98,7 @@ typedef struct Adv {
   AdvLatch page[2], shown, work; AdvLatch ready_page[2]; /* as they were at the start of the fight */ u8 s68, s69; u16 serial[ADV_SLOTS]; u8 fresh; u8 known[ADV_SLOTS]; u16 knownser[ADV_SLOTS];
   u32 frame, ev; int nsfx, nmusic; u8 sfx[4], music[4]; int last_ability; u32 bghash; s32 lkx, lky;
   int outside, oleft; s32 ox, oy; int hits[ADV_SLOTS]; u8 hitage[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
+  int world; s32 orgx, orgy, gorgx, gorgy /* the same for the ground: only another one while he rides */; int riding; AdvSolid solid; void *suser; int probe, pdx, pdy; s32 px, py; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru, holds /* Back Drop, Throw: he has it in his arms */; u8 last_mouth, burst[ADV_SLOTS]; AdvGCache gc[64]; AdvOffer of[ADV_MAXOFFER];
 } Adv;
 
 /* From power on into the fight by the original's own program: title, new game, then its own door routine leads to the boss' room. ines = the player's own file
@@ -112,4 +122,24 @@ int  adv_hit_points(Adv *d, int slot, int points);                  /* the same 
 int  adv_can_hit(const Adv *d, int slot);                          /* 1 while the original lets that object be hit; after each hit he has a pause (30 to 100 frames) in which nothing counts */
 int  adv_hazards(const Adv *d, AdvHazard *h, int max);              /* everything that hurts right now, that can be inhaled, and the bosses that can be hit; damage 0 = touching it does nothing */
 int  adv_take(Adv *d, int slot, int how);                           /* takes a thing away: 0 = just gone (inhaled), 1 = destroyed as by a hit of the original's */
+
+/* ---- WORLD: the original Kirby without a room of the original's: he walks, flies, inhales and uses his abilities on ground that comes from a callback. Places are world pixels, y DOWN, 1/256.
+   Use: adv_start_world, adv_world, adv_world_put, then once per frame: adv_world_offer for each thing he may inhale, adv_step, draw the View (all groups; there is no background of his).
+   View.fight: ADV_F_RUN; ADV_F_LOST when his health is gone, then ADV_F_LOST_OVER: call adv_world_put. SELECT drops his ability as in the original (a star that he can inhale again); START does nothing. */
+int  adv_start_world(Adv *d, const u8 *ines, u32 size);
+void adv_world(Adv *d, AdvSolid f, void *user);
+void adv_world_put(Adv *d, s32 x, s32 y);                            /* x = his middle, y = his feet. Speeds 0; he keeps mouth, ability and health, unless he is dead: then everything starts anew */
+void adv_world_ride(Adv *d, s32 x, s32 y);                           /* every step while Deluxe carries him on something: his feet are there, he stands. adv_world_put ends it */
+void adv_world_shift(Adv *d, s32 x, s32 y);                          /* moves him by whole pixels and leaves everything else as it is: something that is not in the ground (the edge of the picture) holds him back */
+int  adv_world_hurt(Adv *d, int points, int from_right);             /* points: 48 = all, 8 = one bar, through the original's own routine, in the next step. 0 while he cannot be hurt */
+void adv_world_health(Adv *d, int points);                           /* 1..48 */
+int  adv_give(Adv *d, int power);                                    /* he gets this ability (0..24) by swallowing it */
+/* a thing he may inhale, every frame anew: its middle, its half size, what it gives (-1 nothing). Returns 0 = free, 1 = on its way into his mouth, 2 = in it, -1 = no place */
+int  adv_world_offer(Adv *d, int id, s32 x, s32 y, s32 hw, s32 hh, int power);
+int  adv_world_pulls(const Adv *d, AdvPull *p, int max);
+/* his blows right now: slot 6..8 a shot (type = the original's kind), slot 1 what he has in his hand or is himself (type 1..7); damage in the original's points (star 10). bursts: tell adv_world_shot_gone when it has hit */
+int  adv_world_shots(const Adv *d, AdvHazard *h, int max);
+int  adv_world_shot_gone(Adv *d, int slot);
+int  adv_world_breath(const Adv *d);                                 /* 1: he breathes in right now */
+int  adv_world_guard(const Adv *d);                                  /* 1: a touch does nothing to him now */
 #endif

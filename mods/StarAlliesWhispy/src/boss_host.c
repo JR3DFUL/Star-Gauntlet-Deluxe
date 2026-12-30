@@ -28,13 +28,13 @@ static GModel *gm_new(const char *path, const char *entry, const char *motion, i
     if (cap > g->cap) { if (g->inst) vm_free(g->inst); g->inst = vm_alloc(48 * cap); g->cap = cap; } return g; }
 /* the animation by name: a skeletal one or one of the materials alone, whichever the file has */
 static void gm_play(GModel *g, const char *n) { cp(g->anim, n, 64); g->frame = 0; g->end = g->looped = 0; g->rate = 1; g->changed++; g->len = 1; g->loop = 0; AnimInfo *any = 0; for (int i = 0; i < nai; i++) if (s_eq(ai[i].name, n) && (s_eq(ai[i].path, g->motion) || s_eq(ai[i].path, g->path))) { any = &ai[i]; break; } if (any) g->len = any->len, g->loop = any->loop; else vm_logf("animation length not known: %s %s", g->motion, n); }
-static void gm_step(GModel *g) { if (!g->anim[0] || g->end) return; g->frame += g->rate; if (g->frame < g->len) return; if (g->loop) { g->looped = 1; while (g->len > 0 && g->frame >= g->len) g->frame -= g->len; } else g->frame = g->len, g->end = 1; }
+static void gm_step(GModel *g) { if (!g->anim[0] || g->end) return; g->looped = 0; g->frame += g->rate; if (g->frame < g->len) return; if (g->loop) { g->looped = 1; while (g->len > 0 && g->frame >= g->len) g->frame -= g->len; } else g->frame = g->len, g->end = 1; }
 #define GK(n) "Scn.Step.Gimmick." n
 NAT(GK("BasicObjSetDesc.Create()")) { m_set(a[0].p, 0, sizeof(GDesc)); }
 #define DS ((GDesc *)a[0].p)
 /* 1ea660: one name is the file of both the model and its motions; the second name is the entry in it, a third the motions' file */
 NAT(GK("BasicObjSetDesc.useModel(string)")) { DS->path = DS->motion = a[1].p; } NAT(GK("BasicObjSetDesc.useModel(string,string)")) { DS->path = DS->motion = a[1].p; DS->entry = a[2].p; } NAT(GK("BasicObjSetDesc.useModel(string,string,int)")) { DS->path = DS->motion = a[1].p; DS->entry = a[2].p; } NAT(GK("BasicObjSetDesc.useModel(string,string,string)")) { DS->path = a[1].p; DS->entry = a[2].p; DS->motion = a[3].p; }
-NAT(GK("BasicObjSetDesc.useObjColl()")) { DS->coll = 1; } NAT(GK("BasicObjSetDesc.useObjColl(int,int,int)")) { DS->coll = 1; DS->hits = a[2].i; DS->attacks = a[3].i; } NAT(GK("BasicObjSetDesc.useObjColl(int,int,int,bool)")) { DS->coll = 1; DS->hits = a[2].i; DS->attacks = a[3].i; } NONE(GK("BasicObjSetDesc.useNodeLocalMatrix()"))
+NAT(GK("BasicObjSetDesc.useObjColl()")) { DS->coll = 1; } NAT(GK("BasicObjSetDesc.useObjColl(int,int,int)")) { DS->coll = 1; DS->hits = a[2].i; DS->attacks = a[3].i; } NAT(GK("BasicObjSetDesc.useObjColl(int,int,int,bool)")) { DS->coll = 1; DS->hits = a[2].i; DS->attacks = a[3].i; } NONE(GK("BasicObjSetDesc.useNodeLocalMatrix()")) NAT(GK("BasicObjSetDesc.useObjColl(int,int,int,int,bool)")) { DS->coll = 1; DS->hits = a[2].i; DS->attacks = a[3].i; } NONE(GK("BasicObjSetDesc.useHitPoint()"))
 /* 245e2c, 245e50: a place of the map in sixteenths */
 NAT("Scn.Step.MaproPos.FromWorldPos(const ref Hel.Vector2)") { V2 p = *(V2 *)a[1].p; ((i32 *)a[0].p)[0] = (i32)(p.x * 16); ((i32 *)a[0].p)[1] = (i32)(p.y * 16); } NAT("Scn.Step.MaproPos.this(int,int)") { ((i32 *)a[0].p)[0] = a[1].i; ((i32 *)a[0].p)[1] = a[2].i; } NAT("Scn.Step.MaproPos.toWorldPos()const") { i32 *p = a[1].p; *(V2 *)a[0].p = (V2){p[0] / 16.f, p[1] / 16.f}; }
 NAT("Mint.ManagedRawptr.Generic(register)") { a[0] = a[3]; } NONE("Mint.ManagedRawptr._reset()")
@@ -54,8 +54,11 @@ typedef struct { Fx f[2]; } GEffect; static GEffect geff[200]; static int ngeff;
 NAT(GK("Effect.New(Scn.Step.Component)")) { GEffect *e = &geff[ngeff % 200]; *e = (GEffect){{{gim_last, 60 + ngeff % 200 * 2}, {gim_last, 61 + ngeff % 200 * 2}}}; ngeff++; a[0].p = e; } NAT(GK("Stop.add(Scn.Step.Gimmick.Effect)")) { GEffect *e = a[1].p; if ((u8 *)e >= (u8 *)geff && (u8 *)e < (u8 *)(geff + 200)) e->f[0].o = e->f[1].o = O(0); }
 SELF(GK("Effect.normal()")) NAT(GK("Effect.loop()")) { a[0].p = (Fx *)a[1].p + 1; }      /* (a BasicObjSet's own: its holders 0 and 1) */
 /* models */
+NAT(GK("Random.New(Scn.Step.Component)")) { a[0].p = &W; } NONE(GK("Random.Delete(Scn.Step.Gimmick.Random)")) NAT(GK("Model.addInstance(const ref Hel.Matrix34)")) { GModel *g = GM(0); if (g->ninst < g->cap) m_cpy(g->inst[g->ninst++], a[1].p, 48); } NAT(GK("Model.clearInstance()")) { GM(0)->ninst = 0; } NONE(GK("Model.updateWorldMtx()"))
+/* a part of the interface that is not shown here (the button that skips the scene is Deluxe's own: BossDemoUtil): the script only writes into it */
+static u64 ui_page[64], ui_part[64]; NAT("Ui.System.createMasterInt(string,int)") { for (int i = 0; i < 64; i++) ui_page[i] = (u64)ui_part; a[0].p = ui_page; }
 NAT(GK("Model.New(Scn.Step.Component,string,string,string,bool,int,int,int,bool)")) { a[0].p = gm_new(a[2].p, a[3].p, a[4].p, a[8].i); }
-SELF(GK("Model.model()")) NAT(GK("Model.play(string)")) { gm_play(GM(0), a[1].p); } NAT(GK("Model.start(string)")) { gm_play(GM(0), a[1].p); } NAT(GK("Model.setFrame(float)")) { GM(0)->frame = a[1].f; } NAT(GK("Model.setFrameRate(float)")) { GM(0)->rate = a[1].f; } NAT(GK("Model.frame()const")) RF(GM(1)->frame) NAT(GK("Model.frameRate()const")) RF(GM(1)->rate) NAT(GK("Model.totalFrame()const")) RI(GM(1)->len) NAT(GK("Model.isAnimEnd()const")) RI(GM(1)->end) NAT(GK("Model.isLooped()const")) RI(GM(1)->looped)
+SELF(GK("Model.model()")) NAT(GK("Model.play(string)")) { gm_play(GM(0), a[1].p); } NAT(GK("Model.start(string)")) { gm_play(GM(0), a[1].p); } NAT(GK("Model.start(string,Util.AnimMode)")) { gm_play(GM(0), a[1].p); GM(0)->loop = a[2].i == 1; } NAT(GK("Model.tryToStart(string,Util.AnimMode)")) { GModel *g = GM(1); int ok = 0; for (int i = 0; i < nai && !ok; i++) ok = s_eq(ai[i].name, a[2].p) && (s_eq(ai[i].path, g->motion) || s_eq(ai[i].path, g->path)); if (ok) { gm_play(g, a[2].p); g->loop = a[3].i == 1; } a[0].i = ok; }      /* 1ef124: only if the model has it */ NAT(GK("Model.setFrame(float)")) { GM(0)->frame = a[1].f; } NAT(GK("Model.setFrameToTail()")) { GM(0)->frame = GM(0)->len; GM(0)->end = !GM(0)->loop; } NAT(GK("Model.setFrameRate(float)")) { GM(0)->rate = a[1].f; } NAT(GK("Model.frame()const")) RF(GM(1)->frame) NAT(GK("Model.frameRate()const")) RF(GM(1)->rate) NAT(GK("Model.totalFrame()const")) RI(GM(1)->len) NAT(GK("Model.isAnimEnd()const")) RI(GM(1)->end) NAT(GK("Model.isLooped()const")) RI(GM(1)->looped)
 NAT(GK("Model.setIsVisible(bool)")) { GM(0)->visible = a[1].w != 0; } NAT(GK("Model.isVisible()const")) RI(GM(1)->visible) NAT(GK("Model.setMatrix(const ref Hel.Matrix34)")) { m_cpy(GM(0)->m, a[1].p, 48); } NAT(GK("Model.setScale(const ref Hel.Vector3)")) { GM(0)->scale = *V(1); } NAT(GK("Model.setTrans(const ref Hel.Vector3)")) { GModel *g = GM(0); V3 p = *V(1); g->m[0][3] = p.x; g->m[1][3] = p.y; g->m[2][3] = p.z; } NAT(GK("Model.updateFrame()")) { gm_step(GM(0)); } NAT(GK("Model.matrix()const")) { a[0].p = GM(1)->m; }
 SELF("G3D.Model.instances()") NAT("G3D.InstancingBuffer.clear()") { if (is_gm(a[0].p)) GM(0)->ninst = 0; } NAT("G3D.InstancingBuffer.add(const ref Hel.Matrix34)") { GModel *g = GM(0); if (!is_gm(g)) return; if (g->ninst < g->cap) m_cpy(g->inst[g->ninst++], a[1].p, 48); else { static int n; if (n++ < 5) vm_logf("more copies than asked for: %s %d", g->path, g->cap); } } NAT("G3D.InstancingBuffer.count()const") RI(is_gm(a[1].p) ? GM(1)->ninst : 0) NAT("G3D.InstancingBuffer.capacity()const") RI(is_gm(a[1].p) ? GM(1)->cap : 0)
 NAT("G3D.Model.setModelScale(const ref Hel.Vector3)") { if (is_gm(a[0].p)) GM(0)->mscale = *V(1); else { V3 s = *V(1); O(0)->st3 = s; } } NAT("G3D.Model.modelScale()const") { *V(0) = is_gm(a[1].p) ? GM(1)->mscale : O(1)->st3.x ? O(1)->st3 : (V3){1, 1, 1}; }
@@ -79,7 +82,7 @@ NAT(GK("ManagerHolder.setManagerObject(string,object)")) { gim_man = a[2].p; } N
 NAT(GK("ManagerHolder.createMaster(string)")) { gim_make(); char c[128]; cat(c, "Scn.Step.Gimmick.", a[1].p, 128); cat(c, c, ".Master", 128); Reg r = {.p = &W}; Fn *f = vm_fn(c, "Init(Scn.Step.Component)"); if (f) vm_call(f, 1, &r); else vm_logf("no master %s", a[1].p); }
 static void gimmicks(void) { if (!gim_man) return; static const char *const P[] = {"onProcMoveLand()", "onProcAnim()", "onProcMove()", "onProcFixPos()", "onProcObjCollReact()", "onProcEnd()", "onProcReadyToDraw()"};
     for (int i = 0; i < 7; i++) { if (i == 4) for (int k = 0; k < 96; k++) if (pool_o[k].live && pool_o[k].gim) { Obj *o = &pool_o[k]; o->age++; o->dmg = o->cand; o->cand.valid = 0; } method(gim_man, "Scn.Step.Gimmick.Manager", P[i], (Reg){0}, 1); } }
-static void gim_reset_dry(void); static void gim_reset(void) { gim_man = 0; gim_last = 0; for (int i = 0; i < NGM; i++) gmodels[i].live = 0; for (int i = 0; i < ngsc; i++) vm_free(gscs[i]); ngsc = 0; m_set(hates, 0, sizeof hates); gim_reset_dry(); }
+static void gim_reset_dry(void); static void pan_reset(void); static void gim_reset(void) { gim_man = 0; pan_reset(); gim_last = 0; for (int i = 0; i < NGM; i++) gmodels[i].live = 0; for (int i = 0; i < ngsc; i++) vm_free(gscs[i]); ngsc = 0; m_set(hates, 0, sizeof hates); gim_reset_dry(); }
 /* bosses and the things of the room are never taken away for being out of the picture */
 static int stays(Obj *o) { return o->gim || (o->sets & 1u << 0); }
 
@@ -99,6 +102,7 @@ static NativeFn other_name(const char *n) { static const char *const T[][2] = {{
 static int none3(V3 p) { return p.x == 0 && p.y == 0 && p.z == 0; }
 /* an Axis3 put together again from two of its three (sa c11f0, c1350). When the two lie on one line the third stays what it was until the end */
 NAT("Hel.Axis3.restructFrontUp()") { Ax3 *x = a[0].p; V3 l = cross1(x->v[1], x->v[0]); int no = none3(l); if (!no) x->v[2] = l; x->v[1] = cross1(x->v[0], x->v[2]); if (no) x->v[2] = cross1(x->v[1], x->v[0]); }
+NAT("Hel.Axis3.restructUpLeft()") { Ax3 *x = a[0].p; V3 f = cross1(x->v[2], x->v[1]); int no = none3(f); if (!no) x->v[0] = f; x->v[2] = cross1(x->v[1], x->v[0]); if (no) x->v[0] = cross1(x->v[2], x->v[1]); }      /* c1400 */
 NAT("Hel.Axis3.restructUpFront()") { Ax3 *x = a[0].p; V3 l = cross1(x->v[1], x->v[0]); int no = none3(l); if (!no) x->v[2] = l; x->v[0] = cross1(x->v[2], x->v[1]); if (no) x->v[2] = cross1(x->v[1], x->v[0]); }
 /* 76b84: along the arc; two that point the same way are mixed straight, two opposite ones go by way of (-y, x) */
 NAT("Hel.Vector3.slerp(const ref Hel.Vector3,float)const") { V3 p = *V(1), q = *V(2), o; f32 w_ = a[3].f, d = p.x * q.x + p.y * q.y + p.z * q.z;
@@ -120,6 +124,10 @@ static int mat_has(Obj *o, const char *m, const char *p) { const char *path = is
 NAT("G3D.Model.materialCount()const") { int n = 0; while (mat_nth(O(1), n)) n++; RI(n) } NAT("G3D.Model.material(uint)") { *(Mat *)a[0].p = (Mat){O(1), mat_nth(O(1), a[2].i)}; }
 static V3 mat_first(Obj *o, const char *m, const char *p) { const char *path = is_gm(o) ? ((GModel *)o)->path : o->model_path; for (int i = 0; i < nmfirst; i++) if (s_eq(mfirst[i].path, path) && s_eq(mfirst[i].mat, m) && s_eq(mfirst[i].param, p)) return mfirst[i].v; return (V3){1, 1, 1}; }
 /* the bone a script turns by hand */
+static int gm_node(Node n, M34 *out) { static Obj o; GModel *g = (GModel *)n.o; M34 b; const char *name = BONE(n) ? BONE(n) : "TopL"; o.model_path[0] = 0; cp(o.model_path, g->path, sizeof o.model_path); cp(o.entry, g->entry, sizeof o.entry); cp(o.anim_name, g->anim, sizeof o.anim_name); o.frame = g->frame; if (!bone_mtx(&o, name, &b)) return 0;
+    f32 z[3] = {g->scale.x * g->mscale.x, g->scale.y * g->mscale.y, g->scale.z * g->mscale.z}; for (int i = 0; i < 3; i++) for (int c = 0; c < 4; c++) { f32 v = 0; for (int k = 0; k < 3; k++) v += g->m[i][k] * z[k] * b.m[k][c]; out->m[i][c] = v + (c == 3 ? g->m[i][3] : 0); } return 1; }
+NAT("G3D.Model.nodeFind(string)") { Obj *o = a[1].p; Node n = {0}; if (o) { static Obj q; Obj *s = o; if (is_gm(o)) { cp(q.model_path, ((GModel *)o)->path, sizeof q.model_path); cp(q.entry, ((GModel *)o)->entry, sizeof q.entry); s = &q; } Skel *k = skel_of(s); int b_ = k ? skel_bone(k, a[2].p) : -1; if (b_ >= 0) n = (Node){o, -1, bone_w((const char *)k->bone + 76 * b_)}; else if (!k) { static int t; if (t++ < 6) vm_logf("no skeleton read for %s", s->model_path); } } *(Node *)a[0].p = n; }
+NAT("G3D.Model.resetNodeLocalMtxEditor()") { Obj *o = a[0].p; if (!o || !is_obj(o)) return; o->node_dir_on = o->node_deg_on = 0; m_set(o->nscale, 0, sizeof o->nscale); }
 NAT("G3D.NodeRef.editorSetRotateDeg(const ref Hel.Vector3)const") { Node n = *(Node *)a[0].p; V3 v = *V(1); if (!n.o || is_gm(n.o) || n.i < 0) return; n.o->node_deg = v; n.o->node_deg_on = v.x != 0 || v.y != 0 || v.z != 0 ? 1 + n.i : 0; }      /* on top of what the animation does */
 NAT("G3D.NodeRef.editorSetRotate(const ref Hel.Axis3)const") { Node n = *(Node *)a[0].p; if (!n.o || is_gm(n.o)) return; Ax3 *x = a[1].p; n.o->node_dir[0] = x->v[0]; n.o->node_dir[1] = x->v[1]; n.o->node_dir_on = 1 + n.i; }
 /* ---- the things themselves ---- */
@@ -127,7 +135,7 @@ NAT("Scn.Step.Chara.Obj.basePosCtrl()const") { a[0] = a[1]; } NAT("Scn.Step.Char
 NAT("Scn.Step.Chara.Finder.findObjFromOCollOwnerId(int)") { Obj *o = 0; for (int i = 0; i < 96; i++) if (pool_o[i].live && !pool_o[i].dying && i == a[2].i) o = &pool_o[i]; *(Ptr *)a[0].p = o ? (Ptr){o, o->id} : (Ptr){0}; }
 /* CharaUtil.ConstraintCtrl (e92bc): the whole model stands at another's bone or at a place given each frame */
 #define CN(n) NAT("Scn.Step.CharaUtil.ConstraintCtrl." n)
-SELF("Scn.Step.CharaUtil.Model.constraintCtrl()") CN("setNode(const ref G3D.NodeRef)") { Obj *o = O(0); Node n = *(Node *)a[1].p; o->con_to = n.o; o->con_id = n.o ? n.o->id : 0; o->con_node = n.i; o->con_on = 1; } CN("clearNode()") { O(0)->con_on = 0; O(0)->con_to = 0; } CN("clearAll()") { O(0)->con_on = 0; O(0)->con_to = 0; } CN("setPosition(const ref Hel.Vector3)") { O(0)->con_on = 2; O(0)->con_at = *V(1); }
+SELF("Scn.Step.CharaUtil.Model.constraintCtrl()") CN("setNode(const ref G3D.NodeRef)") { Obj *o = O(0); Node n = *(Node *)a[1].p; o->con_to = n.o; o->con_id = n.o ? n.o->id : 0; o->con_node = n.i; o->con_w = n.w; o->con_on = 1; } CN("clearNode()") { O(0)->con_on = 0; O(0)->con_to = 0; } CN("clearAll()") { O(0)->con_on = 0; O(0)->con_to = 0; O(0)->con_off = (V3){0, 0, 0}; } CN("setPosition(const ref Hel.Vector3)") { O(0)->con_on = 2; O(0)->con_at = *V(1); }
 NAT("Scn.Step.CharaUtil.Shake.setParent(Scn.Step.CharaUtil.Shake)") { O(0)->shake_of = O(1); } NAT("Scn.Step.CharaUtil.Shake.unsetParent()") { O(0)->shake_of = 0; }
 NAT("Scn.Step.CharaUtil.StateChanger.changeStateIfPossible()") { Obj *o = O(1); int h = o->has_next; if (h) change(o); RI(h) }
 NAT("Scn.Step.CharaUtil.AttackInfo.hitStopFrame()const") RI(((Dmg *)a[1].p)->stop) NAT("Scn.Step.CharaUtil.CaptureAttacker.isCapture()const") { int n = 0; for (int i = 0; i < nhero; i++) n |= heroes[i].captor == O(1); RI(n) }
@@ -139,6 +147,7 @@ NAT("Scn.Step.Camera.FilterCtrl.filterByName(string)") { a[0].u = 0; for (int i 
 /* light: the animation that runs, by name */
 static char light_now[64]; NAT("Scn.Step.Decor.Light.Manager.currentAnimName()const") { a[0].p = light_now; }
 /* what the arena is: Meta Knightmare and the difficulty are chosen in its menu; 1764c0 gives the number of the choice */
+int sa_timed;      /* his script has the time counted: that is when the arena's clock stops */ NAT("Scn.Step.Arena.ScoreManager.addTimeScore()") { sa_timed = 1; }
 int sa_difficulty; NAT("Scn.Step.Arena.Manager.difficulty()const") RI(sa_difficulty)
 ZERO("Scn.Step.HelperGo.Manager.isValid()const") ZERO("Scn.Step.Demo.Manager.isActive()const") ZERO("Scn.Step.Demo.Manager.isSkiped()const") NONE("Scn.Step.Demo.Manager.end()") ZERO("Scn.Step.Chara.DemoCtrl.isDemoMode()const")
 NAT("Scn.Step.Decor.Light.Manager.play(string)") { cp(light_now, a[1].p, 64); ev(EV_LIGHT, 0, 1, 0, a[1].p, NOP3, 1); }
@@ -147,6 +156,35 @@ NAT("Scn.Step.CharaUtil.Model.isAllEnd()") RI(O(1)->anim_end && (!O(1)->eye.on |
 static char mstr[64][192]; static int nmstr;
 NAT("Mint.String.FromFormat(string,...)") { char *d = mstr[nmstr++ & 63]; Reg b[12]; for (int i = 0; i < 12; i++) b[i] = a[i]; b[0].p = d; vm_nat("Mint.FixedString.FromFormat(string,...)")(t, b); if ((u64)a[0].p >= (u64)t->stk && (u64)a[0].p < (u64)t->stk + NSTK) *(char **)a[0].p = d; else a[0].p = d; } NAT("Mint.String.readPtr()const") { char *p = a[1].p; a[0].p = p >= mstr[0] && p < mstr[64] ? p : *(char **)p; }
 NAT("Hel.Matrix34.this(const ref Hel.Axis3,const ref Hel.Vector3,const ref Hel.Vector3)") { Ax3 x = *(Ax3 *)a[1].p; V3 q = *V(2), s = *V(3); *(M34 *)a[0].p = (M34){{{x.v[2].x * s.x, x.v[1].x * s.y, x.v[0].x * s.z, q.x}, {x.v[2].y * s.x, x.v[1].y * s.y, x.v[0].y * s.z, q.y}, {x.v[2].z * s.x, x.v[1].z * s.y, x.v[0].z * s.z, q.z}}}; }
+NAT("Hel.Matrix34.Identity()") { *(M34 *)a[0].p = (M34){{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}}; }
+NONE("Scn.Step.CharaUtil.ModelDesc.setRetargetOriginalModelPath(string)")      /* done where his motion file is made: tools/retarget.py */ NONE(GK("Model.setIsAutoUpdateWorldMatrix(bool)"))
 NAT("G3D.Model.material(string)") { *(Mat *)a[0].p = (Mat){O(1), a[2].p}; }
 /* everything stands still only as a whole here (W.stop), and then nothing is asked */
 NAT("Scn.Step.OStop.Flag.FromKind(Scn.Step.OStop.Kind)") RI(1u << (a[1].w & 31)) NAT("Scn.Step.OStop.Manager.isNotStopped(int)const") RI(1) NAT("Scn.Step.OStop.Manager.isStopped(int)const") RI(0)
+
+/* ---- several bosses with one bar: Scn.Step.Chara.BossPanelManager (sa 18a4d4 on): up to four of them with the kind of name each has; the bar is all their health together (add: 40 bytes each from +48, count +40; whole +208, now +212) */
+extern int vm_enum_no(u32 h, const char *n);
+static struct { Obj *o; int id, kind, hp, max; } pan[4]; static int npan, pan_now, pan_all; static void pan_reset(void) { npan = pan_now = pan_all = 0; }
+static void pan_look(void) { for (int i = 0; i < npan; i++) if (pan[i].o->live && pan[i].o->id == pan[i].id) pan[i].hp = pan[i].o->hp > 0 ? pan[i].o->hp : 0; else pan[i].hp = 0; }
+static void pan_sum(void) { pan_look(); pan_now = 0; for (int i = 0; i < npan; i++) pan_now += pan[i].hp; }
+/* what the bar shows, for the side of Deluxe: of the one boss, or of all who are in the panel */
+int boss_hp(Obj *one) { if (!npan) return one ? one->hp : 0; pan_look(); int n = 0; for (int i = 0; i < npan; i++) n += pan[i].hp; return n; }
+int boss_hp_max(Obj *one) { if (!npan) return one ? one->hp_max : 1; int n = 0; for (int i = 0; i < npan; i++) n += pan[i].max; return n > 0 ? n : 1; }
+#define PM(n) NAT("Scn.Step.Chara.BossPanelManager." n)
+NAT("Scn.Step.Chara.Manager.bossPanelManager()") { a[0].p = pan; }
+PM("add(Scn.Step.Chara.Obj,Scn.Step.Info.BossNameKind)") { Obj *o = O(1); if (npan == 4) return; pan[npan].o = o; pan[npan].id = o->id; pan[npan].kind = a[2].i; pan[npan].hp = o->hp; pan[npan++].max = o->hp_max; }
+/* 18a5c8: the whole is what they have at that moment as their full health; the name of two is the kind called "<one>And<other>", in either order (18a6b4, else 39) */
+PM("appear(bool)") { pan_all = boss_hp_max(0); pan_sum(); int k = npan ? pan[0].kind : 39; if (npan > 1) { const char *x = vm_enum("Scn.Step.Info.BossNameKind", pan[0].kind), *y = vm_enum("Scn.Step.Info.BossNameKind", pan[1].kind); char n[128]; u32 h = vm_hash("Scn.Step.Info.BossNameKind"); cat(n, x ? x : "", "And", 128); cat(n, n, y ? y : "", 128); k = vm_enum_no(h, n); if (k < 0) { cat(n, y ? y : "", "And", 128); cat(n, n, x ? x : "", 128); k = vm_enum_no(h, n); } if (k < 0) k = 39; } ev(EV_PANEL, 0, k, a[1].i, 0, NOP3, 1); }
+PM("damage()") { pan_sum(); } PM("tryToDead()") { pan_now = 0; } PM("isAliveBoss()const") RI(npan > 0 && pan_now > 0) PM("getHpRate()const") RF(pan_now <= 0 || !pan_all ? 0 : (f32)pan_now / pan_all)
+
+/* ---- what the room's file says of a thing that stands in it: the engine hands the script Manager's createObj(Yaml.Data) one map of names and values per thing */
+typedef struct Yn { const char *s; f32 f; const char *k[16]; struct Yn *v[16]; int n; } Yn; static Yn y_none;
+#define YD(i) (*(Yn **)a[i].p)
+static Yn *y_text(const char *s) { Yn *y = vm_alloc(sizeof *y); m_set(y, 0, sizeof *y); y->s = s; return y; } static Yn *y_num(f32 f) { Yn *y = y_text(""); y->f = f; return y; }
+static Yn *y_at(Yn *y, const char *k) { for (int i = 0; y && i < y->n; i++) if (s_eq(y->k[i], k)) return y->v[i]; return &y_none; } static void y_put(Yn *y, const char *k, Yn *v) { if (y->n < 16) { y->k[y->n] = k; y->v[y->n++] = v; } }
+#define YN(n) NAT("Yaml.Data." n)
+YN("opIndexGet(string)const") { YD(0) = y_at(YD(1), a[2].p); } YN("toInt()const") RI((i32)YD(1)->f) YN("toFloat()const") RF(YD(1)->f) YN("toBool()const") RI(YD(1)->f != 0) YN("toString()const") { a[0].p = (void *)(YD(1)->s ? YD(1)->s : ""); } YN("hasKey(string)const") RI(y_at(YD(1), a[2].p) != &y_none) YN("length()const") RI(YD(1)->n)
+NAT("Scn.Step.Core.MintManager.enumValue(string,string)") RI(vm_enum_no(vm_hash(a[2].p), a[3].p)) NAT("Mint.Enum.Parse(string)") RI(vm_enum_no(a[1].w, a[3].p))
+/* kind, place in sixteenths, then name and value in turn */
+void sa_thing(const char *kind, int x, int y, const char *const *kv) { gim_make(); if (!gim_man) return; Reg q[3] = {{.u = 0}, {.p = gim_man}, {.p = (void *)kind}}; Fn *is = vm_fn("Scn.Step.Gimmick.Manager", "isMasterExist(string)"); if (!is) is = vm_fn("Scn.Step.Gimmick.Manager", "isMasterExist(string)const"); if (!is || !vm_call(is, 3, q).w) method(gim_man, "Scn.Step.Gimmick.Manager", "createMaster(string)", q[2], 2);
+    Yn *n = y_text(""); y_put(n, "kind", y_text(kind)); y_put(n, "x", y_num((f32)x)); y_put(n, "y", y_num((f32)y)); for (; kv && kv[0]; kv += 2) y_put(n, kv[0], y_text(kv[1])); Reg v = {.p = &n}; method(gim_man, "Scn.Step.Gimmick.Manager", "createObj(const ref Yaml.Data)", v, 2); }

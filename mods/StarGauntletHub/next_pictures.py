@@ -30,7 +30,7 @@ DREAM_LAND_2 = ['4-' + n for n in '0123456789abcde']
 ADVENTURE = ['5-' + '0123456789abcdefghijklmnopqrstuvwxyz'[i] for i in range(22)]
 # each boss's own picture in Star Allies' display (a file there names two: his own and the one of the boss after him)
 STAR_ALLIES = {'1-0': 'StageSs1-4^o', '2-0': 'StageSs4-2^u', '6-0': 'StageSs4-10^u', '7-0': 'StageSs3-6^u', '8-0': 'StageSsBknight^u', '9-0': 'StageSs3-5^u', 'a-0': 'StageSs3-3^u', 'b-0': 'StageSs4-14^u', 'c-0': 'StageSs4-12^u', 'd-0': 'StageSs4-8^u', 'e-0': 'StageSsHiness^u',
-               'f-0': 'StageSs2-5^u', 'g-0': 'StageSs1-5^u', 'h-0': 'StageSs3-1^u', 'i-0': 'StageSsLastBoss^u'}
+               'f-0': 'StageSs2-5^u', 'g-0': 'StageSs1-5^u', 'h-0': 'StageSs3-1^u', 'i-0': 'StageSsLastBoss^u', 'j-0': 'StageSsLastBossEx^u'}
 FILE = os.path.join('lyt', 'Step', 'Parts.arc.cmp')
 
 

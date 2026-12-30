@@ -2,7 +2,7 @@
    its code stands in Star Allies' program (sa_main). A Star Allies friend goes by his own state for it, Hero.Common.StateDemoWait; for Deluxe's Kirby star_whispy.c does the same with Deluxe's own (Hero.BossDemoCtrl) */
 typedef struct { V3 at, to; int use, busy, n, sig[8]; } Demo;
 static struct { int on, watch, boss, ran; Demo p[4]; } DM;      /* watch: Deluxe's players stand and look too */
-static struct { int able, asked, press; int fade, fade_at, fade_len; f32 col[4]; int black, col_set; } SC;      /* fade: 1 a new colour, 2 off, 4 to the picture, 8 to black */
+static struct { int able, asked, press, keys_set; u32 keys; int fade, fade_at, fade_len; f32 col[4]; int black, col_set; } SC;      /* fade: 1 a new colour, 2 off, 4 to the picture, 8 to black */
 #define DO(i) (&DM.p[hno(O(i))])
 static void demo_on(int boss) { if (DM.on) return; int ran = DM.ran; m_set(&DM, 0, sizeof DM); DM.ran = ran; DM.on = 1; DM.boss = boss; vm_logf("demo: the players watch"); }      /* 1ff168 */
 static void demo_off(void) { if (DM.on) vm_logf("demo: over"); m_set(&DM, 0, sizeof DM); }
@@ -19,7 +19,7 @@ FL_(47, "demo")
 static void demo_ask(HX *h) { Obj *o = h->me; if (!DM.on || is_ghost(o) || o->captor || o->hp <= 0 || h->flag[47].on || o->has_next) return; Fn *f = vm_fn("Scn.Step.Hero.Common.StateDemoWait", "TryToChangeState(Scn.Step.Hero.Obj)"); Reg r[2] = {{0}, {.p = o}}; if (f) vm_call(f, 2, r); }
 
 /* Info.GameStatus.skip(): Deluxe has the same thing (Cmn.Info.Skip, Boss.Utility.SetIsAbleToSkip and IsSkipped) with its own picture for it; star_whispy.c asks that one */
-NAT("Cmn.Info.Skip.setIsValid(bool)") { SC.able = a[1].w != 0; SC.asked = 1; /* ac3a4 */ } NAT("Cmn.Info.Skip.isRequested()const") RI(SC.able && SC.press) /* ac35c */ NAT("Cmn.Info.Skip.resetPhase()") { SC.press = 0; /* 15248 */ }
+NAT("Cmn.Info.Skip.setIsValid(bool)") { SC.able = a[1].w != 0; SC.asked = 1; /* ac3a4 */ } NAT("Cmn.Info.Skip.setKeyReceiveMask(uint)") { SC.keys = (u32)a[1].w; SC.keys_set = 1; /* ac390, 15280: the buttons that skip */ } NAT("Cmn.Info.Skip.isRequested()const") RI(SC.able && SC.press) /* ac35c */ NAT("Cmn.Info.Skip.resetPhase()") { SC.press = 0; /* 15248 */ }
 /* the black picture before and after such a scene: the first number is how long it waits, the second how long it takes */
 #define SF(n) NAT("Cmn.Info.ScreenFadeCtrl." n)
 SF("resetFade()") { SC.fade = 2; } SF("setColor(const ref Hel.Util.Color4)") { m_cpy(SC.col, a[1].p, 16); SC.fade |= 1; SC.col_set = 1; } SF("startFadeIn(int,int)") { SC.fade = (SC.fade & 3) | 4; SC.fade_at = a[1].i; SC.fade_len = a[2].i; } SF("startFadeOut(int,int)") { if (!SC.col_set) { SC.col[0] = SC.col[1] = SC.col[2] = 0; SC.col[3] = 1; SC.fade |= 1; SC.col_set = 1; } /* it is black unless somebody asks for another colour (14a10) */ SC.fade = (SC.fade & 3) | 8; SC.fade_at = a[1].i; SC.fade_len = a[2].i; SC.black = W.frame + a[1].i + a[2].i; }

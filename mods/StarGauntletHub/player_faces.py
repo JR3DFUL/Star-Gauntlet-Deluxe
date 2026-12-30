@@ -12,7 +12,7 @@ PANEL = os.path.join('lyt', 'Cmn', 'HeroPanel', 'Parts.arc.cmp')
 RIDERS = os.path.join('lyt', 'Cmn', 'LandiaIcon', 'Parts.arc.cmp')      # the same display while the players ride Landia
 MASKS = os.path.join('lyt', 'YyCmn', 'OmenSs', 'Parts.arc.cmp')
 # the characters: the name hub.c asks for (it puts "Sg" in front), which pictures, and the masks he is chosen with ([]: with none yet). One more: a line here and one in hub.c (CHARACTER)
-WHO = [('Kirby1992', 'kirby1992', ['KirbyGreen']), ('Kirby1993', 'kirby1993', []), ('Kirby1995', 'kirby1995', ['KirbyYellow']),
+WHO = [('Kirby1992', 'kirby1992', ['KirbyGreen']), ('Kirby1993', 'kirby1993', ['KirbyBlue']), ('Kirby1995', 'kirby1995', ['KirbyYellow']),
        ('WaddleDee', 'waddledee', ['Waddledee', 'CastWaddleDee']), ('KnuckleJoe', 'knuckle', ['Bonkers'])]
 HURT = (0xD8, 0x30, 0x38)                               # the card's colour when he is hurt; beaten it turns grey
 CARDS = {'kirby1992': ((0x5C, 0x96, 0x60), (0x3C, 0x62, 0x40)), 'kirby1993': ((0x3F, 0x8F, 0xA8), (0x29, 0x5D, 0x6D)), 'kirby1995': ((0x5A, 0x6E, 0xB4), (0x3A, 0x48, 0x78))}      # well, tired

@@ -145,11 +145,11 @@ def shapes(sa, dx):
 
 
 # ---------------------------------------------------------------- the smaller parts behind an emitter
-ANIM = {'FRND': (18,), 'FRN1': (7,), 'FMAG': (8,), 'FCOV': (8,), 'FSPN': (6, 43)}     # word where a key table begins: one more word (third) in Deluxe
+ANIM = {'FRND': (18,), 'FRN1': (7,), 'FMAG': (8,), 'FCOV': (8,), 'FPAD': (7,), 'FSPN': (6, 43)}     # word where a key table begins: one more word (third) in Deluxe
 SAME = ('EAA0', 'EAA1', 'EAC0', 'EAC1', 'EADV', 'EAER', 'EAPL', 'EAES', 'EAET', 'EAGV', 'EAOV', 'EASL', 'EASS', 'EATR', 'EP01', 'FCLN', 'FCOL')
 # CADP names the small model a particle is drawn with; these have another place or name in Deluxe (Leaf.bfres is made by port_fxmodels.py)
 MODEL = {b'Step/Effect/EffectPrimitives/NW4F/Leaf/TopL.fmdb': b'Step/Effect/EffectPrimitives/NW4F/Leaf/Leaf01.fmdb', b'Common/ParticlePointLight/NW4F/TopL.fmdb': b'Step/Effect/Common/NW4F/ParticlePointLight/TopL.fmdb'}
-SIZE = {'FRND': 212, 'FRN1': 168, 'FMAG': 180, 'FCOV': 172, 'FSPN': 316, 'CADP': 1040, 'EP03': 108, 'EP04': 76, 'EP02': 84}
+SIZE = {'FRND': 212, 'FRN1': 168, 'FMAG': 180, 'FCOV': 172, 'FPAD': 168, 'FSPN': 316, 'CADP': 1040, 'EP03': 108, 'EP04': 76, 'EP02': 84}
 def part(m, b):
     if m in SAME: return b
     w = [b[i:i + 4] for i in range(0, len(b), 4)]; z = bytes(4)

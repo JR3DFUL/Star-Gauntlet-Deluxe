@@ -33,8 +33,8 @@ __declspec(dllimport) void *CreateFileA(const char *, u32, u32, void *, u32, u32
 static const KirbyModApi *api;
 
 /* ---- functions of the game, called the way its own scripts call them: a block of 8-byte arguments, the answer goes in front of it */
-enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, F_WON, F_TIME, F_ANIMNOW, F_ANIMPLAY, F_SAFE, F_UNSAFE, F_SHIELD, F_FALL, F_STARS, F_ONEUP, F_SENAME, F_SEID, F_ANIMAT, F_ANIMALL, F_ANIMRATE, F_ANIMBL, F_BARS, F_BARS_OFF, F_BARS_CUT, F_HUD_OUT, F_HUD_IN, F_DEMO, F_DEMO_END, F_MAPCOLL, F_GETTEX, F_GAUGE, F_GAUGE_UP, F_BGM_STOP, F_SKIP_ON, F_FADE_COL, F_FADE_OFF, F_FADE_IN, F_FADE_OUT, NF };
-static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796d90, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730, 0x796ef8, 0x796d68, 0x7782ac, 0x777a40, 0x76cd38, 0x76cd48, 0x76cc3c, 0x772f78, 0xf41cb8, 0xfaa608, 0x74cc64, 0x74cbb4, 0x778370, 0x7783c0, 0x778510, 0x777aa0, 0x769708, 0x76971c, 0x769788, 0x7699d0, 0x769a60, 0x76aae8, 0x76ab10, 0x76d998, 0x73b648, 0xfa8344, 0x7eb1a4, 0x10f9944, 0x776630, 0x76a05c, 0x769f94, 0x769fec, 0x76a034};
+enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, F_WON, F_TIME, F_ANIMNOW, F_ANIMPLAY, F_SAFE, F_UNSAFE, F_SHIELD, F_FALL, F_STARS, F_ONEUP, F_SENAME, F_SEID, F_ANIMAT, F_ANIMALL, F_ANIMRATE, F_ANIMBL, F_BARS, F_BARS_OFF, F_BARS_CUT, F_HUD_OUT, F_HUD_IN, F_DEMO, F_DEMO_END, F_MAPCOLL, F_GETTEX, F_GAUGE, F_GAUGE_UP, F_BGM_STOP, F_SKIP_ON, F_FADE_COL, F_FADE_OFF, F_FADE_IN, F_FADE_OUT, F_BAR_AWAY, F_ANIMCLEAR, NF };
+static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796d90, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730, 0x796ef8, 0x796d68, 0x7782ac, 0x777a40, 0x76cd38, 0x76cd48, 0x76cc3c, 0x772f78, 0xf41cb8, 0xfaa608, 0x74cc64, 0x74cbb4, 0x778370, 0x7783c0, 0x778510, 0x777aa0, 0x769708, 0x76971c, 0x769788, 0x7699d0, 0x769a60, 0x76aae8, 0x76ab10, 0x76d998, 0x73b648, 0xfa8344, 0x7eb1a4, 0x10f9944, 0x776630, 0x76a05c, 0x769f94, 0x769fec, 0x76a034, 0x7696b4 /* Info.BossPanel.disappear */, 0x7782c4 /* Gobj.Anim.clear() */};
 static ImportFn fn[NF]; static u64 argb[16]; static struct { u64 pad[17]; u64 *args; } fakef; static void *fakep = &fakef;
 static void through(Ctx *c, void *u) { fn[(int)(u64)u](c); }
 static u64 call(Ctx *c, int k, int n, const u64 *a) {
@@ -166,7 +166,7 @@ static void draw(Ctx *c, Pic *p, Obj *o) {
     V3 at = o->pos; f32 *m = &AT(p->model, 4608, f32), sc = o->visible ? o->scale * o->scale_base * o->scale_model * o->scale_state : 0.0001f;
     if (o->inst && o->age - o->mtx_age <= 1) { for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) m[3 * i + j] = o->mtx[j][i]; at = (V3){o->mtx[0][3], o->mtx[1][3], o->mtx[2][3]}; sc = o->mtx_sc; }
     else {
-        V3 e[3]; sa_turned(o, e); for (int i = 0; i < 3; i++) { m[3 * i] = e[i].x; m[3 * i + 1] = e[i].y; m[3 * i + 2] = e[i].z; }
+        V3 e[3]; sa_seen(o, e); for (int i = 0; i < 3; i++) { m[3 * i] = e[i].x; m[3 * i + 1] = e[i].y; m[3 * i + 2] = e[i].z; }
         at.x += o->view_off.x; at.y += o->view_off.y; at.z += o->view_off.z;
     }
     if (o->sq_n > 0 && o->sq_i > 0) { f32 k = o->sq_amt * m_sin(1.570796f * o->sq_i / o->sq_n); for (int i = 0; i < 3; i++) m[3 * i] *= 1 + .4f * k, m[3 * i + 1] *= 1 - k, m[3 * i + 2] *= 1 + .4f * k; }
@@ -182,7 +182,7 @@ static void draw(Ctx *c, Pic *p, Obj *o) {
     {
 #endif
     if (o->anim_name[0]) { char n[96]; cat(n, p->pre, o->anim_name, 96); if (has_anim(n)) { if (!s_eq(n, p->shown) || o->nplay != p->nplay) { p->nplay = o->nplay; static u64 ref; ref = p->motion; cp(p->shown, n, 96); static char nn[96]; cp(nn, n, 96); if (o == whispy) { static int k; if (k++ < 400) api->log("star: %d plays %s, %d frames\n", frames_, nn, (int)o->anim_len); } /* the point animations are bound from when none is named (888dd0 reads it at +32 to +48; Star Allies 5dd30 sets it from setAnimDefaultBindNodeIndex) */
-        if (p->bind) { AT(p->anim, 40, u64) = AT(p->anim, 0, u64) + 48; AT(p->anim, 48, u64) = (u64)(p->bind - 1); AT(p->anim, 32, u64) = p->anim + 8; } if (o->blend > 0 && p->started) call(c, F_PLAYB, 4, (u64[]){p->anim, P(&ref), P(nn), fl(o->blend)}); else call(c, F_PLAY, 3, (u64[]){p->anim, P(&ref), P(nn)}); if (p->bind) AT(p->anim, 32, u64) = AT(p->anim, 40, u64) = AT(p->anim, 48, u64) = 0; p->started = 1; } call(c, F_SETFRAME, 2, (u64[]){p->anim, fl(o->frame)}); } }
+        if (p->bind) { AT(p->anim, 40, u64) = AT(p->anim, 0, u64) + 48; AT(p->anim, 48, u64) = (u64)(p->bind - 1); AT(p->anim, 32, u64) = p->anim + 8; } if (o->blend > 0 && p->started) call(c, F_PLAYB, 4, (u64[]){p->anim, P(&ref), P(nn), fl(o->blend)}); else call(c, F_PLAY, 3, (u64[]){p->anim, P(&ref), P(nn)}); if (p->bind) AT(p->anim, 32, u64) = AT(p->anim, 40, u64) = AT(p->anim, 48, u64) = 0; p->started = 1; } call(c, F_SETFRAME, 2, (u64[]){p->anim, fl(o->frame)}); } } else if (p->started && p->shown[0]) { call(c, F_ANIMCLEAR, 1, (u64[]){p->anim}); p->shown[0] = 0; p->started = 0; }      /* ended without another (stick.c: gears_clear): it hangs as it was built */
     if (o == whispy && o->eye.on != p->eye && (!o->eye.on || !s_eq(o->eye.name, "DarkAuraDisappear"))) {      /* that one is of his materials only: aura() */      /* another animation on some of his bones */
         static const char *bone[] = {"TopL", "ControlL_P", "RootJ", "C_BodyToLeg_P", "C_BodyRotJ", "C_Body1J", "C_Body2J", "C_MouthJ", "R_EyeRootJ", "R_EyeTopJ", "R_EyeBottomJ", "L_EyeRootJ", "L_EyeTopJ", "L_EyeBottomJ"};
         if (!o->eye.on) call(c, F_SUBCLEAR, 2, (u64[]){p->anim, 0});
@@ -214,6 +214,14 @@ static void pictures(Ctx *c) {
 }
 
 __declspec(dllimport) int ReadProcessMemory(void *, const void *, void *, u64, u64 *);
+#ifdef TEST_VEH      /* test: where a fault in this file comes from (a fault on the game's own stacks ends the program without a word) */
+__declspec(dllimport) void *LoadLibraryA(const char *); __declspec(dllimport) void *GetProcAddress(void *, const char *); __declspec(dllimport) int WriteFile(void *, const void *, u32, u32 *, void *); extern char __ImageBase;
+static int veh_hex(char *b, u64 v) { for (int i = 0; i < 16; i++) b[i] = "0123456789abcdef"[v >> (60 - 4 * i) & 15]; b[16] = ' '; return 17; }
+static long veh_(void **ep) { u8 *r = ep[0], *x = ep[1]; static int n; if (AT(r, 0, u32) != 0xC0000005u && AT(r, 0, u32) != 0xC00000FDu) return 0; u64 rip = AT(r, 16, u64), b = (u64)&__ImageBase; int mine = rip >= b && rip < b + 0x4000000; if (!mine && rip > 0x10000) { int k = 0; u64 sp = AT(x, 152, u64), v, g; for (int i = 0; i < 64 && !k; i++) if (ReadProcessMemory((void *)-1, (void *)(sp + 8 * i), &v, 8, &g)) k = v >= b && v < b + 0x4000000; if (!k) return 0; } if (n++ > 6) return 0;
+    static char t[2400]; int l = veh_hex(t, AT(r, 0, u32)); l += veh_hex(t + l, rip - b); l += veh_hex(t + l, AT(r, 40, u64)); u64 sp = AT(x, 152, u64), v, g; int w = 0; for (int i = 0; i < 600 && w < 40; i++) if (ReadProcessMemory((void *)-1, (void *)(sp + 8 * i), &v, 8, &g) && v >= b && v < b + 0x4000000) l += veh_hex(t + l, v - b), w++; for (const char *s = vm_from; *s && l < 2000; s++) t[l++] = *s; t[l++] = ' '; for (const char *s = vm_last; *s && l < 2200; s++) t[l++] = *s; for (int i = 0; i < 6; i++) { t[l++] = ' '; for (const char *s = pool_o[i].state; *s && l < 2380; s++) t[l++] = *s; } t[l++] = '\n';
+    void *f = CreateFileA("C:\\Games\\StarAllies\\work\\bosses4\\hi\\veh.txt", 4, 3, 0, 4, 0, 0); u32 q; WriteFile(f, t, (u32)l, &q, 0); __declspec(dllimport) int CloseHandle(void *); CloseHandle(f); return 0; }
+static void veh_on(void) { static int on; if (!on++) ((void *(*)(u32, void *))GetProcAddress(LoadLibraryA("kernel32.dll"), "AddVectoredExceptionHandler"))(1, veh_); }
+#endif
 static u64 peek(u64 a) { u64 v = 0, got = 0; return ReadProcessMemory((void *)-1, (void *)a, &v, 8, &got) && got == 8 ? v : 0; }       /* reading what may not be there */
 static int own_(int i);
 /* ---- carriers: what Kirby touches, hits and swallows. Each is an enemy of the game's engine with no picture of its own; Star Allies' script says where it is */
@@ -224,13 +232,36 @@ static void lose(Ctx *c, Carrier *k) { if (k->e && alive(k)) call(c, F_KILL, 1, 
 static int folk_a(Obj *o);
 static int carried(Obj *o) { return o != whispy && (folk_a(o) || has(o->type, "AirBall") || has(o->type, ".Apple") || (has(o->type, "BurstFruit") && !has(o->type, "Vine") && !has(o->type, "RestFire")) || has(o->type, "Waddledee") || has(o->type, "StickEnemy") || has(o->type, "Como.Como") || has(o->type, "DropStar")); }
 /* the contact object of an enemy: known by the collision manager it shares with the boss's (his is at +1080; the body part at +200, its manager at +24, its state at +40) */
-static u64 contact(u64 e) {
-    static int at = -1, in; u64 mg = peek(peek(the_boss + 1080) + 224); if (!mg) return 0;
+static u64 contact_at(u64 e, int *at_, int *in_);
+static u64 contact(u64 e) { static int at = -1, in; return contact_at(e, &at, &in); }
+static u64 contact_at(u64 e, int *at_, int *in_) {
+#define at (*at_)
+#define in (*in_)
+    u64 mg = peek(peek(the_boss + 1080) + 224); if (!mg) return 0;
     if (at < 0) { at = 0; for (int q = 24; q < 2400 && !at; q += 8) { u64 v = peek(e + q); if (v > 0x10000 && !(v & 7) && !(v >> 47) && v != the_boss && peek(v + 224) == mg && peek(v + 216) == peek(peek(the_boss + 1080) + 216)) at = q, in = 0; }
         for (int q = 24; q < 2400 && !at; q += 8) { u64 w = peek(e + q); if (w <= 0x10000 || w & 7 || w >> 47) continue; for (int r = 16; r < 1600 && !at; r += 8) { u64 v = peek(w + r); if (v > 0x10000 && !(v & 7) && !(v >> 47) && v != the_boss && v != peek(the_boss + 1080) && peek(v + 224) == mg && peek(v + 216) == peek(peek(the_boss + 1080) + 216)) at = q, in = r; } }
         api->log("star: contact object at %d %d\n", at, in); }
     if (!at) return 0; u64 v = peek(e + at); if (in) v = peek(v + in); return v && peek(v + 224) == mg ? v : 0;
+#undef at
+#undef in
 }
+/* the game's own player strikes with a sword (Sword, its great form, Meta Knight): Star Allies gives exactly those attacks the element Counteract (Hero.Sword.AbilityStateBase, Hero.Metaknight.AbilityState), and its bosses have boxes that meet nothing else
+   (sa_host.c: subHit). Where his attacks are now: the contact object's second collection (+4184), four branches from +32, of each the count (+16) and the shapes (+24): a line in the room (from, way) with a thickness (0x8e8238) */
+static void swings(void) {
+    u64 h = hero_(); if (!h || own_(who) || ME->captor || down[who].on || hxg[who].on) return; static int at = -1, in; int kind = (int)(peek(peek(h + 544) + 48) & 0xffffffff), sword = kind == 1 || kind == 28 || kind == 35;
+#ifdef TEST_CLASH
+    int test = frames_ % 7 == 0; static int nt;
+#else
+    enum { test = 0 };
+#endif
+    if (!sword && !test) return; u64 cl = contact_at(h, &at, &in); f32 S[33][5]; int n = 0;
+    for (int k = 0; cl && k < 4; k++) { u64 b = peek(cl + 4216 + 8 * k); int m = b ? (int)(u32)peek(b + 16) : 0; for (int i = 0; i < m && i < 16 && n < 32; i++) { u64 s = peek(b + 24 + 8 * (u64)i); if (s < 0x10000) continue; f32 r[5]; u64 got = 0; if (!ReadProcessMemory((void *)-1, (void *)s, r, 20, &got) || got != 20) continue; S[n][0] = r[0] + OX; S[n][1] = r[1] + OY; S[n][2] = r[2]; S[n][3] = r[3]; S[n++][4] = r[4]; } }
+#ifdef TEST_CLASH
+    if (n && nt++ < 60) api->log("clash: %d ability %d, %d shapes, first %d %d way %d %d thick %d, player at %d %d\n", frames_, kind, n, m_(S[0][0]), m_(S[0][1]), m_(S[0][2]), m_(S[0][3]), m_(S[0][4]), m_(ME->pos.x), m_(ME->pos.y)); S[n][0] = ME->pos.x; S[n][1] = ME->pos.y + .5f; S[n][2] = S[n][3] = 0; S[n++][4] = 3;
+#endif
+    for (int t = 0; n && t < 96; t++) { Obj *o = &pool_o[t]; static Box3 ar[32]; int m = o->live && !o->dying && !o->owner ? sub_areas(o, 0x1000001, ar) : 0, hit = 0;
+        for (int j = 0; j < m && !hit; j++) for (int i = 0; i < n && !hit; i++) for (int q = 0; q <= 16 && !hit; q++) { f32 x = S[i][0] + S[i][2] * q / 16, y = S[i][1] + S[i][3] * q / 16, px = x < ar[j].lo.x ? ar[j].lo.x : x > ar[j].hi.x ? ar[j].hi.x : x, py = y < ar[j].lo.y ? ar[j].lo.y : y > ar[j].hi.y ? ar[j].hi.y : y; if ((x - px) * (x - px) + (y - py) * (y - py) > S[i][4] * S[i][4]) continue;
+            hit = 1; sub_struck(o, 1, 0x1000001, (V3){px, py, 0}, mid(ME), 0, who); static int told; if (told++ < 60) api->log("star: %d swords meet: player %d and %s at %d %d\n", frames_, who + 1, o->type + 15, m_(px), m_(py)); } } }
 #ifdef ATK_DUMP
 __declspec(dllimport) int WriteFile(void *, const void *, u32, u32 *, void *);
 static void show_attacks(const char *w, u64 cl) { for (int k = 0; k < 4; k++) { u64 q = peek(cl + 4216 + 8 * k); if (!q) continue; u8 b[56]; u64 got; ReadProcessMemory((void *)-1, (void *)(q + 104), b, 56, &got); api->log("atk: %s part %d type %d, words %x %x %x %x %x %x %x\n", w, k, *(int *)(b + 4), *(u32 *)b, *(u32 *)(b + 8), *(u32 *)(b + 12), *(u32 *)(b + 16), *(u32 *)(b + 20), *(u32 *)(b + 24), *(u32 *)(b + 28)); }
@@ -371,12 +402,15 @@ static int gpic_model(int i, u64 *m);
 /* ---- on screen: every frame the game puts its models on lists to draw. In the place of Deluxe's Whispy go Star Allies' models */
 static u64 dx_model; static ImportFn orig_list;
 #include "screen.c"
+/* a model may be drawn when each of its materials has its block of numbers for the graphics card (87e23c takes it without looking): one that has none yet is left out and named */
+static int mats_ready(u64 model) { u64 g = model + 48; int n = AT(g, 242, u16), bad = 0; for (int i = 0; i < n; i++) { u64 m = AT(g, 264, u64) + 128 * (u64)i; if (!AT(m, 64, u64) || !(AT(m, 8, u16) & 1)) bad = 1 + i; } if (!bad) return 1;
+    static int k; if (k++ < 40) { const char *w = "?"; for (int i = 0; i < nspare; i++) if (spare[i].model == model) w = spare[i].name; api->log("star: %d NOT READY to be drawn: %s, material %d of %d, flags %x, block %d\n", frames_, w, bad, n, AT(AT(g, 264, u64) + 128 * (u64)(bad - 1), 8, u16), AT(AT(g, 264, u64) + 128 * (u64)(bad - 1), 64, u64) != 0); } return 0; }
 static void listed(Ctx *c, void *u) {
     static u64 seen[8]; static int ns, other; if (!dx_model || c->x[0] != dx_model + 48 || !running || (boss_home && peek(the_boss) != boss_home)) { orig_list(c); return; }
-    u64 g = c->x[1], keep[31]; if (ns && g == seen[0]) screen_frame(); for (int i = 0; i < 31; i++) keep[i] = c->x[i]; int n = 0; for (int i = 0; i < 96; i++) if (pic[i].id && pic[i].model && !pic[i].bad && pool_o[i].live && shown(&pool_o[i])) { for (int j = 0; j < 31; j++) c->x[j] = keep[j]; c->x[0] = pic[i].model + 48; c->x[1] = g; orig_list(c); n++; if (glow[i].id && pool_o[i].visible) { for (int j = 0; j < 31; j++) c->x[j] = keep[j]; c->x[0] = glow[i].model + 48; c->x[1] = g; orig_list(c); } }
+    u64 g = c->x[1], keep[31]; if (ns && g == seen[0]) screen_frame(); for (int i = 0; i < 31; i++) keep[i] = c->x[i]; int n = 0; for (int i = 0; i < 96; i++) if (pic[i].id && pic[i].model && !pic[i].bad && pool_o[i].live && shown(&pool_o[i]) && mats_ready(pic[i].model)) { for (int j = 0; j < 31; j++) c->x[j] = keep[j]; c->x[0] = pic[i].model + 48; c->x[1] = g; orig_list(c); n++; if (glow[i].id && pool_o[i].visible) { for (int j = 0; j < 31; j++) c->x[j] = keep[j]; c->x[0] = glow[i].model + 48; c->x[1] = g; orig_list(c); } }
     for (int i = 0; i < 2; i++) if (friend_shown(i)) { for (int j = 0; j < 31; j++) c->x[j] = keep[j]; c->x[0] = fpic[i].model + 48; c->x[1] = g; orig_list(c); n++; }
 #ifdef SA_BOSS
-    { u64 m; for (int i = 0, z; (z = gpic_model(i, &m)); i++) if (z > 1) { for (int j = 0; j < 31; j++) c->x[j] = keep[j]; c->x[0] = m + 48; c->x[1] = g; orig_list(c); n++; } }
+    { u64 m; for (int i = 0, z; (z = gpic_model(i, &m)); i++) if (z > 1 && mats_ready(m)) { for (int j = 0; j < 31; j++) c->x[j] = keep[j]; c->x[0] = m + 48; c->x[1] = g; orig_list(c); n++; } }
 #endif
     for (int j = 0; j < 31; j++) c->x[j] = keep[j]; int k = 0; while (k < ns && seen[k] != g) k++; if (k == ns && ns < 8) { seen[ns++] = g; api->log("star: %d of his models on draw list %d\n", n, ns); }
 }
@@ -422,7 +456,9 @@ static void stage_(Ctx *c, int on, int cut) {
     api->log("star: %d the bars %s, players in demo %d\n", frames_, on ? "come" : "go", demo ? AT(demo, 0, u8) : -1); }
 static void staging(Ctx *c) { if (!staged || mid_scene || has(whispy->state, "StateAppear")) return;
     staged = 0; demo_off(); u64 demo = demo_ctrl(), im = AT(AT(the_boss, 0, u64), 232, u64); if (demo) call(c, F_DEMO_END, 1, (u64[]){demo}); call(c, F_HUD_IN, 1, (u64[]){AT(im, 208, u64)}); api->log("star: %d Kirby may move\n", frames_); }
-static int panel_want; static void hear(Ctx *c) {
+/* Info.BossPanel.startAnimOut and startAnimIn: his bar goes for a scene in the middle of the fight and comes back after it (Info.BossPanel.disappear and appear here) */
+static int panel_want, panel_up, panel_gone; static void bar_away(Ctx *c) { u64 a = peek(peek(the_boss) + 232); if (a) a = peek(a + 208); static u64 arg[1], self[18], top[1]; arg[0] = a ? peek(a + 10800) : 0; if (!arg[0] || !panel_up || panel_gone) return; self[17] = P(arg); top[0] = P(self); call(c, F_BAR_AWAY, 1, (u64[]){P(top)}); panel_gone = 1; api->log("star: %d his bar goes for a scene\n", frames_); }
+static void hear(Ctx *c) {
     static u32 state; last_tick = GetTickCount();
     for (int i = 0; i < 24; i++) if (voices[i].on && voices[i].owner > 0) { f32 g = 1; for (int k = 0; k < 96; k++) if (pool_o[k].live && pool_o[k].id == voices[i].owner) g = 1 - pool_o[k].se_less; voices[i].g = g; }
     for (int i = 0; i < W.nev; i++) { int id = W.ev[i].o ? W.ev[i].o->id : 0; switch (W.ev[i].what) {
@@ -431,11 +467,14 @@ static int panel_want; static void hear(Ctx *c) {
         case EV_BGM: want_music = W.ev[i].a == 2147483647 ? -1 : W.ev[i].a & 0xffffff; break;
         case EV_DEAD: sound_stop(id, 1); break;
         case EV_STOP: call(c, F_STOP, 2, (u64[]){AT(AT(the_boss, 0, u64), 160, u64), (u64)W.ev[i].a}); stop_end = drawn_ + W.ev[i].a; api->log("star: %d everything stands still for %d\n", frames_, W.ev[i].a); break;
-        case EV_PANEL: if (W.ev[i].a >= 0) panel_want = 1; break;
+        case EV_PANEL: if (W.ev[i].a >= 0) panel_want = 1; else if (W.ev[i].a == -2) bar_away(c); else if (W.ev[i].a == -3 && panel_gone) panel_gone = panel_up = 0, panel_want = 1; break;
         case EV_CINEMA: { int on = W.ev[i].a; for (int k = i + 1; k < W.nev && !on; k++) on = W.ev[k].what == EV_CINEMA && W.ev[k].a; if (on == W.ev[i].a) stage_(c, on, W.ev[i].b); break; }      /* one scene hands over to the next in the same frame: the bars stay */
         case EV_LIGHT: light_signal(W.ev[i].name); break;
         } }
     { u32 h = 0; for (const char *q = whispy->state; *q; q++) h = h * 31 + (u8)*q; if (h != state) { if (state) sound_stop(whispy->id, 1); state = h; } }
+#ifdef SECOND_BOSS
+    for (int i = 0; i < 96; i++) { static u32 st[96]; static int no[96]; Obj *o = &pool_o[i]; if (!o->live || o == whispy || !has(o->type, BOSS_BODY)) { no[i] = 0; continue; } u32 h = 0; for (const char *q = o->state; *q; q++) h = h * 31 + (u8)*q; if (h != st[i] && no[i] == o->id) sound_stop(o->id, 1); st[i] = h; no[i] = o->id; }
+#endif
 }
 static void say(const char *s) { static int n; if (has(s, "no variable") || has(s, "no answer")) return; if (has(s, "answered by guess") || has(s, "NOBODY ANSWERS") || n++ < 300) api->log("star: [%d] %s\n", W.frame, s); }      /* what nobody has written is always told, once each */
 #ifndef TEST_PAD
@@ -446,6 +485,9 @@ static void say(const char *s) { static int n; if (has(s, "no variable") || has(
 #endif
 static int ready, plan[16][2], nplan;
 #include "extras.c"
+#ifdef REAL_LAND
+#include "land.c"
+#endif
 static int folk_a(Obj *o) { return folk_(o) != 0; }
 #ifdef SA_BOSS
 #include "boss_pic.c"
@@ -471,9 +513,12 @@ static int load(void) {
 #ifndef SHIP      /* tests only: hits out of a file; the version to play never looks for it (-DSHIP) */
     { int n = 0; u8 *b = slurp(TEST_HITS, &n); int v = 0, in = 0; if (b) for (int i = 0; i <= n; i++) { if (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + b[i] - '0', in = 1; else if (in) { plan[nplan >> 1 & 15][nplan & 1] = v; nplan++; v = in = 0; } } nplan >>= 1; }
 #endif
-    extras_start();
+#ifdef TEST_VEH
+    veh_on();
+#endif
+    extras_start(); sa_ghosts = 1; for (int i = 0; i < 4; i++) sa_thrown[i] = 0;
 #ifdef SA_BOSS
-    { int n = 0; u8 *b = mod_read("data\\bones.bin", &n); if (!b) return 0; sa_bones(b, n); b = mod_read("data\\first.bin", &n); for (int i = 0; b && i + 172 <= n; i += 172) sa_first((char *)b + i, (char *)b + i + 96, (char *)b + i + 128, AT(b, i + 160, f32), AT(b, i + 164, f32), AT(b, i + 168, f32)); api->log("star: %d first values\n", n / 172); }
+    { int n = 0; u8 *b = mod_read("data\\bones.bin", &n); if (!b) return 0; sa_bones(b, n); b = mod_read("data\\first.bin", &n); for (int i = 0; b && i + 172 <= n; i += 172) sa_first((char *)b + i, (char *)b + i + 96, (char *)b + i + 128, AT(b, i + 160, f32), AT(b, i + 164, f32), AT(b, i + 168, f32)); api->log("star: %d first values\n", n / 172); b = mod_read("data\\cams.txt", &n); if (b) sa_cams((char *)b, n); }
 #endif
     return 1;
 }
@@ -498,7 +543,7 @@ static void light_dump(void) {
 
 /* ---- the fight */
 static void hero_in(void) {
-    u64 h = hero_(); ME->live = h != 0; if (!h) return; if (own_(who)) { lost = 0; return; } f32 *l = &AT(AT(h, 264, u64), 32, f32); Obj *o = ME; V3 was = o->pos; o->hero = 1; o->id = who + 1; o->pos = (V3){l[0] + OX, l[1] + OY, o->state[0] ? l[2] : 0}; o->vel = (V3){o->pos.x - was.x, o->pos.y - was.y, 0}; o->center = (V3){0, .5f, 0}; o->radius = .5f; { int now = AT(AT(h, 592, u64), 0, int); static int n; lost = frames_ > 5 && now < o->hp ? o->hp - now : 0; if (lost && n++ < 40) api->log("star: %d Kirby hurt for %d, %d left, at %d %d\n", frames_, o->hp - now, now, m_(o->pos.x), m_(o->pos.y)); o->hp = now; } o->hp_max = AT(AT(h, 592, u64), 4, int); if (o->vel.x > .01f) o->right = 1; if (o->vel.x < -.01f) o->right = 0; o->air = o->pos.y > W.ground + .1f; o->age++;
+    u64 h = hero_(); ME->live = h != 0; if (!h) return; if (own_(who)) { lost = 0; return; } f32 *l = &AT(AT(h, 264, u64), 32, f32); Obj *o = ME; V3 was = o->pos; o->hero = 1; o->id = who + 1; o->pos = (V3){l[0] + OX, l[1] + OY, o->state[0] ? l[2] : 0}; o->vel = (V3){o->pos.x - was.x, o->pos.y - was.y, 0}; o->center = (V3){0, .5f, 0}; o->radius = .5f; { int now = AT(AT(h, 592, u64), 0, int); static int n; lost = frames_ > 5 && now < o->hp ? o->hp - now : 0; if (lost && n++ < 40) api->log("star: %d Kirby hurt for %d, %d left, at %d %d\n", frames_, o->hp - now, now, m_(o->pos.x), m_(o->pos.y)); o->hp = now; } o->hp_max = AT(AT(h, 592, u64), 4, int); { u64 a = peek(peek(h + 304) + 24), q = a ? peek(a + 5784) : 0; if (q && !hxg[who].on) o->right = AT(q, 0, u8) != 0; }      /* which way he faces: see facing() */ o->air = o->pos.y > ground_of(o->pos.y) + .1f; o->age++;
 }
 static void heroes_in(void) { u64 hm = AT(AT(the_boss, 0, u64), 384, u64); nhero = hm ? AT(hm, 312, int) : 0; if (nhero > 4) nhero = 4; for (who = 0; who < 4; who++) { if (who < nhero) hero_in(); else heroes[who].live = 0; } who = 0; }
 static u64 camera_(void) { return AT(AT(AT(the_boss, 0, u64), 144, u64), 16, u64); }
@@ -552,6 +597,7 @@ static void pass_on(Ctx *c, void *u) { (*(ImportFn *)u)(c); }
 static void scene(Ctx *c) {
     u64 comp = AT(the_boss, 0, u64), dark = AT(comp, 464, u64), demo = demo_ctrl(); static int watching;
     u64 sys = peek(comp + 232), sk = peek(sys + 0x27b50); if (SC.asked) { static int n; if (n++ < 4) api->log("star: %d the skip part is at %d %d, state %d\n", frames_, sys != 0, sk != 0, (int)peek(sk + 3624)); }
+    if (SC.keys_set && sk) { SC.keys_set = 0; AT(sk, 3640, u32) = SC.keys; api->log("star: %d the buttons that skip: %x\n", frames_, SC.keys); }      /* what Cmn.Info.Skip.SetKeyReceiveMask does (75ce6c); the numbers of the buttons are the same in both games */
     if (SC.asked) { SC.asked = 0; if (sk) call(c, F_SKIP_ON, 2, (u64[]){comp, (u64)SC.able}); api->log("star: %d the entrance %s be skipped\n", frames_, SC.able ? "may" : "can no longer"); }
 #ifdef PAD2      /* what Deluxe's skip part sees */
     if (SC.able && sk) { u64 pad = peek(peek(peek(peek(peek(G + 0x16324c8)) + 8) + 8) + 2760); u32 b = (u32)peek(pad + 0x3458c); static u32 wb = 1; static int ws = -1; int s = (int)peek(sk + 3624); if (b != wb || s != ws) { wb = b; ws = s; api->log("star: %d skip part: kind %d, on %d, state %d, keys %x of %x\n", frames_, (int)peek(sk), (int)(peek(sk + 3628) & 255), s, b, (u32)peek(sk + 3640)); } }
@@ -566,15 +612,21 @@ static void scene(Ctx *c) {
 /* the room's walls. Deluxe keeps them as {width, height, cell[height][288]}, 10 bytes a cell (the room file's number, then what it means), twice; Kirby's own check (0xf006ac) reaches the first through
    [[[[his mapColl]] + 280] + 16]. Star Allies' room is flat and open and only the edge of the screen stops a hero, so while the fight runs the tower's walls and ledges are out of the way, and edges() keeps
    the players in the picture. They are put back before the next fight, because Deluxe finds the boss's and Kirby's places by them */
-static u64 room_[2]; static u8 room_was[2][40 * 34 * 10]; static int room_w[2], room_h[2], opened;
+static u64 room_[2]; static u8 room_was[2][64 * 34 * 10]; static int room_w[2], room_h[2], opened;
 #define CELL(g, x, y) ((u8 *)(g) + 8 + ((y) * 288 + (x)) * 10)
 static void walls(int open) {
     if (opened == open) return; if (!open) { for (int k = 0; k < 2; k++) if (room_[k]) for (int y = 0; y < room_h[k]; y++) for (int x = 0; x < room_w[k]; x++) for (int i = 0; i < 10; i++) CELL(room_[k], x, y)[i] = room_was[k][(y * 34 + x) * 10 + i]; opened = 0; room_[0] = room_[1] = 0; api->log("star: the room's walls are back\n"); return; }
     u64 h = hero_(), m = h ? peek(h + 368) : 0, a = m ? peek(peek(peek(m)) + 280) : 0; if (!a) return; int n = 0;
-    for (int k = 0; k < 2; k++) { u64 g = peek(a + 16 + 8 * k); int w = g < 0x10000 ? 0 : AT(g, 0, int), hh = g < 0x10000 ? 0 : AT(g, 4, int); if (w < 20 || w > 34 || hh < 8 || hh > 40) { api->log("star: room list %d is %d by %d\n", k, g > 0x10000 ? AT(g, 0, int) : -1, g > 0x10000 ? AT(g, 4, int) : -1); room_[k] = 0; continue; }
+    for (int k = 0; k < 2; k++) { u64 g = peek(a + 16 + 8 * k); int w = g < 0x10000 ? 0 : AT(g, 0, int), hh = g < 0x10000 ? 0 : AT(g, 4, int); if (w < 20 || w > 34 || hh < 8 || hh > 64) { api->log("star: room list %d is %d by %d\n", k, g > 0x10000 ? AT(g, 0, int) : -1, g > 0x10000 ? AT(g, 4, int) : -1); room_[k] = 0; continue; }
         u8 air[10], floor[10]; for (int i = 0; i < 10; i++) air[i] = CELL(g, 14, 6)[i], floor[i] = CELL(g, 14, 3)[i]; if (!k && (*(u32 *)air || !*(u32 *)floor)) { api->log("star: the room is not as expected, %x %x\n", *(u32 *)air, *(u32 *)floor); opened = 1; return; }
         room_[k] = g; room_w[k] = w; room_h[k] = hh;
-        for (int y = 0; y < hh; y++) for (int x = 0; x < w; x++) { u8 *q = CELL(g, x, y); for (int i = 0; i < 10; i++) room_was[k][(y * 34 + x) * 10 + i] = q[i]; if (y < 3 || y > 18) continue; u8 *t = y == 3 ? floor : air; if (*(u32 *)q != *(u32 *)t) n++; for (int i = 0; i < 10; i++) q[i] = t[i]; } }
+        for (int y = 0; y < hh; y++) for (int x = 0; x < w; x++) { u8 *q = CELL(g, x, y); for (int i = 0; i < 10; i++) room_was[k][(y * 34 + x) * 10 + i] = q[i]; 
+#ifdef FLOORS
+            if (x >= 4 && x < w - 4) continue; u8 *t = CELL(g, x < 4 ? 14 : w - 5, y);      /* halls above one another: the ground of each stays; only the walls that the room has got at its sides go (port_room_sa.py) */
+#else
+            if (y < 3 || y > 18) continue; u8 *t = y == 3 ? floor : air;
+#endif
+             if (*(u32 *)q != *(u32 *)t) n++; for (int i = 0; i < 10; i++) q[i] = t[i]; } }
     opened = 1; api->log("star: %d the room's walls are out of the way, %d cells\n", frames_, n);
 }
 static ImportFn orig_wait_begin, orig_wait, orig_each, orig_brain;
@@ -598,6 +650,9 @@ static void begin(Ctx *c) {
     api->log("star: Waddle Dee files %d %d\n", file_of(c, the_boss, "Step/Chara/StarWaddledee/Model") != 0, file_of(c, the_boss, "Step/Chara/StarWaddledee/Motion") != 0);
     sound_start(); light_start(); fx_begin(c); dof_make(c); ui_begin(c);
     f32 hx = AT(the_boss, 52, f32), hy = AT(the_boss, 56, f32); 
+#ifdef FLOORS
+    { static const f32 fl[] = FLOORS; sa_floors = (int)(sizeof fl / sizeof *fl); for (int i = 0; i < sa_floors; i++) sa_floor[i] = fl[i]; }
+#endif
     W.ground = hy + OY; W.left = 95; W.right = 117; W.mode_arena = !story_want; W.cam_target = (V3){hx + OX - 8, hy + OY + 3.5f, 0}; W.cam_height = 12;
 #ifdef SA_BOSS
     stage_w = STAGE_W; stage_h = STAGE_H; W.cam_target = (V3){CAM_X, CAM_Y, 0}; W.cam_height = CAM_H; W.left = CAM_X - CAM_H * 8 / 9; W.right = CAM_X + CAM_H * 8 / 9; W.view = (Box2){{W.left, CAM_Y - CAM_H / 2}, {W.right, CAM_Y + CAM_H / 2}};
@@ -605,6 +660,12 @@ static void begin(Ctx *c) {
     m_set(heroes, 0, sizeof heroes); for (int i = 0; i < 4; i++) { rot_new(&heroes[i]); } heroes_in();
 #ifdef SA_BOSS
     sp_set(BOSS_CAT, BOSS_KIND, (V3){hx + OX, hy + OY, 0}); whispy = sa_spawn(BOSS_CLASS, MODEL_INIT, VARIATION, MODEL, (V3){hx + OX, hy + OY, 0}, 0);
+#ifdef SECOND_BOSS
+    { static const struct { const char *mi; int v, m; f32 x, y; } two = SECOND_BOSS; V3 at = {two.x, two.y, 0}; sp_set(BOSS_CAT, BOSS_KIND, at); if (!sa_spawn(BOSS_CLASS, two.mi, two.v, two.m, at, 0)) api->log("star: no second boss\n"); }
+#endif
+#ifdef ROOM_THING
+    sa_thing(ROOM_THING);
+#endif
     if (0)
 #endif
     sp_set(105, 10, (V3){hx + OX, hy + OY, 0});
@@ -625,6 +686,7 @@ static void edges(Ctx *c) { (void)c; u64 h = hero_(); Obj *o = ME; if (!h || o->
 static void wind(Ctx *c) {
     (void)c;
     u64 h = hero_(); Obj *o = ME; if (!h || o->captor || (o->state[0] && !own_(who))) return; f32 x = o->pos.x, y = o->pos.y + .5f, *l = &AT(AT(h, 264, u64), 32, f32);
+    if (!own_(who)) l[0] += W.hero_push[who].x, l[1] += W.hero_push[who].y;      /* sa_host.c: hero_push */
     for (int i = 0; i < 8; i++) if (winds[i].used && x >= winds[i].box.lo.x && x <= winds[i].box.hi.x && y >= winds[i].box.lo.y && y <= winds[i].box.hi.y) { if (own_(who)) o->pos.x += winds[i].v.x; else l[0] += winds[i].v.x; static int n; if (n++ % 60 == 0 && n < 400) api->log("star: wind %d on Kirby at %d\n", m_(winds[i].v.x), m_(x)); }
 }
 /* sucked in, chewed, spat out, bouncing and dazed: the original's own hero states (Captured.StateWhispywoodsVacuum, Damage.StateReleasedWhispywoods, ...Bound, Common.StateFaint, StateWakeUp) run in ghosts[],
@@ -643,36 +705,39 @@ static void mouth(Ctx *c) {
     if (o->captor && !x->on) AT(AT(h, 592, u64), 0, int) = o->hp = TEST_LOW;
 #endif
     f32 *l = &AT(AT(h, 264, u64), 32, f32); u64 an = peek(peek(h + 304) + 24);
-    if (o->captor && !x->on) { hero_on(4 + who, "Scn.Step.Hero.Kirby", 0); g->pos = (V3){l[0] + OX, l[1] + OY, 0}; g->right = o->right; if (an) g->rh.cur = AT(an, 5796, f32) / 57.29578f; g->hp = g->hp_max = 1000; g->signal = o->cap_sig ? o->cap_sig : 0xffffffffu; was[who][0] = 0; safe_(c, h, 1); call(c, F_FALL, 1, (u64[]){h}); api->log("star: %d player %d is sucked in, from %d %d\n", frames_, who + 1, m_(g->pos.x), m_(g->pos.y)); }
+    int back = o->has_next && has(o->next, "Common.StateSlidingHit"); if (back && (fallen_(h) || down[who].on || x->on)) o->has_next = back = 0;
+    Fn *thrown = sa_thrown[who]; sa_thrown[who] = 0; if (thrown && (fallen_(h) || down[who].on)) thrown = 0; if (thrown && x->on) { Reg r = {.p = g}; o->captor = 0; vm_call(thrown, 1, &r); thrown = 0; }
+    if ((o->captor || back || thrown) && !x->on) { hero_on(4 + who, "Scn.Step.Hero.Kirby", 0); g->pos = (V3){l[0] + OX, l[1] + OY, 0}; g->right = o->right; if (an) g->rh.cur = AT(an, 5796, f32) / 57.29578f; g->hp = g->hp_max = 1000; g->signal = o->cap_sig ? o->cap_sig : 0xffffffffu; was[who][0] = 0; if (back) { o->has_next = 0; g->safe[12] = o->safe[12]; o->safe[12] = 0; g->hitstop = o->hitstop; o->hitstop = 0; Reg r = {.p = g}; vm_call(vm_fn("Scn.Step.Hero.Common.StateSlidingHit", "ChangeState(Scn.Step.Hero.Obj)"), 1, &r); } else if (thrown) { Reg r = {.p = g}; vm_call(thrown, 1, &r); } safe_(c, h, 1); call(c, F_FALL, 1, (u64[]){h}); api->log(thrown ? "star: %d player %d is thrown out of the hall, from %d %d\n" : back ? "star: %d player %d is thrown back by the swords, from %d %d\n" : "star: %d player %d is sucked in, from %d %d\n", frames_, who + 1, m_(g->pos.x), m_(g->pos.y)); }
     if (!x->on) return; held = 1;
     g->captor = o->captor; g->cap_off = o->cap_off; g->cap_set = o->cap_set; g->cap_res = o->cap_res; g->cap_kind = o->cap_kind; g->cap_next = o->cap_next; g->cap_nset = o->cap_nset; g->cap_nd = o->cap_nd; g->cap_ndon = o->cap_ndon; g->cap_mon = o->cap_mon; m_cpy(g->cap_mx, o->cap_mx, 48); if (W.stop <= 0) { buttons(x, friend_buttons(who)); hx_step(x); if (o->captor) o->resist = g->resist; }
     if (!s_eq(was[who], g->state)) { cp(was[who], g->state, 128); api->log("star: %d player %d: %s at %d %d\n", frames_, who + 1, g->state + 14, m_(g->pos.x), m_(g->pos.y)); }
     if (g->hp < 1000) { int d = 1000 - g->hp, *hp = &AT(AT(h, 592, u64), 0, int), n = share_of(spared(o, *hp, d), o->hp_max); g->hp = 1000; if (ghost_drop[who] && *hp > n) { call(c, F_HURT, 3, (u64[]){h, (u64)n, 1}); o->hp = *hp; api->log("star: %d player %d loses %d and his ability, %d left\n", frames_, who + 1, n, *hp); } else take(c, d); ghost_drop[who] = 0; }
     call(c, F_MAPCOLL, 2, (u64[]){peek(h + 368), 0});      /* Hero.MapColl.setIsValid(false), as those states have it: else the ground holds him. Where he bounces and lands is told by theirs */
     controls(h, 0); l[0] = g->pos.x + g->shk.x - OX; l[1] = g->pos.y + g->shk.y - OY; l[2] = g->pos.z; u64 v = peek(h + 280); if (v) { AT(v, 8, u64) = 0; AT(v, 16, f32) = 0; }
-    int kind = has(g->anim_name, "WakeUp") ? 118 : has(g->anim_name, "Faint") ? 116 : 37; pose(c, h, kind); if (an) { call(c, F_SETFRAME, 2, (u64[]){an + 4824, fl(g->frame)}); facing(h, g); turned(h, g->rd.cur); }
+    int kind = has(g->anim_name, "BackJump") ? 23 /* SlidingHit */ : has(g->anim_name, "WakeUp") ? 118 : has(g->anim_name, "Faint") ? 116 : 37; pose(c, h, kind); if (an) { call(c, F_SETFRAME, 2, (u64[]){an + 4824, fl(g->frame)}); facing(h, g); turned(h, g->rd.cur); }
     call(c, F_KSHOW, 2, (u64[]){h, (u64)(g->visible != 0)}); { u64 q = peek(h + 496); if (q && g->hitstop > 0) AT(q, 0, int) = g->hitstop, AT(q, 4, int) = 0; }
 #ifdef SUCK_LOG      /* test: where his picture is and what it does */
     if (frames_ % 4 == 0) { u64 q = peek(peek(h + 304) + 24) + 5784; f32 *mt = 0; api->log("suck: %d %s %s frame %d of %d kind %d, at %d %d %d, shake %d %d, seen %d, turn %d %d %d, place now %d %d %d\n", frames_, g->state + 20, g->anim_name, m_(g->frame), (int)g->anim_len, (int)call(c, F_ANIMNOW, 1, (u64[]){an + 4824}), m_(g->pos.x), m_(g->pos.y), m_(g->pos.z), m_(g->shk.x), m_(g->shk.y), g->visible, m_(g->rd.cur), m_(g->rh.cur), m_(g->rv.cur), m_(l[0]), m_(l[1]), m_(l[2])); (void)q; (void)mt; }
 #endif
-    int mine = o->captor || has(g->state, "Captured.") || has(g->state, "StateReleased") || has(g->state, "Common.StateFaint") || has(g->state, "StateWakeUp"); if (mine && (AT(AT(h, 592, u64), 0, int) > 0 || cannot_die(who)) && !down[who].on) return;      /* see Hero.Dead.suspend in rest.c */
-    call(c, F_MAPCOLL, 2, (u64[]){peek(h + 368), 1}); x->on = 0; held = 0; spat_at[who] = frames_; l[2] = 0; if (an) { u64 q = an + 5784; AT(q, 28, f32) = AT(q, 32, f32) = 0; turned(h, 0); } call(c, F_KSHOW, 2, (u64[]){h, 1}); controls(h, 1); safe_(c, h, 0); if (g->safe[12] > 0) call(c, F_SHIELD, 2, (u64[]){peek(h + 560), (u64)g->safe[12]}); api->log("star: %d player %d is himself again (%s), unhurtable for %d\n", frames_, who + 1, g->state + 14, g->safe[12]);
+    int mine = o->captor || has(g->state, "HeroStateBlowUp") || (g->has_next && has(g->next, "HeroStateBlowUp")) || (g->has_next && has(g->next, "StateSlidingHit")) || has(g->state, "Common.StateSlidingHit") || has(g->state, "Captured.") || has(g->state, "StateReleased") || has(g->state, "Common.StateFaint") || has(g->state, "StateWakeUp"); if (mine && (AT(AT(h, 592, u64), 0, int) > 0 || cannot_die(who)) && !down[who].on) return;      /* see Hero.Dead.suspend in rest.c */
+    call(c, F_MAPCOLL, 2, (u64[]){peek(h + 368), 1}); x->on = 0; held = 0; spat_at[who] = frames_; l[2] = 0; if (an) { u64 q = an + 5784; AT(q, 28, f32) = AT(q, 32, f32) = 0; turned(h, 0); } call(c, F_KSHOW, 2, (u64[]){h, 1}); controls(h, 1); safe_(c, h, 0); int rest = g->safe[1] > g->safe[12] ? g->safe[1] : g->safe[12]; /* after a scene, after a blow */ if (rest > 0) call(c, F_SHIELD, 2, (u64[]){peek(h + 560), (u64)rest}); api->log("star: %d player %d is himself again (%s), unhurtable for %d\n", frames_, who + 1, g->state + 14, rest);
 }
 /* his health. The game takes every hit off its own counter {now, max, least, ...}, and Star Allies' script decides what follows; what the counter and the bar show is his script's health.
    The counter never stops a hit short (its least value is far below nothing), and right after each hit, when the game tells the bar (0xf9873c), the hit is read off and the counter put right again */
 static ImportFn orig_gauge; static int struck_; static u64 the_gauge; static f32 gauge_was;
 #define S0(c) (*(f32 *)((u8 *)(c) + 256))
-static f32 share_(void) { return !whispy || whispy->hp <= 0 ? 0 : (f32)whispy->hp / whispy->hp_max; }
-static void read_off(void) { u32 *h = AT(the_boss, 1032, u32 *); int now = (int)h[0]; if (now != last_hp) { if (now < last_hp && whispy->hp > 0) struck_ += last_hp - now; h[0] = last_hp; } }
-static void gauge(Ctx *c, void *u) { if (running && whispy && !beaten && the_boss && c->x[0] == peek(peek(peek(peek(the_boss) + 232) + 208) + 10800)) { the_gauge = c->x[0]; read_off(); f32 v = share_() - (whispy->invincible > 0 ? 0 : struck_ * unit / whispy->hp_max); if (bar_cure && v > gauge_was) v = gauge_was; S0(c) = gauge_was = v > 0 ? v : 0; } orig_gauge(c); }
+#define HP_ boss_hp(whispy)      /* of all who share the bar */
+static f32 share_(void) { return !whispy || HP_ <= 0 ? 0 : (f32)HP_ / boss_hp_max(whispy); }
+static void read_off(void) { u32 *h = AT(the_boss, 1032, u32 *); int now = (int)h[0]; if (now != last_hp) { if (now < last_hp && HP_ > 0) struck_ += last_hp - now; h[0] = last_hp; } }
+static void gauge(Ctx *c, void *u) { if (running && whispy && !beaten && the_boss && c->x[0] == peek(peek(peek(peek(the_boss) + 232) + 208) + 10800)) { the_gauge = c->x[0]; read_off(); f32 v = share_() - (whispy->invincible > 0 ? 0 : struck_ * unit / boss_hp_max(whispy)); if (bar_cure && v > gauge_was) v = gauge_was; S0(c) = gauge_was = v > 0 ? v : 0; } orig_gauge(c); }
 static void counter(Ctx *c) {      /* counter and bar as his script has it */
-    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy || beaten) return; int on = whispy->hp > 0; h[2] = (u32)(on ? -1000000 : 1); h[6] = on; f32 n = whispy->hp / unit; int k = (int)n; if (k < n) k++; h[0] = k < 1 ? 1 : k; last_hp = (int)h[0];
+    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy || beaten) return; int on = HP_ > 0; h[2] = (u32)(on ? -1000000 : 1); h[6] = on; f32 n = HP_ / unit; int k = (int)n; if (k < n) k++; h[0] = k < 1 ? 1 : k; last_hp = (int)h[0];
     if (!the_gauge && !beaten && frames_ > 2) { u64 a = peek(peek(the_boss) + 232); if (a) a = peek(a + 208); if (a) the_gauge = peek(a + 10800); }      /* the bar he has got, also when no blow has made the game touch it yet (a refill in the middle of the fight) */
     f32 v = share_(); if (bar_cure) { if (gauge_was < 0 || gauge_was >= v) bar_cure = 0; else { if (bar_cure == 1) { bar_cure = 2; sound_play(1268, 0, 1); api->log("star: %d his bar fills from %d to %d in 1000\n", frames_, m_(gauge_was), m_(v)); } if (gauge_was + .0125f < v) v = gauge_was + .0125f; } }
     if (orig_gauge && the_gauge && v != gauge_was) { gauge_was = v; u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; c->x[0] = the_gauge; S0(c) = v; orig_gauge(c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; } }
 /* bar and name come when his script says so: Info.BossPanel.appear(BossNameKind, bool) here, InfoBossGauge's 0xf97ffc in Deluxe, which the script of Deluxe's Whispy calls at the end of an entrance that nobody sees here.
    That call of his is left out: it came at the right moment only by chance, and with a boss who has no short entrance (Kracko) it never came */
-static ImportFn orig_name; static int panel_up, panel_mine;
+static ImportFn orig_name; static int panel_mine;
 static void name_(Ctx *c, void *u) { (void)u; if (running && whispy && !beaten && !panel_mine) { static int n; if (n++ < 20) api->log("star: %d Deluxe's own call for bar and name left out, his script's %s\n", frames_, panel_up ? "came before" : "is still to come"); return; } orig_name(c); }
 static void panel(Ctx *c) {
     if (!panel_want || panel_up || !orig_name || beaten) return; u64 a = peek(peek(the_boss) + 232); if (a) a = peek(a + 208); u64 d = a ? peek(a + 10800) : 0; if (!d) return;
@@ -680,7 +745,7 @@ static void panel(Ctx *c) {
     panel_up = 1; the_gauge = d; gauge_was = -1; api->log("star: %d his bar and name are up\n", frames_); }
 static void health(Ctx *c) {
     u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_; struck_ = 0;
-    if (cut > 0 && whispy->hp > 0) { int d = (int)(cut * unit + .5f); api->log("star: hit for %d, %d left\n", d, whispy->hp - d); who = sa_hitter = hitter(); sa_break = 0; { int kind = (int)(peek(peek(hero_() + 544) + 48) & 0xffffffff); sa_element = kind == 5 || kind == 29 ? 4 : 1; }
+    if (cut > 0 && HP_ > 0) { int d = (int)(cut * unit + .5f); api->log("star: hit for %d, %d left\n", d, HP_ - d); who = sa_hitter = hitter(); sa_break = 0; { int kind = (int)(peek(peek(hero_() + 544) + 48) & 0xffffffff); sa_element = kind == 5 || kind == 29 ? 4 : 1; }
 #ifdef FIRE1
     sa_element = 4;
 #endif
@@ -692,7 +757,7 @@ static void health(Ctx *c) {
 #endif
     counter(c);
 #ifdef PAD2
-    { static int n, was; if (whispy->hp != was && n++ < 400) api->log("bar: %d his health %d of %d, shown %d in 1000, right would be %d, Deluxe counts %d of its own\n", frames_, was = whispy->hp, whispy->hp_max, m_(gauge_was), m_(share_()), (int)h[0]); }
+    { static int n, was; if (HP_ != was && n++ < 400) api->log("bar: %d his health %d of %d, shown %d in 1000, right would be %d, Deluxe counts %d of its own\n", frames_, was = HP_, boss_hp_max(whispy), m_(gauge_was), m_(share_()), (int)h[0]); }
 #endif
 }
                                                                /* test only: hits at given frames, from a file that is not there in normal play */
@@ -730,7 +795,7 @@ static void planned(void) {
 /* the arena's own controller, a part of the boss manager */
 static u64 arena(void) { return peek(peek(the_boss) + 408) + 616; }
 static void over(Ctx *c) { static int done, fell; for (int i = 0; i < W.nev; i++) if (W.ev[i].what == EV_CLEAR && !done) { done = 1; beaten = 1; dance_end(c); light_back(); want_music = -1; u32 *h = AT(the_boss, 1032, u32 *); h[2] = 0; h[6] = 0; h[0] = 0; api->log("star: %d he is beaten, over to the game\n", frames_); call(c, F_OVER, 2, (u64[]){arena(), 1}); }      /* what every boss of the game does when it is done dying: ArenaCtrl.setNextScene */
-    if (frames_ < 5) done = beaten = fell = 0; if (!fell && whispy->hp <= 0 && has(whispy->state, "StateDead")) { fell = 1; won_fight(); call(c, F_WON, 1, (u64[]){the_boss}); call(c, F_TIME, 1, (u64[]){arena()}); api->log("star: %d he falls, the clock stops\n", frames_); } }
+    extern int sa_timed; if (frames_ < 5) done = beaten = fell = sa_timed = 0; if (!fell && HP_ <= 0 && (sa_timed || boss_hp_max(0) > 1 || has(whispy->state, "StateDead"))) { fell = 1; won_fight(); call(c, F_WON, 1, (u64[]){the_boss}); call(c, F_TIME, 1, (u64[]){arena()}); api->log("star: %d he falls, the clock stops\n", frames_); } }
 static void each_frame(Ctx *c, void *u) {
     u64 boss = AT(c->x[0], 8, u64); (void)u; orig_each(c); if (boss != the_boss || !ready) return;
     u64 cm = AT(AT(boss, 888, u64), 16, u64); AT(cm, 261, u8) = 1;
@@ -767,7 +832,11 @@ static void each_frame(Ctx *c, void *u) {
     if (frames_ >= 200 && frames_ % 100 == 0) { f32 *l = &AT(AT(hero_(), 264, u64), 32, f32); l[0] = 108.5f - OX; }
     if (frames_ >= 200 && frames_ % 50 == 0) { V3 at = {heroes[0].pos.x + 2.5f, W.ground + 1, 0}; Obj *o = sa_create(53, 1, 1, 0, 0, at, at); static int n; if (n++ < 5) api->log("test: star made %d\n", o != 0); }
 #endif
-    health(c); friend_in(c); sa_frame(); friend_strikes(); counter(c); friend_mouth(); friend_out(c); gift_step(c); screen_start(c); over(c); hear(c); panel(c); staging(c); scene(c); light_step(); start_log("before"); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } { walls(1); f32 half = W.cam_height * 8 / 9; W.left = W.cam_target.x - half; W.right = W.cam_target.x + half; } each(wind, c); each(edges, c); extras_step(c); each(mouth, c); carriers(c); each(strikes, c); each(throw_, c); each(fallen, c);
+    health(c); friend_in(c); for (who = 0; who < nhero; who++) swings(); who = 0; sa_frame();
+#ifdef REAL_LAND
+    land_step(c);
+#endif
+    friend_strikes(); counter(c); friend_mouth(); friend_out(c); gift_step(c); screen_start(c); over(c); hear(c); panel(c); staging(c); scene(c); light_step(); start_log("before"); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } { walls(1); f32 half = W.cam_height * 8 / 9; W.left = W.cam_target.x - half; W.right = W.cam_target.x + half; } each(wind, c); each(edges, c); extras_step(c); each(mouth, c); carriers(c); each(strikes, c); each(throw_, c); each(fallen, c);
 #ifdef SA_BOSS
     bodies(c);
 #endif
@@ -778,7 +847,11 @@ static void each_frame(Ctx *c, void *u) {
     friend_draw(c); gear_draw(c); gift_draw(c); fx_step(c); ui_step(c); ui_faces(c);
     static char last[128]; if (!s_eq(last, whispy->state)) { cp(last, whispy->state, 128); api->log("star: %d %s at %d %d, camera %d %d high %d\n", frames_, last + 27, m_(whispy->pos.x), m_(whispy->pos.y), m_(W.cam_target.x), m_(W.cam_target.y), m_(W.cam_height)); }
 }
-static void wait_begin(Ctx *c, void *u) { walls(0); struck_ = 0; the_gauge = 0; gauge_was = 1; panel_up = panel_want = bar_cure = 0; for (int i = 0; i < 4; i++) spat_at[i] = -99, held_[i] = 0, hxg[i].on = 0; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); running = 0; frames_ = 0; idle = 0; nwarm = 0; staged = 0; for (int i = 0; i < 4; i++) known[i] = 0;
+static void wait_begin(Ctx *c, void *u) {
+#ifdef REAL_LAND
+    land_gone();
+#endif
+    walls(0); struck_ = 0; the_gauge = 0; gauge_was = 1; panel_up = panel_want = panel_gone = bar_cure = 0; for (int i = 0; i < 4; i++) spat_at[i] = -99, held_[i] = 0, hxg[i].on = 0; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); running = 0; frames_ = 0; idle = 0; nwarm = 0; staged = 0; for (int i = 0; i < 4; i++) known[i] = 0;
     sa_reset(); whispy = 0; beaten = 0; screen_reset(); want_music = -1; mus_cut = 1; sound_stop(-1, 0); nspare = 0;
 #ifdef SA_BOSS
     gpics_reset(); body_made = -1;
@@ -795,6 +868,9 @@ static const u32 dx_move[] = {0x7992d0, 0x79934c, 0x7993c8, 0x799444, 0x7994b4, 
 static void no_move(Ctx *c, void *u) { static int n; if (n++ < 3) api->log("star: a Deluxe attack left out\n"); }
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; int bad = 0; for (int i = 0; i < NF; i++) if (!a->hook(G + fn_at[i], through, (void *)(u64)i, &fn[i])) { bad++; a->log("star: function %d not found\n", i); }
+#ifdef REAL_LAND
+    land_hooks();
+#endif
     for (int i = 0; i < 9; i++) if (!a->hook(G + dx_move[i], no_move, 0, &dx_orig[i])) a->log("star: Deluxe attack %d not found\n", i);
     if (!a->hook(G + 0x872f24, fill_light, 0, &orig_fill)) a->log("star: light fill not found\n");
     if (!a->hook(G + 0xafecf4, no_trail, 0, &orig_trail) || !a->hook(G + 0x10fcd98, no_spin, 0, &orig_spin) || !a->hook(G + 0xd06b10, no_crash, 0, &orig_crash)) a->log("star: the cutter's trail or sounds not found\n");

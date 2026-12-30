@@ -18,7 +18,7 @@ U = struct.unpack_from
 SA, DX, OUT = sys.argv[1:4]
 G = SA + r'\gfx\Step\Decoration' + '\\' + WHICH['deco']
 L = r'\gfx\Step\Decoration\Log'
-(X0, Y0), W, H = WHICH['at'], 32, 16
+(X0, Y0), (W, H) = WHICH['at'], WHICH.get('size', (32, 16))
 MARGIN = 14                                                  # props this far outside the room are still kept
 UP = '../'
 

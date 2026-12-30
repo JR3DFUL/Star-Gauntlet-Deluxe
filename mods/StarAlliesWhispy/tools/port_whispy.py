@@ -190,6 +190,15 @@ def patch_geometry(code, z):
     P('<Q', code, ex[0], bra(ex[0], at)); P('<I', code, 0x48, 0xfffff); return code
 
 
+def patch_plain(code):
+    """The shading model 'simple': one plain colour (black behind the walls of the castle), painted after the light is done, with one pass only. Deluxe paints everything solid into the geometry
+    buffer, so its picture shader writes there: colour black, facing the viewer, rough, nothing that shines by itself."""
+    code = bytearray(code); ex = [p for p in words(code) if U('<Q', code, p)[0] == EXIT]; assert ex
+    at = append(code, [imm(r, bits(v)) for r, v in enumerate((0, 0, 0, 0, .5, .5, 1, 0, 1, 0, .7, 33 / 255, 0, 0, 0, 0, 0, 0, 0, 0))] + [EXIT])
+    for e in ex: P('<Q', code, e, bra(e, at))
+    P('<I', code, 0x48, 0xfffff); return code
+
+
 # ------------------------------------------------------------------ one shader container (BNSH)
 class Shader:
     def __init__(s, c):
@@ -210,15 +219,16 @@ class Shader:
 def port_shader(sa_bnsh, dx_bnsh, z, passes=PASS):
     """The Star Allies container with patched stages -> (bytes, {pass: slots by kind})."""
     S = Shader(sa_bnsh); c = bytearray(sa_bnsh); rl, = U('<I', c, 0x18); ptrs = pointers(c); ns, = U('<I', c, rl + 8); sec = [U('<QIIII', c, rl + 16 + 24 * i) for i in range(ns)]
-    new, facts = {}, {}
+    new, facts = {}, {}; one = U('<I', c, c.find(b'grsc') + 0x1c)[0] == 1      # 'simple' materials have a single pass
     for v in sorted(set(passes)):
-        R = {k: S.reflection(v, k) for k in (0, 4)}; facts[v] = R; blk = {k: dict(R[k][3]) for k in R}
+        R = {k: S.reflection(0 if one else v, k) for k in (0, 4)}; facts[v] = R; blk = {k: dict(R[k][3]) for k in R}
         for k in (0, 4):
-            ct, code, cd, head = S.stage(v, k); code = bytearray(code)
+            ct, code, cd, head = S.stage(0 if one else v, k); code = bytearray(code)
             if 'Lights' in blk[k]:
                 if v == 0 and k: forward_light(code, blk[k]['Lights'] + 3)
                 move_light(code, blk[k]['Lights'] + 3)
             if k == 0: code, _ = move_inputs(patch_vertex(code), {y: place(x) for x, y in R[0][0] if y >= 0 and not x.startswith('vInstance')})
+            elif v == 1 and one: code = patch_plain(code); R[4][1] = [('outColor%d' % j, j) for j in range(4)]
             elif v == 1 and R[4][1]: code = patch_geometry(code, z)
             new[v, k] = (ct, head, bytes(code), cd)
         R[0][0] = [(x, place(x)) for x, _ in R[0][0] if not x.startswith('vInstance')] + [('gl_InstanceID', -1)]; R[0][4] = [('InstanceArrayBlock', 0)]
@@ -244,8 +254,17 @@ def port_shader(sa_bnsh, dx_bnsh, z, passes=PASS):
             if L: w.ptr(r + 8 * j, w.table([x for x, _ in L]))
             slots += [y for _, y in L]; n += len(L)
         P('<4i', w.o, r + 0x28, *starts); w.ptr(r + 0x38, w.put(struct.pack('<%di' % max(1, n), *(slots or [0])))); P('<I', w.o, r + 0x4c, n); refl[v, k] = r
+    P8 = [S.program(k) for k in range(1 if one else 8)]
+    if one:                                                   # eight entries for the one it has: each its own copy
+        g = c.find(b'grsc'); w.room(0, 8); arr = w.room(0x40 * 8); w.ptr(g + 0x20, arr); P('<I', w.o, g + 0x1c, 8); p0 = P8[0]; at_ = [p for _, p in ptrs]; P8 = []
+        for k in range(8):
+            q = w.room(0xa0); w.o[q:q + 0xa0] = w.o[p0:p0 + 0xa0]; e = arr + 0x40 * k; w.o[e:e + 0x40] = w.o[S.va:S.va + 0x40]; P8.append(q)
+            for a, b, n in ((p0, q, 0xa0), (S.va, e, 0x40)):
+                for x in at_:
+                    if a <= x < a + n and U('<Q', w.o, x)[0]: w.ptr(b + x - a, U('<Q', w.o, x)[0])
+            w.ptr(e + 0x10, q); w.ptr(q + 0x70, e)
     for k in range(8):
-        p = S.program(k); v = passes[k]; rr = w.room(0x40); w.ptr(rr, refl[v, 0]); w.ptr(rr + 32, refl[v, 4])
+        p = P8[k]; v = passes[k]; rr = w.room(0x40); w.ptr(rr, refl[v, 0]); w.ptr(rr + 32, refl[v, 4])
         for o, t in ((8, info[v, 0]), (0x28, info[v, 4]), (0x78, rr)): w.ptr(p + o, t)
     w.room(0, 8); g = c.find(b'grsc'); o = w.o; o[8:12] = dx_bnsh[8:12]; o[g + 0x18:g + 0x1c] = dx_bnsh[g + 0x18:g + 0x1c]; o[g + 0x30:g + 0x38] = dx_bnsh[g + 0x30:g + 0x38]
     for x in (4, 8): P('<I', o, g + x, U('<I', c, g + x)[0] + delta)

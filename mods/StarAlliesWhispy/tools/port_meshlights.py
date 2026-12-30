@@ -30,7 +30,9 @@ def main(S, O):
         if 'FileName' in V: R += lights(M[V['FileName'].split('/')[-1][:-5]], mk(U('<3f', V['Scale']), rot([math.radians(a) for a in U('<3f', V['Rotate'])]), U('<3f', V['Translate'])))
     f, M = multi.parts(fres.load(G + 'Bg\\Parts.bfres.cmp')); f, B = multi.parts(fres.load(G + 'Bg\\' + W['bg'] + '.bfres.cmp')); b = next(iter(B.values())); P = bones(b); import re
     for i, n in enumerate(b.bones):
-        if n.startswith(W['deco'] + 'Bg'): R += lights(M[re.sub(r'L\d+$', '', n)[len(W['deco'] + 'Bg'):]], mul(mk((1, 1, 1), I, W['bgpos']), P[i]))
+        if n.startswith(W['deco'] + 'Bg'): R += lights(M[re.sub(r'L\d+[a-z]?(_\d+)?$', '', n)[len(W['deco'] + 'Bg'):]], mul(mk((1, 1, 1), I, W['bgpos']), P[i]))
+    for n, at in W.get('lamps', ()):      # in a thing his scripts put into the room, which stands still in this fight
+        for m in multi.parts(fres.load(S + '\\gfx\\' + n + '.bfres.cmp'))[1].values(): R += lights(m, mk((1, 1, 1), I, at))
     t = next(o for o in cnd.read(open(A + 'Boss19.cndbin', 'rb').read(), False)['objects'] if o[1] == 'PointLight'); out = O + r'\map\Step\Other\Arena\Boss01.cndbin'; c = cnd.read(open(out, 'rb').read(), True)
     for (x, y, z), r, col, k, size in R:
         v = {'Translate': struct.pack('<3f', x - X0, y - Y0, z), 'Radius': struct.pack('<f', r), 'Color': bytes(min(255, max(0, round(q * 255))) for q in col) + b'\xff', 'Intensity': struct.pack('<f', k)}

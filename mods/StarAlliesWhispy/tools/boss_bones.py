@@ -30,7 +30,10 @@ def pose(S, path, model, anim, frame):
         v = U('<10f', a[3], (k * n + i) * 40); x, y, z, w = v[3:7]; r[b] = (*v[:3], math.atan2(2 * (w * x + y * z), 1 - 2 * (x * x + y * y)), math.asin(max(-1, min(1, 2 * (w * y - z * x)))), math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)), 1, *v[7:])
     return r
 def main(boss, S, out):
-    rd = lambda f: fres.load(S + '\\gfx\\' + f.replace('/', '\\') + '.bfres.cmp'); b = BOSS[boss]; M = []
+    rd0 = lambda f: fres.load(S + '\\gfx\\' + f.replace('/', '\\') + '.bfres.cmp'); b = BOSS[boss]; M = []; R = b.get('retarget', {})
+    def rd(f):
+        if f not in R: return rd0(f)
+        import retarget; return retarget.motion(rd0(f), *map(rd0, R[f]))[0]
     for path, (motion, want) in b['bones'].items():
         f, P = multi.parts(rd(path))
         for entry, m in P.items():

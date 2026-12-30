@@ -183,7 +183,8 @@ static void no_trail(Ctx *c, void *u) { (void)u; if (here_() && c->x[30] == G + 
         return;
 #endif
         } orig_trail(c); }
-static void no_spin(Ctx *c, void *u) { (void)u; if (here_() && c->x[30] == G + 0xd06adc) return; orig_spin(c); }
+static int unseen_sound(u64 source);      /* the module: this source belongs to a Kirby who only goes along unseen */
+static void no_spin(Ctx *c, void *u) { (void)u; if (here_() && (c->x[30] == G + 0xd06adc || unseen_sound(c->x[0]))) return; orig_spin(c); }
 static void no_crash(Ctx *c, void *u) { (void)u; if (here_()) { static int n; if (n++ < 3) api->log("star: %d a stand-in ends without the cutter's crash\n", frames_); u64 e = peek(c->x[0] + 8); for (int i = 0; i < 96; i++) if (car[i].made && car[i].e == e) car[i].struck = 1; c->x[0] = 1; return; } orig_crash(c); }
 /* Deluxe's own Whispy script clears its enemies away when he is badly hurt (Enemy.Manager.reqDeadAllEnemyForBoss). Which of his things end then is Star Allies' script's to say (StateDamage: BossStagingUtil.ReqDeadAll...), and being cleared away is no blow of Kirby's */
 static ImportFn orig_sweep; static int beaten; static void no_sweep(Ctx *c, void *u) { (void)u; if (here_() && !beaten) { static int n; if (n++ < 20) api->log("star: %d Deluxe wants to clear the enemies away: not here\n", frames_); return; } orig_sweep(c); }
