@@ -47,7 +47,7 @@ static ImportFn orig_stage; static int begun; static void stage(Ctx *c, void *u)
 static ImportFn orig_door; static int door_at = -100; static void door(Ctx *c, void *u) { u64 d = c->x[0]; (void)u; orig_door(c); if (!on || !d) return;
     for (int i = 376; i <= 384; i += 8) { u64 q = dxg_peek(d + i), v = q ? dxg_peek(q + 88) : 0; union { u32 u; f32 f; } x = {(u32)v}, y = {(u32)(v >> 32)}; f32 a = x.f - put_at.x, b = y.f - put_at.y; if (v && a > -.6f && a < .6f && b > -1 && b < 1) door_at = frames; } }
 static u8 bot; static int by_door(void) { return dv.konground && frames - door_at < 3; }
-static void no_ability(u64 m);
+static void no_ability(u64 m); static u64 his_powers;      /* the unseen Kirby's ability manager */
 static void walk(Ctx *c) {
     static u8 state_; seen_at++; frames++; u64 h = pix_hero(); int ground_ok = dxg_frame(h ? dxg_peek(h) : 0); { static int was = -1, now; now = (h != 0) | ground_ok << 1; if (now != was) { u64 ctx = h ? dxg_peek(h) : 0, man = dxg_peek(ctx + 280); api->log("dl1: frame %d, Kirby %s, ground %s (%d x %d; %d%d%d)\n", seen_at, h ? "there" : "not there", ground_ok ? "there" : "not there", dxg_w, dxg_h, ctx != 0, man != 0, dxg_peek(man + 16) != 0); was = now; } }
 #ifdef WALK_SPY      /* test only: what Deluxe does with its own Kirby */
@@ -64,7 +64,7 @@ static void walk(Ctx *c) {
     if (hp > 0 && top > 0) { int n = (hp * 6 + top - 1) / top; if (dv.health != n && dv.health) dl1_world_health(&dl, n < 1 ? 1 : n); } hp_was = hp;
     /* his mouth: what the unseen Kirby has caught */
     u64 m = dxg_peek(h + 528); int mouth = m ? (int)dxg_peek(m + 40) : 0; int full = dv.kstate == DL1_KS_FULL || dv.kstate == DL1_KS_FULLAIR;
-    { u64 q = dxg_peek(h + 544); static int had; int now = q ? (int)dxg_peek(q + 48) : 0; if (now != had) api->log("dl1: %d the unseen one's ability: %d\n", frames, now); had = now; }
+    { u64 q = his_powers = dxg_peek(h + 544); static int had; int now = q ? (int)dxg_peek(q + 48) : 0; if (now != had) api->log("dl1: %d the unseen one's ability: %d\n", frames, now); had = now; }
     no_ability(m); if (mouth != mouth_was) api->log("dl1: %d his mouth: %d\n", frames, mouth);
     if (mouth && !mouth_was) full_wait = 40, api->log("dl1: %d Deluxe's Kirby has something in his mouth (%d)\n", frames, mouth); if (!mouth) full_wait = 0; mouth_was = mouth;
     if (full_wait && !full) { full_wait--; s32 side = dv.kfacing ? -10 * 256 : 10 * 256; int r = dl1_world_offer(&dl, 1, dv.kx + side, dv.ky, 4 * 256, 4 * 256); if (r == 2) full_wait = 0; }
@@ -102,6 +102,8 @@ static ImportFn orig_pad; static void pad(Ctx *c, void *u) { u64 st = c->x[0]; i
 static ImportFn orig_catch; static void caught(Ctx *c, void *u) { u64 q = c->x[0], e = on && q ? dxg_peek(q + 40) : 0; (void)u; if (e) { static int n; if (n++ < 40) api->log("dl1: %d the unseen one catches something, its ability was %d\n", frames, (int)dxg_peek(e + 68)); DXAT(e, 68, int) = 0; } orig_catch(c); }
 /* the same for what comes in by another way (items, ability stars): the mouth keeps the abilities of what is in it in two lists (their lengths at +4176 and +4388) */
 static void no_ability(u64 m) { if (!m) return; int a = DXAT(m, 4176, int), b = DXAT(m, 4388, int); if (a > 0 || b > 0) { static int n; if (n++ < 40) api->log("dl1: %d %d and %d abilities in his mouth taken out\n", frames, a, b); DXAT(m, 4176, int) = DXAT(m, 4388, int) = 0; } }
+/* and where every ability in the end comes from, whatever gave it: e18108 (manager, ability) puts it on. The unseen Kirby gets none */
+static ImportFn orig_power; static void power(Ctx *c, void *u) { (void)u; if (on && his_powers && c->x[0] == his_powers && (int)c->x[1]) { static int n; if (n++ < 40) api->log("dl1: %d ability %d refused\n", frames, (int)c->x[1]); return; } orig_power(c); }
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; if (env_no("DL1_WORLD", 0) != 1) return; look = env_no("DL1_LOOK", DL1_LOOK) % 3; rom_ok = read_rom() && dl1_start_world(&dl, rom, sizeof rom); a->log("dl1: the original program %s, look %d\n", rom_ok ? "runs" : "was not found or is another version (DL1_ROM)", look); if (!rom_ok) return;
-    pix_start(a); pix_frame = walk; dl1_sound_start(a->log); a->hook(DXG + 0xdd3250, door, 0, &orig_door); a->hook(DXG + 0xcf47a8, caught, 0, &orig_catch); a->log("dl1: controller %d, stage %d\n", a->hook(DXG + 0x110a6a0, pad, 0, &orig_pad), a->hook(DXG + 0x10f0354, stage, 0, &orig_stage)); }
+    pix_start(a); pix_frame = walk; dl1_sound_start(a->log); a->hook(DXG + 0xdd3250, door, 0, &orig_door); a->hook(DXG + 0xcf47a8, caught, 0, &orig_catch); a->hook(DXG + 0xe18108, power, 0, &orig_power); a->log("dl1: controller %d, stage %d\n", a->hook(DXG + 0x110a6a0, pad, 0, &orig_pad), a->hook(DXG + 0x10f0354, stage, 0, &orig_stage)); }

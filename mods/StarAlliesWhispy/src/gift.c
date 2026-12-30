@@ -2,6 +2,9 @@
    The two switches of this fight come from the starter: SA_STORY (his story fight instead of The Ultimate Choice's) and SA_FRIEND (player two is a Star Allies character) */
 static int option(const char *n) { static u32 (*get)(const char *, char *, u32); if (!get) get = (u32 (*)(const char *, char *, u32))GetProcAddress(LoadLibraryA("kernel32.dll"), "GetEnvironmentVariableA"); char v[8]; v[0] = 0; return get && get(n, v, 8) > 0 && v[0] != '0'; }
 static void options(void) { story_want = option("SA_STORY");
+#ifndef FRIEND_ON
+    friend_want = 0;
+#endif
 #ifdef STORY
     story_want = 1;
 #endif
@@ -11,6 +14,7 @@ static void options(void) { story_want = option("SA_STORY");
     friend_cast = cast_of(FRIEND_CAST);
 #endif
 }
+__declspec(dllexport) void star_options(void) { options(); api->log("star: story mode %d, Star Allies partner %d\n", story_want, friend_want); }      /* for the boss hub: the settings again, between two fights */
 static Pic gpic[60], hpic[4], mpic[4]; static Obj lifted[4], marks[4]; static int hold_n[4];
 static int may_take(int i) { u64 h = i < nhero ? player_(i) : 0; return h && !down[i].on && !fallen_(h) && heroes[i].hp > 0 && !heroes[i].captor; }
 static Ctx *gift_c; static void feed(int i, f32 part) { u64 h = player_(i); if (!h) return; if (own_(i)) { Obj *o = &heroes[i]; o->hp += (int)(part * o->hp_max + .5f); if (o->hp > o->hp_max) o->hp = o->hp_max; return; } int *hp = &AT(AT(h, 592, u64), 0, int), add = (int)(part * hp[1] + .5f); hp[0] = hp[0] + add > hp[1] ? hp[1] : hp[0] + add; bar_(gift_c, h, 1); api->log("star: %d player %d eats, health %d of %d\n", frames_, i + 1, hp[0], hp[1]); }
