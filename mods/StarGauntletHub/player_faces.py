@@ -1,6 +1,6 @@
-"""player_faces.py <Deluxe's romfs> <output romfs> [--dream-land <rom> <dl1_portrait.dll>] [--star-allies <its romfs>]
+"""player_faces.py <Deluxe's romfs> <output romfs> [--dream-land <rom> <dl1_portrait.dll>] [--dream-land-2 <rom> <dl2_portrait.dll>] [--star-allies <its romfs>]
 The faces of the characters from other games: in the health display and in the character select. Everything is made on this PC from the player's own files:
-the original Kirby (1992) from his game's figures, the Star Allies friends from their signs there.
+the original Kirby (1992) and that of Dream Land 2 (1995) from their games' figures, the Star Allies friends from their signs there.
 In the health display they stand in for the four faces of the Magolor Epilogue's hero, which a boss run never shows; hub.c picks them.
 """
 import ctypes, os, re, struct, sys
@@ -11,8 +11,9 @@ from next_pictures import SHADES, U, P, archive, files, load, packed, records, t
 PANEL = os.path.join('lyt', 'Cmn', 'HeroPanel', 'Parts.arc.cmp')
 MASKS = os.path.join('lyt', 'YyCmn', 'OmenSs', 'Parts.arc.cmp')
 # who takes which of the four places (hub.c has the same order), and the masks he is chosen with
-WHO = [('N', 'kirby1992', ['KirbyGreen']), ('Y', 'waddledee', ['Waddledee', 'CastWaddleDee']), ('B', 'knuckle', ['Bonkers'])]
+WHO = [('N', 'kirby1992', ['KirbyGreen']), ('Y', 'waddledee', ['Waddledee', 'CastWaddleDee']), ('B', 'knuckle', ['Bonkers']), ('G', 'kirby1995', ['KirbyYellow'])]
 KIRBY_CARD = [(0x5C, 0x96, 0x60), (0x3C, 0x62, 0x40), (0xD8, 0x30, 0x38), (0x5C, 0x96, 0x60)]      # the card's colour: well, tired, hurt, beaten (which turns grey)
+KIRBY2_CARD = [(0x5A, 0x6E, 0xB4), (0x3A, 0x48, 0x78), (0xD8, 0x30, 0x38), (0x5A, 0x6E, 0xB4)]
 SIGNS = {'waddledee': ('AbilityParasolImage^t', (0xF2, 0x7B, 0x3A)), 'knuckle': ('AbilityFighterImage^t', (0x3F, 0x74, 0xDC))}
 
 
@@ -44,9 +45,9 @@ def white(im):
     return Image.merge('RGBA', (Image.new('L', im.size, 255),) * 3 + (im.getchannel('A'),))
 
 
-def kirby(rom, dll):
+def kirby(rom, dll, function='dl1_kirby'):
     """well, tired, hurt, beaten"""
-    f = ctypes.CDLL(os.path.abspath(dll)).dl1_kirby
+    f = getattr(ctypes.CDLL(os.path.abspath(dll)), function)
     f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
     with open(rom, 'rb') as g:
         rom = g.read()
@@ -59,6 +60,18 @@ def kirby(rom, dll):
         im.putdata([SHADES[c - 1] + (255,) if c else (0, 0, 0, 0) for c in out.raw[1024 * i:1024 * i + 1024]])
         r.append(im.crop(box[4 * i:4 * i + 4]))
     return r
+
+
+def kirby1993(rom, dll):
+    """The same of Kirby's Adventure, in the console's colours"""
+    f = ctypes.CDLL(os.path.abspath(dll)).adv_kirby
+    f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+    with open(rom, 'rb') as g:
+        rom = g.read()
+    out, box = ctypes.create_string_buffer(4 * 4096), (ctypes.c_int * 16)()
+    if not f(rom, len(rom), out, box):
+        return None
+    return [Image.frombytes('RGBA', (32, 32), out.raw[4096 * i:4096 * i + 4096], 'raw', 'BGRA').crop(box[4 * i:4 * i + 4]) for i in range(4)]
 
 
 def signs(romfs):
@@ -92,8 +105,8 @@ def plate(sign, colour, size, tall):
 
 def faces(who, size, tall, k, s):
     """well, tired, hurt, beaten, white"""
-    if who == 'kirby1992':
-        r = [card(i, c, size, tall) for i, c in zip(k, KIRBY_CARD)]
+    if who in k:
+        r = [card(i, c, size, tall) for i, c in zip(k[who], KIRBY2_CARD if who == 'kirby1995' else KIRBY_CARD)]
     else:
         g, c = s[who], SIGNS[who][1]
         r = [plate(g, tuple(int(v * d) for v in c), size, tall) for d in (1, 0.62)] + [plate(g, (0xD8, 0x30, 0x38), size, tall), plate(g, c, size, tall)]
@@ -187,9 +200,14 @@ def beaten(anim, places):
 def main():
     a = sys.argv[1:]
     dx, out = a[:2]
-    k = kirby(a[a.index('--dream-land') + 1], a[a.index('--dream-land') + 2]) if '--dream-land' in a else None
+    k = {}
+    for option, name, function in (('--dream-land', 'kirby1992', 'dl1_kirby'), ('--dream-land-2', 'kirby1995', 'dl2_kirby')):
+        if option in a:
+            p = kirby(a[a.index(option) + 1], a[a.index(option) + 2], function)
+            if p:
+                k[name] = p
     s = signs(a[a.index('--star-allies') + 1]) if '--star-allies' in a else {}
-    who = [w for w in WHO if (k if w[1] == 'kirby1992' else s.get(w[1]))]
+    who = [w for w in WHO if w[1] in k or w[1] in s]
     if not who:
         return
     places = [w[0] for w in who]

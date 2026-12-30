@@ -6,6 +6,7 @@ static void bot2(u64 st) {
     for (int i = 1; i < 13; i++) { Obj *o = &pool_o[i]; if (!o->live || !has(o->type, "Apple")) continue; f32 q = o->pos.x - dl_left - kx, n = q < 0 ? -q : q, v = o->pos.y - W.ground - .5f - ky; if (v > 1.7f || v < -1.2f) continue; if (n < best) best = n, bd = q; }
     if (dv.fight == DL2_F_WON) { for (int i = 0; i < dv.ngroup; i++) if (dv.group[i].kind == DL2_K_SPARKLE) { f32 q = rx(dv.group[i].x) - dl_left - kx; x = q > .3f ? 32767 : q < -.3f ? -32767 : 0; if (ry(dv.group[i].y) - W.ground > ky + 1 && f % 20 < 8) b = PAD_A; } }
     else if (dv.fight != DL2_F_RUN) ;
+    else if (dl_boss == DL2_SWEET && !dl_kirby) { f32 t = bx > 5 ? bx - 1.7f : bx + 1.7f, q = t - kx; if (by > ky + .3f && f % 14 < 5) b = PAD_A; if (q > .4f) x = 32767; else if (q < -.4f) x = -32767; else if ((d > 0) != right) x = d > 0 ? 20000 : -20000; else if (f % 24 > 18) b = PAD_B; }
     else if (dl_boss == DL2_DARK || dl_boss == DL2_SWEET) { if (e > .3f && f % 14 < 5) { b = PAD_A; if (dl_kirby) y = 32767; } if (kx > 3) x = -32767; else if (kx < 1) x = 32767; else if (!right) x = 20000; else if (f % 40 > 34) b = PAD_B; }
     else if (full) { if ((d > 0) != right) x = d > 0 ? 20000 : -20000; else if (e > 1.2f) b = f % 50 < 14 ? PAD_A : f % 50 > 18 && f % 50 < 22 ? PAD_B : 0; else if (f - since > 24 && f % 20 < 4) b = PAD_B; }
     else if (best < 3) { if ((bd > 0) != right && best > .3f && f - since > 6) x = bd > 0 ? 20000 : -20000; else b = f - since > 20 ? PAD_B : 0; }

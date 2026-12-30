@@ -1,0 +1,62 @@
+# Kirby's Adventure (USA) (Rev 1) - how the original keeps its fights
+
+Facts learned from the player's own ROM (786448 bytes with header, CRC-32 of the rest 5ED6F221). Addresses: bank:address, RAM without bank. No game data in here.
+
+## Program flow
+- Main loop 3F:E48C. 056A = why a room ends: 1 new room, 2 hub, 3 died, 5 cleared.
+- Doors: 13:A06F -> A0EF (records of 5 bytes, pointers bank 12: 8F82 low, 90CB high); a level's boss door 13:A2B0 (level in 0558, table 13:9C4A); A2F9 = after room and place are set.
+- Room variables: 055E/055F room, 0560 screen, 0561 place (y | x nibble), 0562-0565 where one comes back, 0558 level, 051C mode, 07F5 scene number (4 = way to the Wizard; 1/2/3 = ending scenes, rooms 11/13/12).
+- Continue table 3D:9CAD: progress 7 -> room 0F screen 4 place 47, 8 -> room 10/0/00 with 07F5=4.
+- $F4: 1 Extra Game, 2 VS Boss. Extra Game: 0596/0597 (Kirby's health now/most) = 17 (3 bars), lives 2. The healths of the bosses stay the same. Music F859, sound F826.
+- Rooms 25-29, 83 ... hold harder kinds of the midbosses (type + 80; hidden arenas, door type 19).
+
+## Objects
+Slots 0-17: 1 Kirby, 2-5 what belongs to him, 6-8 his shots, 9-17 all others. Arrays (index = slot): 6050 x fraction, 6062 y fraction, 6074/6086 x, 6098/60AA y, 60E0/60F2 speed x, 6104/6116 speed y,
+6128 kind, 61CA health, 61DC facing (0 right), 627E/6290/62A2 routine low/high/bank, 62C6 pose. Camera DD/DE, E0/E1 (first row of the picture = E0 + 1).
+- Make 3E:CBA2, remove D655, change routine CCA7. Kirby's own routines are in banks 14-17; a bank >= 20 = something else moves him (Bugzzy 29, Dedede 2D, scenes 36, the sword 21). 14:A24A = tumbling after a hit.
+- Hit record (pointer $27, tested by 39:8000 for the object in $6E): 0/1 half width/height; 2 flags (C0 boss or midboss, 20 cannot be hit, 10 shot is not used up, C8 a touch does not harm it); 3 ability it gives;
+  4 damage (8 = one bar); 5 score; 6-8 routine when inhaled; 9-11 when its health is gone; 12-14 when hit. Weapon hit 39:8396 with 0508 = damage; 85BA subtracts; 83BB touch of Kirby (840E = no touch).
+- The boss' bar: 059A slot (+80 for a level's boss), 059B F0 running / FF lead-in, 059C kind.
+
+## Abilities
+Current 05E3 (FF none), clock 05E0, 0598. 14:8115 fills them at every room load from 05EA (ability), 05EB, 05EC: writing 05EA before a room is loaded gives Kirby that ability there. 39:8536 = the game's own save of them.
+00 Fire 01 Spark 02 Cutter 03 Sword 04 Fireball 05 Laser 06 Mike 07 Wheel 08 Hammer 09 Parasol 0A Sleep 0B Needle 0C Ice 0D Freeze 0E Hi-Jump 0F Beam 10 Stone 11 Ball 12 Tornado 13 Crash 14 Light 15 Back Drop 16 Throw 17 U.F.O. 18 Star Rod.
+Midbosses give: Poppy Bros. Sr. 13, Mr. Frosty 0D, Grand Wheelie 07, Mr. Tick-Tock 06, Bugzzy 15, Bonkers 08, Rolling Turtle 16, Fire Lion 04.
+
+## Blocks (View.solid), measured with the original Kirby (work/t16.c)
+FF, 00-02, 04-0C, 12, 23 (ladder), 24?, 26-ish, 30, 80-FF air; 0D, 17-21, 25-29, 55-62 solid; 0E, 0F, 22 (top of a ladder) carry from above; 10/11 slanted floor; 16 slanted ceiling. Only the Grand Wheelie's room has slanted blocks (one pair in each corner).
+
+## Bosses (index = ADV_BOSS)
+| no | name | where | kind | fight | health | room/screen/place |
+|---|---|---|---|---|---|---|
+| 0 | Poppy Bros. Sr. | 7-2 (first 1-2) | midboss | platforming | 30 | 072/0/29 |
+| 1 | Mr. Frosty | 7-2 (first 1-4) | midboss | platforming | 20 | 076/0/29 |
+| 2 | Whispy Woods | level 1 | boss | platforming | 60 | 008 |
+| 3 | Grand Wheelie | 3-2 (first 2-2) | midboss | platforming | 25 | 0D1/0/C6 |
+| 4 | Meta-Knights (11) | 2-3 | midboss | platforming | 55 together | 0B4/0/1A |
+| 5 | Mr. Tick-Tock | 3-1 (first 2-4) | midboss | platforming | 25 | 0C8/0/39 |
+| 6 | Paint Roller | level 2 | boss | platforming | 60 | 009 |
+| 7 | Bugzzy | 3-2 | midboss | platforming | 30 | 0D2/0/39 |
+| 8 | Meta-Knights (6) | 3-4 | midboss | platforming | 60 together | 0DB/0/6A |
+| 9 | Bonkers | 3-5 | midboss | platforming | 27 | 0E1/0/39 |
+| 10 | Mr. Shine & Mr. Bright | level 3 | boss | platforming | 45 + 45 | 00A |
+| 11 | Rolling Turtle | 6-1 (first 4-4) | midboss | platforming | 30 | 03E/0/22 |
+| 12 | Meta-Knights (9) | 4-5 | midboss | platforming | 54 together | 108/0/7A |
+| 13 | Kracko | level 4 | boss | platforming | 60 | 00B |
+| 14 | Meta-Knights (11) | 5-4 | midboss | platforming | 55 together | 124/0/49 |
+| 15 | Fire Lion | 7-2 (first 5-5) | midboss | platforming | 27 | 07E/0/29 |
+| 16 | Heavy Mole | level 5 | boss | platforming, the picture moves by itself | 60 | 00C |
+| 17 | Meta-Knights (12) | 6-6 | midboss | platforming | 60 together | 06A/0/8A |
+| 18 | Meta Knight | level 6 | boss | platforming, starts when Kirby takes the sword | 60 | 06C |
+| 19 | King Dedede | level 7 | boss | platforming | 100 | 00E |
+| 20 | Nightmare's Power Orb | Fountain of Dreams | boss, first form | flying, against the clock | 60 | 00F/4/47, 07F5=0 |
+| 21 | Nightmare Wizard | the moon | boss, second form | platforming, Star Rod | 60 (only his body, kind 62, can be hurt) | 010/0/00, 07F5=4 |
+
+The original Kirby's middle stays between 16 and 239 pixels from the picture's left and at least 23 from its top.
+Kracko (with ADV extra bit 1): the first form breaks the floor, Kirby climbs 11 screens, the real fight is at the top. Without it the fight starts at the top.
+
+## Found while testing in Deluxe
+- Orb (20): only in this room the game keeps Kirby's height relative to the picture in the zero page ($B9/$CB = 6099/60AB minus $E0/$E1); everywhere else both are the same. The picture goes down about 0.2 pixels a frame; at 848 pixels (step ~4178) the fight is lost, whoever plays.
+- Heavy Mole (16): the picture goes on by itself; who does not follow is lost (original Kirby without input: step 1124 to 1141).
+- Deluxe's Kirby is moved by the game from where he was to where he is put, and a wall between stops him: no walls for the first 14 frames and for 3 after the room has been moved (open_).
+- Deluxe's numbers of abilities (names at 0x15e75b8, relocated, from 0 = Normal at entry 24): 1 Sword, 2 Cutter, 3 Leaf, 5 Fire, 6 Needle, 7 Beam, 8 Spark, 9 Stone, 10 Sleep, 11 Parasol, 14 Tornado, 13 High Jump, 15 Bomb, 17 Hammer, 18 Ice, 25 Mike.

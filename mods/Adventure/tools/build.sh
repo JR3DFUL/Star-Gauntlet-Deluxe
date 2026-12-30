@@ -1,0 +1,3 @@
+# builds the tools into work/: neslab.dll, cputest.exe, advbot.exe ...
+C=/c/Games/KirbyRedream/deps/llvm/bin/clang.exe; cd /c/Games/Adventure; W="-O2 -Wall -Wno-unused -D_CRT_SECURE_NO_WARNINGS"
+for t in ${@:-neslab cputest advbot}; do case $t in neslab) $C $W -shared tools/neslab.c -o work/neslab.dll;; *) [ -f tools/$t.c ] && $C $W tools/$t.c -o work/$t.exe;; esac; done

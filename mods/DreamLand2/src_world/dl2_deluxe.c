@@ -3,7 +3,7 @@
    Master Green, Blocky, Mr. Frosty, Waiu, Captain Stitch (dl2_bosses in src/dl2.c).
    DL2_KIRBY=0: Deluxe's 3D Kirby plays (his moves, breath, copies, damage and bar) and stands where the original looks for its own Kirby.
    DL2_KIRBY=1: the original Kirby plays; Deluxe's is hidden, unhurtable and parked, and only carries the health bar, the win and the loss.
-   DL2_POWER=0..6 (burning, stone, ice, needle, spark, parasol, cutter), DL2_FRIEND=1..3 (Rick, Kine, Coo): the original Kirby begins the fight with them. */
+   DL2_POWER=0..6 (burning, parasol, stone, cutter, needle, spark, ice), DL2_FRIEND=1..3 (Rick, Kine, Coo): the original Kirby begins the fight with them. */
 __declspec(dllimport) void *CreateThread(void *, u64, u32 (*)(void *), void *, u32, u32 *); __declspec(dllimport) void Sleep(u32); __declspec(dllimport) u32 GetEnvironmentVariableA(const char *, char *, u32); 
 #define DL2_SND_LIBS
 __declspec(dllimport) int SetEnvironmentVariableA(const char *, const char *);
@@ -65,6 +65,10 @@ static void edges(Ctx *c) {
     if (dl_boss == DL2_EFREETI) { f32 w = dl_left + (f32)(48 - dv.room_x) * S16 + HALF, e = dl_left + (f32)(208 - dv.room_x) * S16 - HALF; if (w > a) a = w; if (e < b) b = e; }
     if (l[0] < a) l[0] = a; if (l[0] > b) l[0] = b; if (l[1] > t) l[1] = t;
     if (dl_boss == DL2_SWEET) { f32 y = W.ground + bed(l[0]); if (l[1] < y) l[1] = y; } }
+/* Sweet Stuff lives in the sea: Deluxe's own water. Before the game lets its Kirby swim, sink slowly and spit water it asks 8c238c (the room's land manager, a point, a layer) whether there is water at that point (bit 11 of the cell in the
+   room's grid). In this fight the answer is yes for every point of the original's picture, because there the whole room is under water; the grid itself stays as it is (written into it, the water stayed for the next fight in that room). */
+static u64 wet_man; static ImportFn orig_wet; static void wet(Ctx *c, void *u) { u64 man = c->x[0], at = c->x[1]; int lay = (int)c->x[2]; (void)u; f32 x = 0, y = 0; int mine = wet_man && man == wet_man && !lay && at && running && GetTickCount() - last_tick < 1500; if (mine) x = AT(at, 0, f32), y = AT(at, 4, f32); orig_wet(c);
+    if (mine && x >= dl_left - 1 && x < dl_left + PICTURE_W + 1 && y >= W.ground - 1 && y < W.ground + 10) { c->x[0] = 1; static int n; if (!n++) api->log("dl2: %d Deluxe asks for water at %d %d: yes\n", frames_, m_(x - dl_left), m_(y - W.ground)); } }
 #ifndef TEST_ABILITY      /* test only: the ability that the first apple swallowed gives, to have one in this fight; apples have none */
 #define SWALLOWED 0
 #else
@@ -144,6 +148,7 @@ static void pads(Ctx *c, void *u) {
 #endif
         return; }
 #ifdef TEST_BOT
+    if (peek(the_boss) != boss_home) return;      /* a fight the hub ended early: the room is gone already */
     bot(st);
 #endif
     u64 b = AT(st, 8, u64); static int lx; if (still_) still_ = 0, pad_kept = b; pad_kept &= b; static u64 was; if (b & ~was & PAD_MINUS && !(pad_kept & PAD_MINUS)) { dl_look = (dl_look + 1) % LOOKS; api->log("dl2: %d look %d\n", frames_, dl_look); } was = b; AT(st, 8, u64) = b & ~(u64)PAD_MINUS; if (!dl_kirby) return;
@@ -191,8 +196,9 @@ static ImportFn orig_fx0; static void no_fx(Ctx *c, void *u) { (void)u;
 static void ground_(void) {
     int n1 = 0, n2 = 0; if (dl_boss == DL2_DARK) { pix_solid(dl_left - 12, W.ground - 4, dl_left + 22, W.ground - 1); return; } pix_solid(dl_left - 12, W.ground - 4, dl_left + 22, W.ground); if (MOVES) return;
     for (int y = 0; y < 7; y++) for (int x = 0; x < 10; x++) { int s = dv.solid[DL2_ARENA_Y / 8 + 2 * y][2 * x]; f32 a = dl_left + x, b = W.ground + 6 - y; if (!dl_boss && x >= 7 && y > 2) continue; if (s == 1) pix_shelf(a, b, a + 1, b + 1), n1++; else if (s == 2 || s == 3) pix_solid(a, b, a + 1, b + 1), n2++; } api->log("dl2: ground made, %d solid blocks and %d platforms\n", n2, n1); }
-static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *c, void *u) {
+static int power_ready = -1; static int power_kept_(void); static int load(void); static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *c, void *u) {
     u64 boss = AT(c->x[0], 8, u64); (void)u; in_boss = boss == the_boss; orig_each(c); in_boss = 0; if (boss != the_boss || !ready || !running) return; idle = 0; last_tick = GetTickCount(); frames_++; boss_home = AT(the_boss, 0, u64); for (int i = 0; i < 4; i++) known[i] = player_(i); static int solid; if (frames_ == 1) solid = 0;
+    wet_man = !dl_kirby && dl_boss == DL2_SWEET ? peek(peek(the_boss) + 280) : 0;
     if (!solid && pix_solid_begin()) { solid = 1; ground_(); }      /* the ground, flat as the original's */
     if (frames_ == 1) { far_l = 1e9f; far_r = far_u = -1e9f; pix_hero_put((PixV3){rx(dv.kx), ry(dv.ky + 7 * 256), 0}); api->log("dl2: Kirby stands where the original's stood, %d\n", m_(rx(dv.kx) - dl_left)); }
     heroes_in(); each(pain, c); planned(); if (!beaten) health(c); int dead = !dl_kirby && fallen_(hero_()); if (!dl_kirby) dl2_outside(&dl, 1, to_x(heroes[0].pos.x), to_y(heroes[0].pos.y));
@@ -204,7 +210,7 @@ static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *
 #endif
         api->log("dl2: %d the fight begins once more, Kirby %d\n", frames_, dl_kirby); fresh(); begin(c); return; } }
 #endif
-    if (dl_kirby && dl_events & DL2_E_POWER) api->log("dl2: %d his ability: %d\n", frames_, dv.power);
+    if (dl_kirby && dl_events & DL2_E_POWER) { char p[2] = {(char)('0' + dv.power), 0}; SetEnvironmentVariableA("DL2_POWER", dv.power < 0 ? 0 : p); api->log("dl2: %d his ability: %d\n", frames_, dv.power); }      /* he keeps it for the next room (src_mod/dl2_walk.c) */
     { static int f; if (dv.fight != f || frames_ == 1) api->log("dl2: %d the original's fight: state %d, his bar %d, Kirby %d\n", frames_, dv.fight, dv.boss_health, dl_kirby ? dv.health : heroes[0].hp); f = dv.fight; }
     if (!beaten) { bar_on(c); counter(c); } over(c); if (bgm) AT(bgm, 2059, u8) = !beaten; if (beaten) return; { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x; l[1] = whispy->pos.y; } body(c);
     if (dl_kirby) { park(c); return; } swallowed(c); each(edges, c); carriers(c); stand_ins(); each(strikes, c);
@@ -213,13 +219,14 @@ static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *
 #endif
 }
 static void begin(Ctx *c) {
+    if (dl_kirby && power_kept_() != power_ready) load();      /* another ability than the one this start was made with: a quarter of a second, behind the curtain */
     f32 hx = AT(the_boss, 52, f32), hy = AT(the_boss, 56, f32); f32 g = (f32)(int)(hy + .5f); W.ground = g; dl_left = (f32)(int)(hx + .5f) - 8; W.left = dl_left; W.right = dl_left + PICTURE_W; W.view = (Box2){{W.left, g - 1}, {W.right, g + 7}}; m_set(heroes, 0, sizeof heroes);      /* whole blocks: the trunk is where Deluxe has its Whispy */
     boss_home = AT(the_boss, 0, u64); heroes_in(); whispy = dl_begin((V3){dl_left + 122 * S16, g + (DL2_GROUND_Y - 317) * S16, 0}); running = whispy != 0; if (!running) { api->log("dl2: the original does not run\n"); return; }
     u32 *h = AT(the_boss, 1032, u32 *); last_hp = h ? (int)h[0] : 0; unit = h && h[1] ? (f32)whispy->hp_full / (f32)h[1] : 1; pix_boss_still(1); dl2_sound_start(api->log); sa_frame(); { int n = dl2_audio(&dl, dl_pcm, 1024); dl2_sound(dl_pcm, n); }
     int made = 0; if (px_comp == boss_home) { px_c = c; for (int i = 0; i < PX_ONE; i++) made += px_make(c, i); }      /* everything that has to be read is read now, behind the game's curtain; then Redream's fast loading has to run out: half a second (star_whispy.c: ahead) */
     Sleep(540); api->log("dl2: fight on, home %d %d, room x 0 at %d, ground %d, Deluxe gives him %d of %d, Kirby %d of %d, %d carriers, %s Kirby\n", m_(hx), m_(hy), m_(dl_left), m_(g), last_hp, h ? (int)h[1] : 0, heroes[0].hp, heroes[0].hp_max, made, dl_kirby ? "the original" : "Deluxe's"); }
 static void fresh(void) {      /* before every fight, the first and all others */
-    boss_home = 0; dl_part = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = parked = lost_told = spat = mouth_was = taken_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
+    boss_home = 0; wet_man = 0; dl_part = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = parked = lost_told = spat = mouth_was = taken_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
 static void wait_begin(Ctx *c, void *u) {
     struck_ = 0; the_gauge = 0; gauge_was = 1; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); fresh();
 #ifdef TEST_KIRBY2      /* test only: who plays the second fight */
@@ -235,13 +242,14 @@ static int number(const char *name, int none, int top) { char b[16]; int v = 0; 
 #ifndef KIRBY0
 #define KIRBY0 0
 #endif
+static int power_kept_(void) { return number("DL2_POWER", -1, DL2_POWERS - 1); }
 static int load(void) {
     dl_boss = number("DL2_BOSS", 0, DL2_BOSSES - 1);
 #ifdef TEST_NEXT      /* test only: every time the hub asks for another boss, the next one of this game */
     { static int calls; if (calls) dl_boss = (dl_boss + calls) % DL2_BOSSES; calls++; }
 #endif
     static char path[600]; u32 n = GetEnvironmentVariableA("DL2_ROM", path, 600); if (!n || n >= 600) cp(path, "C:\\Games\\DreamLand2\\rom\\dl2.gb", 600); static int z; static u8 *b; if (!b) b = slurp(path, &z); if (!b) { api->log("dl2: cannot read %s\n", path); return 0; }
-    dl_look = number("DL2_LOOK", LOOK0, 2); dl_kirby = number("DL2_KIRBY", KIRBY0, 1); u32 t = GetTickCount(); int power = dl_kirby ? number("DL2_POWER", -1, DL2_POWERS - 1) : -1, friend_ = dl_kirby ? number("DL2_FRIEND", 0, DL2_FRIENDS - 1) : 0; dl_ok = dl2_start_with(&dl, b, (u32)z, dl_boss, power, friend_); api->log("dl2: %s, %d bytes, the original is at %s: %d, after %d ms; look %d, Kirby %d\n", path, z, THE.name, dl_ok, (int)(GetTickCount() - t), dl_look, dl_kirby); return dl_ok; }
+    dl_look = number("DL2_LOOK", LOOK0, 2); dl_kirby = number("DL2_KIRBY", KIRBY0, 1); u32 t = GetTickCount(); int power = dl_kirby ? power_kept_() : -1, friend_ = dl_kirby ? number("DL2_FRIEND", 0, DL2_FRIENDS - 1) : 0; power_ready = power; dl_ok = dl2_start_with(&dl, b, (u32)z, dl_boss, power, friend_); api->log("dl2: %s, %d bytes, the original is at %s: %d, after %d ms; look %d, Kirby %d\n", path, z, THE.name, dl_ok, (int)(GetTickCount() - t), dl_look, dl_kirby); return dl_ok; }
 #ifdef TEST_FAULT
 #include "dl2_fault.h"
 #endif
@@ -258,6 +266,6 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
 #ifdef TEST_FX
     a->hook(G + 0xafecf4, fx_seen, (void *)0, &orig_fxs[0]); a->hook(G + 0x87d504, fx_seen, (void *)1, &orig_fxs[1]); a->hook(G + 0x8491a8, fx_seen, (void *)2, &orig_fxs[2]);
 #endif
-    bad += 0; bad += !a->hook(G + 0xcf47a8, swallow, 0, &orig_swallow); bad += !a->hook(G + 0x110a6a0, pads, 0, &orig_pads);
+    bad += 0; bad += !a->hook(G + 0xcf47a8, swallow, 0, &orig_swallow); bad += !a->hook(G + 0x8c238c, wet, 0, &orig_wet); bad += !a->hook(G + 0x110a6a0, pads, 0, &orig_pads);
     bad += !a->hook(G + 0xb26764, place, 0, &orig_place); bad += !a->hook(G + 0xf0f5b8, new_kirby, 0, &orig_new); bad += !a->hook(G + 0x764edc, no_se, 0, &orig_se); bad += !a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin); bad += !a->hook(G + 0xab649c, wait_step, 0, &orig_wait); bad += !a->hook(G + 0xab2c20, each_frame, 0, &orig_each); bad += !a->hook(G + 0xb102f4, t_bgm, 0, &orig_bgm);
     ready = load(); a->log("dl2: ready %d, %d of the game's functions not found\n", ready, bad); }

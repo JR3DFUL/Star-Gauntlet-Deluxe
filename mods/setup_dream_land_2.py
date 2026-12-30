@@ -1,10 +1,10 @@
-"""setup_dream_land_2.py - the part of setup_star_gauntlet.py for the bosses of Kirby's Dream Land 2. Lies beside it in mods/, uses its Compiler.
+"""setup_dream_land_2.py - the part of setup_star_gauntlet.py for Kirby's Dream Land 2: its bosses, and its Kirby as a character. Lies beside it in mods/, uses its Compiler.
 
     import setup_dream_land_2 as dl2
     rom2 = dl2.rom([named file or None], REPO)              the bytes of the player's own copy, or None
-    fight2, portraits2 = dl2.build(c, rom2, work, HERE)     compiled on this PC (only if rom2)
-    more += ['--dream-land-2', file with rom2, portraits2]  for next_pictures.py
-    dl2.install(mods, fight2, rom2)
+    fight2, world2, portraits2 = dl2.build(c, work, HERE)   compiled on this PC (only if rom2)
+    more += ['--dream-land-2', file with rom2, portraits2]  for next_pictures.py and player_faces.py
+    dl2.install(mods, fight2, world2, rom2)
 
 The drawing, the sound output and the frame around the fight are those of mods/DreamLand; the two files that name Dream Land get the other name in the work folder.
 """
@@ -42,11 +42,11 @@ def rom(named, repo):
 
 
 def build(c, work, mods_source):
-    """The fights and the portraits. c: the Compiler of setup_star_gauntlet.py; mods_source: the folder mods of this project"""
+    """The fights, the original Kirby in Deluxe's own rooms, and the portraits. c: the Compiler of setup_star_gauntlet.py; mods_source: the folder mods of this project"""
     one, two = os.path.join(mods_source, 'DreamLand'), os.path.join(mods_source, 'DreamLand2')
     t = os.path.join(work, 'DreamLand2')
     shutil.rmtree(t, ignore_errors=True)
-    for d in ('src', 'src_world'):
+    for d in ('src', 'src_world', 'src_mod'):
         shutil.copytree(os.path.join(two, d), os.path.join(t, d))
     shutil.copytree(os.path.join(one, 'src_dx'), os.path.join(t, 'src_dx'))
     for a, b in (('src_world/host/star_whispy.c', 'src_world/host/star_whispy.c'), ('src_mod/dl1_snd.c', 'src_mod/dl2_snd.c'), ('src_world/host/sa_host.h', 'src_world/host/sa_host.h')):
@@ -60,12 +60,14 @@ def build(c, work, mods_source):
         with open(p, 'w') as f:
             f.write(''.join('#include "%s"\n' % os.path.join(t, 'src', n).replace('\\', '/') for n in files) + end)
     fight = c.dll('dl2_fight.dll', [(os.path.join(t, 'src_world', 'host', 'star_whispy.c'), ['-DDL2', '-DSHIP', '-I' + os.path.join(mods_source, 'StarAlliesWhispy', 'src')]), (machine, [])])
-    return fight, c.dll('dl2_portrait.dll', [(portraits, [])])
+    world = c.dll('dl2_world.dll', [(os.path.join(t, 'src_mod', 'dl2_walk.c'), ['-DDL2_LOOK=2']), (machine, [])])
+    return fight, world, c.dll('dl2_portrait.dll', [(portraits, [])])
 
 
-def install(mods, fight, data):
+def install(mods, fight, world, data):
     d = os.path.join(mods, 'DreamLand2')
     os.makedirs(d, exist_ok=True)
     shutil.copyfile(fight, os.path.join(d, 'dl2_fight.off'))
+    shutil.copyfile(world, os.path.join(d, 'dl2_world.off'))
     with open(os.path.join(d, 'dl2.gb'), 'wb') as f:
         f.write(data)

@@ -37,10 +37,10 @@ typedef struct Dl2Group {
 enum { DL2_KS_STAND, DL2_KS_WALK, DL2_KS_JUMP, DL2_KS_FALL, DL2_KS_DUCK, DL2_KS_FLY, DL2_KS_INHALE, DL2_KS_FULL, DL2_KS_FULLAIR, DL2_KS_SPIT, DL2_KS_HURT, DL2_KS_DEAD, DL2_KS_DANCE,
   DL2_KS_EXHALE, DL2_KS_SWALLOW, DL2_KS_POWER /* uses his ability */, DL2_KS_OTHER };
 enum { DL2_F_INTRO, DL2_F_RUN, DL2_F_WON, DL2_F_WON_OVER, DL2_F_LOST, DL2_F_LOST_OVER };
-enum { DL2_E_KIRBY_HURT=1, DL2_E_BOSS_HURT=2, DL2_E_STAR=4, DL2_E_AIR=8, DL2_E_JUMP=16, DL2_E_INHALE=32, DL2_E_SWALLOWED=64, DL2_E_BOSS_DEAD=128, DL2_E_KIRBY_DEAD=256,
+enum { DL2_E_KIRBY_HURT=1, DL2_E_BOSS_HURT=2, DL2_E_STAR=4, DL2_E_AIR=8, DL2_E_JUMP=16, DL2_E_INHALE=32 /* the world only: his mouth is full now */, DL2_E_SWALLOWED=64 /* the world only */, DL2_E_BOSS_DEAD=128, DL2_E_KIRBY_DEAD=256,
   DL2_E_LAND=2048, DL2_E_POWER=4096 /* he has another ability than before */, DL2_E_PHASE=8192 /* the boss goes on in another form (Kracko, Dark Matter ...) */ };
 /* the abilities, in the original's own numbers (A05B; FF = none) */
-enum { DL2_P_NONE=-1, DL2_P_BURNING, DL2_P_STONE, DL2_P_ICE, DL2_P_NEEDLE, DL2_P_SPARK, DL2_P_PARASOL, DL2_P_CUTTER, DL2_POWERS };
+enum { DL2_P_NONE=-1, DL2_P_BURNING, DL2_P_PARASOL, DL2_P_STONE, DL2_P_CUTTER, DL2_P_NEEDLE, DL2_P_SPARK, DL2_P_ICE, DL2_POWERS };      /* told apart by what they do (tools/dl2cut.c, dl2fall.c) */
 /* the friends, in the original's own numbers (A071) */
 enum { DL2_A_NONE, DL2_A_RICK, DL2_A_KINE, DL2_A_COO, DL2_FRIENDS };
 
@@ -75,6 +75,14 @@ typedef struct Dl2View {
   int power_left;               /* always 0: in this game an ability lasts until he loses it or drops it */
 } Dl2View;
 
+/* ---- WORLD: what the ground is (see dl2_world below). The same as in dl1.h */
+typedef struct Dl2Ground { u8 solid /* from all sides */, oneway /* 1 carries only from above, 2 the same and DOWN drops him through it (the original's blocks 3 and 2) */, ladder /* not used */, water; s8 top_l, top_r, bot_l, bot_r; /* heights in pixels from the block's lower edge, 0..16; a full block is 16,16,0,0 */ } Dl2Ground;
+typedef void (*Dl2Solid)(void *user, s32 bx, s32 by, Dl2Ground *g);   /* block numbers = world pixel >> 4, y DOWN; *g comes zeroed */
+typedef struct Dl2GCache { s32 bx, by; int ok; Dl2Ground g; } Dl2GCache;
+typedef struct Dl2Pull { int id; int state; s32 x, y; } Dl2Pull;      /* state 1: he is drawing it in, it is at x,y now; 2: it just went into his mouth (reported in one step) */
+#define DL2_MAXOFFER 8
+typedef struct Dl2Offer { int id, power; s32 px, py, sx, sy; u8 used, seen, page, state, told, hw, hh; } Dl2Offer;
+
 typedef struct Dl2Latch { u8 a[DL2_SLOTS][0x70]; u8 w[0x200] /* DA00..DBFF */, h[0x80]; u8 own_slot[48], own_at[48]; int nown; } Dl2Latch;
 typedef struct Dl2 {
   GB gb, next, ready; u8 watch[0x2000];
@@ -84,6 +92,7 @@ typedef struct Dl2 {
   int nsfx, nmusic; u8 sfx[8], music[4]; u8 last_health, last_boss, last_ground, last_mouth, last_state; u8 life[DL2_SLOTS]; int kills, last_power, reel, won_for, bar_max, dead_mask;
   u8 cell[DL2_ROOM_CH][DL2_ROOM_CW];
   int outside; s32 ox, oy; int hits, hit_at, hit_age, hurtt, grab; u8 take[DL2_SLOTS]; u16 seed;
+  int world; s32 orgx, orgy; Dl2Solid solid; void *suser; int drop; s32 dropy; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru /* he is dropping through a floor that carries only from above */; s32 thruy; Dl2GCache gc[64]; Dl2Offer of[DL2_MAXOFFER];
 } Dl2;
 
 /* From power on into the fight by running the original: boot, title, file 1, new game (its own routines), then its own "enter the room" routine with the door record of the boss' room.
@@ -101,4 +110,25 @@ int  dl2_hit_boss(Dl2 *d, int power);                                /* as many 
 int  dl2_hit_slot(Dl2 *d, int slot, int power);
 int  dl2_hazards(const Dl2 *d, Dl2Hazard *h, int max);
 int  dl2_take(Dl2 *d, int slot, int how);                            /* 0 = gone (swallowed), 1 = destroyed by a blow, with the original's own burst */
+
+/* ---- WORLD: the original Kirby on ground from outside, as in dl1.h ----
+   The original program moves him (walk, run up and down slopes, jump, fly, inhale, spit, swallow, duck, swim, his seven abilities, hurt); the ground is asked from the callback. No boss, enemies, doors, music.
+   Use: dl2_start_world, dl2_world, dl2_world_put, then once per frame: dl2_world_offer for each thing he may inhale, dl2_step, draw the View.
+   In the View kx/ky and all groups' x/y are WORLD pixels (1/256, y down). ky and Kirby's group y are 7 pixels above his feet. View.cell/solid/tile are not filled.
+   View.fight: DL2_F_RUN; DL2_F_LOST when his health is 0, then DL2_F_LOST_OVER: call dl2_world_put. SELECT drops his ability as in the original (a star that he can inhale again); START does nothing.
+   His body for the ground is the original's: 14 wide (x-7..x+6), 14 high. Slopes of 45 degrees are the original's own; gentler ones and steps of up to 7 pixels are ours: he walks over them without a jump, and the original is told "slope". */
+int  dl2_start_world(Dl2 *d, const u8 *rom, u32 size);               /* 0 = not the known ROM */
+void dl2_world(Dl2 *d, Dl2Solid f, void *user);
+void dl2_world_put(Dl2 *d, s32 x, s32 y);                            /* x = his middle, y = his feet. Speeds 0; he keeps mouth, ability and health, unless he is dead: then everything starts anew */
+int  dl2_world_hurt(Dl2 *d, int power, int from_right);              /* power in his points (12 = all) through the original's own hurt routine, in the next step. Returns 0 while he cannot be hurt */
+void dl2_world_health(Dl2 *d, int n);                                /* 0..12 */
+/* a thing he may inhale: id = yours, middle and half size; power = the ability it gives when swallowed (DL2_P_*, -1 none). Returns 0 not caught, 1 being drawn in, 2 in his mouth, -1 no room. Keep offering it once caught; stop after 2. */
+int  dl2_world_offer(Dl2 *d, int id, s32 x, s32 y, s32 hw, s32 hh, int power);
+int  dl2_world_pulls(const Dl2 *d, Dl2Pull *p, int max);
+/* after dl2_step: what of his can strike: slots 16..18 his shots (star, air puff, shots of his abilities), slot 0 his body while an ability makes it a weapon. damage in the original's points (a star 10).
+   When a shot has hit: dl2_take(d, slot, 1), it bursts as in the original (those that go through things do not). bursts = the original's kind of shot (A5+5A) or of blow (A05D). */
+int  dl2_world_shots(const Dl2 *d, Dl2Hazard *h, int max);
+int  dl2_world_breath(const Dl2 *d);                                 /* 1: he breathes in right now */
+int  dl2_world_guard(const Dl2 *d);                                  /* 1: a touch does nothing to him now (Burning, Stone, or he blinks), as in 0:27AD */
+int  dl2_give(Dl2 *d, int power);                                    /* he gets this ability in the original's own way (swallows it) as soon as he stands on the ground with an empty mouth. 1 = will be done */
 #endif

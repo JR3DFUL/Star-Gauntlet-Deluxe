@@ -35,10 +35,12 @@ static int boss_page(const Dl2 *d,const GB *g,int from){ int p; for(p=from;p<0xB
 static int forms(int b){ return b==DL2_SHINE||b==DL2_KRACKO||b==DL2_DARK?2:1; }
 /* one of the original's hit routines is entered for the object page g->r[2] */
 static const u16 kWatch[]={0x0496,0x04AE,0x051C,0x0177,0x07F7,0x0BBA,0x2588,0x2753,0x2820,0x2829,0x2836,0x27D7,0x1200,0x4299,0x4232,0x73A8,0x6153};
+static int world_pc(Dl2 *d,GB *g,u16 pc);
 static void on_pc(GB *g,u16 pc,void *user){
   Dl2 *d=(Dl2*)user; int i,s;
   if(pc==0x0177){ if(W(0xDA0F)){ d->shown=d->pend; d->latched=1; } return; }                 /* VBlank: the finished picture's sprites and scroll go out */
   if(g!=&d->gb) return;                              /* the scratch machine only shows */
+  if(d->world&&world_pc(d,g,pc)) return;
   switch(pc){
   case 0x0496: d->cur.nown=0; for(i=0;i<DL2_SLOTS;i++) d->cur.a[i][0x6F]=0; return;            /* a new list of sprites begins; [6F]: 1 = he can be touched (his page was asked in 2588) */
   case 0x051C: s=slot_of_page(HR(0xFF9A)); if(d->cur.nown<48){ i=d->cur.nown++; d->cur.own_slot[i]=(u8)(s<0?DL2_SLOTS:s); d->cur.own_at[i]=W(0xDA09); } return;
@@ -68,15 +70,18 @@ static int run_to(Dl2 *d,int bank,u16 pc,int btn,int frames){      /* until the 
     while(!g->vblank_seen){ if(g->pc==pc&&(pc<0x4000||g->bank1==bank)) return 1; gb_step(g); if(!(g->lcdc&0x80)&&g->frame_cyc>=GB_CYC_FRAME) break; }
     if(!g->vblank_seen) g->frame_cyc-=GB_CYC_FRAME; else g->frame_cyc=0; apu_run(g); g->ar=g->aw; g->frame++; }
   return 0; }
-int dl2_start_with(Dl2 *d,const u8 *rom,u32 size,int boss,int power,int friend_){
-  GB *g=&d->gb; int i; const Dl2Boss *b; if(boss<0||boss>=DL2_BOSSES) return 0; b=&dl2_bosses[boss];
+/* power on, title, file choice, everything of a new game */
+static int boot(Dl2 *d,const u8 *rom,u32 size){
+  GB *g=&d->gb; int i;
   dl_zero(d,sizeof *d); if(size!=524288||dl_crc(rom,size)!=0x8DC07C35u) return 0;
   for(i=0;i<(int)(sizeof kWatch/2);i++) d->watch[kWatch[i]>>3]|=(u8)(1<<(kWatch[i]&7));
-  gb_init(g,rom,size); g->watch=d->watch; g->watch_fn=on_pc; g->watch_user=d; d->boss=boss; d->booting=1;
+  gb_init(g,rom,size); g->watch=d->watch; g->watch_fn=on_pc; g->watch_user=d; d->booting=1;
   /* START through title and file choice, until the game is about to begin with file 1 (8:40AB) */
   for(i=0;i<1500&&!run_to(d,8,0x40AB,(i&8)?0:GB_START,1);i++) {} if(i==1500) return 0;
-  if(!run_to(d,8,0x40AE,0,600)) return 0;            /* 449B: everything of a new game */
-  if(power>=0&&power<DL2_POWERS){ S(0xA05B)=(u8)power; S(0xA051)=power==DL2_P_STONE?4:2; }      /* A051: his form, as the original sets it from the ability (its table 8:6D3B) */
+  return run_to(d,8,0x40AE,0,600); }                 /* 449B: everything of a new game */
+int dl2_start_with(Dl2 *d,const u8 *rom,u32 size,int boss,int power,int friend_){
+  GB *g=&d->gb; const Dl2Boss *b; if(boss<0||boss>=DL2_BOSSES) return 0; b=&dl2_bosses[boss]; if(!boot(d,rom,size)) return 0; d->boss=boss;
+  if(power>=0&&power<DL2_POWERS){ S(0xA05B)=(u8)power; S(0xA051)=power==DL2_P_PARASOL?4:2; }      /* A051: his form, as the original sets it from the ability (its table 8:6D3B) */
   if(friend_>0&&friend_<DL2_FRIENDS){ S(0xA071)=(u8)friend_; S(0xA051)=(u8)(friend_+4); }       /* the values its own demonstrations use (8:446A) */
   g->pc=0x40E8;                                      /* not the picture of the level: panel, Kirby's pictures, then the room */
   if(!run_to(d,8,0x4107,0,600)) return 0;
@@ -97,17 +102,18 @@ static int kind_of(const Dl2 *d,const Dl2Latch *l,int s){
   u8 id=LA(s,0);
   if(s==0) return DL2_K_KIRBY; if(s==12) return DL2_K_FRIEND;
   if(s>=13&&s<16) return DL2_K_FX;
-  if(s>=16){ u8 k=LA(s,0x5A); return k==0?DL2_K_AIR:k==1||k==2?DL2_K_STAR:DL2_K_POWER; }
+  if(s>=16){ u8 k=LA(s,0x5A); return k==0?DL2_K_AIR:k==1||k==2||k==6?DL2_K_STAR:DL2_K_POWER; }
   if(is_boss(d,id)) return DL2_K_BOSS;
   if(id==0x9E||id==0x9F||id==0xA0) return DL2_K_SPARKLE; if(id==0x01) return DL2_K_FX; if(id==0x1E||id==0x11||id==0x22) return DL2_K_ITEM;
   if(LA(s,0x6F)) return !(LA(s,0x60)&8)?DL2_K_APPLE:LA(s,0x6E)&15?DL2_K_GUST:DL2_K_FX;
   return DL2_K_FX; }
 static void place(const Dl2Latch *l,int s,s32 *x,s32 *y){      /* the object's middle, in the picture's places: 09/0A and 0B/0C are its place on the picture (0E2C), 03 and 06 the parts of a pixel */
   *x=L16(s,0x09)*256+LA(s,3); *y=(L16(s,0x0B)+DL2_ARENA_Y)*256+LA(s,6); }
+static void world_place(const Dl2 *d,const Dl2Latch *l,int s,s32 *x,s32 *y){ if(s<DL2_SLOTS){ *x=(L16(s,4)+d->orgx)*256+LA(s,3); *y=(L16(s,7)+d->orgy)*256+LA(s,6); } else { *x=((s16)(LWR(0xDB51)|LWR(0xDB52)<<8)+d->orgx)*256; *y=((s16)(LWR(0xDB53)|LWR(0xDB54)<<8)+d->orgy)*256; } }
 static void put_group(Dl2 *d,const Dl2Latch *l,const GB *n,Dl2View *v,int s){
   Dl2Group *q; int i,k,t,x,y,ax,ay,h=2; u32 hs=2166136261u; if(v->ngroup>=DL2_MAXGROUP) return; q=&v->group[v->ngroup]; q->ncell=0; h=(n->lcdc&4)?2:1;
   if(s<DL2_SLOTS) place(l,s,&q->x,&q->y); else { q->x=0; q->y=DL2_ARENA_Y*256; }
-  ax=q->x>>8; ay=(q->y>>8)-DL2_ARENA_Y; q->minx=q->miny=127; q->maxx=q->maxy=-128;
+  ax=q->x>>8; ay=(q->y>>8)-DL2_ARENA_Y; if(d->world) world_place(d,l,s,&q->x,&q->y); q->minx=q->miny=127; q->maxx=q->maxy=-128;
   for(k=0;k<l->nown;k++) if(l->own_slot[k]==s){ int a=l->own_at[k]>>2,b=k+1<l->nown?l->own_at[k+1]>>2:40; 
     for(i=a;i<b&&i<40;i++) for(t=0;t<h;t++){ const u8 *o=&n->oam[i*4]; Dl2Cell *c; u8 raw[64]; int tile; if(o[0]==0||o[0]>=160||q->ncell>=DL2_MAXCELL) continue;
       if(k+1==l->nown&&i*4>=LWR(0xDA09)) continue;                                              /* the last one's end */
@@ -120,7 +126,8 @@ static void put_group(Dl2 *d,const Dl2Latch *l,const GB *n,Dl2View *v,int s){
   if(s<DL2_SLOTS){ q->kind=(u8)kind_of(d,l,s); q->serial=d->serial[s]; q->pic=(u16)(LA(s,0)<<8|LA(s,0x15)); q->vx=L16(s,0x0D); q->vy=L16(s,0x0F); q->facing=LA(s,0x45)>>7; }
   else { q->kind=DL2_K_OTHER; q->serial=0; q->pic=0; q->vx=q->vy=0; q->facing=0; }
   if(s==0){ q->vx=v->kvx; q->vy=v->kvy; } v->ngroup++; }
-static int kirby_state(const Dl2Latch *l){ int full=LA(0,0x57)!=0;
+#include "dl2_ground.c"
+static int kirby_state(const Dl2 *d,const Dl2Latch *l){ int full=d->world?LA(0,0x51)==1||(LA(0,0x51)==3&&LA(0,0x5B)==0xFF):LA(0,0x57)!=0;      /* his form: 1 = something in his mouth; 3 also while he flies as a flame */
   if(LA(0,0x4C)==0) return DL2_KS_DEAD;
   switch(LA(0,0x50)){ case 0: return full?DL2_KS_FULL:DL2_KS_STAND; case 1: return full?DL2_KS_FULL:DL2_KS_WALK; case 4: return DL2_KS_JUMP; case 5: return DL2_KS_FALL; case 6: return DL2_KS_DUCK; case 9: return DL2_KS_POWER; case 0x0A: return DL2_KS_INHALE; case 0x0D: return DL2_KS_EXHALE; }
   return DL2_KS_OTHER; }
@@ -135,15 +142,16 @@ static void build(Dl2 *d,const GB *n,Dl2View *v){
   rx=(s16)(LWR(0xDB51)|LWR(0xDB52)<<8); ry=(s16)(LWR(0xDB53)|LWR(0xDB54)<<8); v->cam_dx=d->moved?rx-d->lcx:0; v->cam_dy=d->moved?ry-d->lcy:0; d->lcx=rx; d->lcy=ry; v->room_x=rx; v->room_y=ry;
   v->room_x0=(s16)(LWR(0xDB45)|LWR(0xDB46)<<8); v->room_y0=(s16)(LWR(0xDB47)|LWR(0xDB48)<<8); v->room_w=(s16)((LWR(0xDB49)|LWR(0xDB4A)<<8)-v->room_x0); v->room_h=(s16)((LWR(0xDB4B)|LWR(0xDB4C)<<8)-v->room_y0);
   v->shake_x=(s16)(s8)(scx-(u8)rx); v->shake_y=(s16)(s8)(scy-(u8)ry);
-  for(i=0;i<256;i++){ u32 a=(n->lcdc&0x10)?(u32)i*16:0x1000u+(u32)((s8)i*16),h=2166136261u; for(x=0;x<16;x++) h=(h^n->vram[(a+x)&0x1FFF])*16777619u;
+  if(!d->world) for(i=0;i<256;i++){ u32 a=(n->lcdc&0x10)?(u32)i*16:0x1000u+(u32)((s8)i*16),h=2166136261u; for(x=0;x<16;x++) h=(h^n->vram[(a+x)&0x1FFF])*16777619u;
     same[i]=!d->fresh&&h==d->tilehash[i]; v->tile_changed[i]=!same[i]; d->tilehash[i]=h; gb_tile(n,a,v->tile[i]); }
   v->bg_dx=scx&7; v->bg_dy=scy&7;
-  for(y=0;y<DL2_ROOM_CH;y++) for(x=0;x<DL2_ROOM_CW;x++){ u8 t=0,s=0,ch; int py=y-DL2_ARENA_Y/8;
+  if(!d->world) for(y=0;y<DL2_ROOM_CH;y++) for(x=0;x<DL2_ROOM_CW;x++){ u8 t=0,s=0,ch; int py=y-DL2_ARENA_Y/8;
     if(py>=0&&v->lcd_on){ t=n->vram[((n->lcdc&8)?0x1C00:0x1800)+(((scy>>3)+py)&31)*32+(((scx>>3)+x)&31)]; s=block_at(n,(((rx+v->shake_x)>>3)+x)>>1,(((ry+v->shake_y)>>3)+py)>>1); }
     ch=d->fresh||t!=d->cell[y][x]||!same[t]; v->cell_changed[y][x]=ch; v->any_cell_changed|=ch; v->cell[y][x]=t; v->solid[y][x]=s; d->cell[y][x]=t; }
   /* Kirby */
-  v->kanim=LA(0,0x50); v->kfacing=LA(0,0x45)>>7; v->kinvincible=LA(0,0x54); v->konground=LA(0,0x4D)&1; v->kwater=0; v->kstate=(u8)kirby_state(l); if(d->hurtt>0&&v->kstate!=DL2_KS_DEAD) v->kstate=DL2_KS_HURT;
-  place(l,0,&v->kx,&v->ky); v->kvx=d->moved?v->kx-d->lkx+v->cam_dx*256:0; v->kvy=d->moved?v->ky-d->lky+v->cam_dy*256:0; v->kwater=block_at(n,((v->kx>>8)+rx)>>4,((v->ky>>8)-DL2_ARENA_Y+ry)>>4)==6; d->lkx=v->kx; d->lky=v->ky; d->moved=1;
+  v->kanim=LA(0,0x50); v->kfacing=LA(0,0x45)>>7; v->kinvincible=LA(0,0x54); v->konground=LA(0,0x4D)&1; v->kwater=0; v->kstate=(u8)kirby_state(d,l); if(d->hurtt>0&&v->kstate!=DL2_KS_DEAD) v->kstate=DL2_KS_HURT;
+  if(d->world){ world_place(d,l,0,&v->kx,&v->ky); v->kvx=d->moved?v->kx-d->lkx:0; v->kvy=d->moved?v->ky-d->lky:0; v->konground=LA(0,0x4D)!=0&&!LA(0,0x0F)&&!LA(0,0x10); v->kwater=d->solid?ground(d,v->kx>>12,v->ky>>12)->water:0; }
+  else { place(l,0,&v->kx,&v->ky); v->kvx=d->moved?v->kx-d->lkx+v->cam_dx*256:0; v->kvy=d->moved?v->ky-d->lky+v->cam_dy*256:0; v->kwater=block_at(n,((v->kx>>8)+rx)>>4,((v->ky>>8)-DL2_ARENA_Y+ry)>>4)==6; } d->lkx=v->kx; d->lky=v->ky; d->moved=1;
   v->kbox_hw=l->h[0x20]*256; v->kbox_hh=l->h[0x21]*256; v->kbox_x=v->kx; v->kbox_y=v->ky;
   /* panel */
   v->friend_=0; { const GB *g=n; v->friend_=S(0xA071); v->health=v->friend_?S(0xA072)*2:S(0xA04C); v->health_max=12; v->lives=S(0xA084); v->boss_bar=W(0xDEDF)&1; v->power=(s8)S(0xA05B);
@@ -153,13 +161,13 @@ static void build(Dl2 *d,const GB *n,Dl2View *v){
   v->power_left=0; v->taken=0; v->cost=0;
   /* sprites: what is drawn first is in front */
   { u8 done[DL2_SLOTS+1]; int ord[DL2_SLOTS+1],no=0; for(i=0;i<=DL2_SLOTS;i++) done[i]=0; for(i=0;i<l->nown;i++) if(!done[l->own_slot[i]]){ done[l->own_slot[i]]=1; ord[no++]=l->own_slot[i]; }
-    v->kshown=done[0]; v->ngroup=0; for(i=no-1;i>=0;i--){ if(d->outside&&(ord[i]==0||ord[i]>=12)&&ord[i]!=DL2_SLOTS) continue; put_group(d,l,n,v,ord[i]); } }
+    v->kshown=done[0]; v->ngroup=0; for(i=no-1;i>=0;i--){ if(d->outside&&(ord[i]==0||ord[i]>=12)&&ord[i]!=DL2_SLOTS) continue; if(d->world&&ord[i]&&ord[i]<12&&offer_page(d,page_of_slot(ord[i]))>=0) continue; put_group(d,l,n,v,ord[i]); } }
   d->fresh=0; }
 int dl2_step(Dl2 *d,u8 buttons,Dl2View *v){
-  GB *g=&d->gb; int i; d->nsfx=d->nmusic=0; d->latched=0; d->evout=0; buttons&=(u8)~(GB_START|GB_SELECT);
+  GB *g=&d->gb; int i; d->nsfx=d->nmusic=0; d->latched=0; d->evout=0; buttons&=(u8)~(d->world?GB_START:GB_START|GB_SELECT); if(d->world) world_before(d);
   if(d->outside){ s32 cx=(s16)(W(0xDB51)|W(0xDB52)<<8),sx=(d->ox>>8)+(s16)(W(0xDB51)|W(0xDB52)<<8),sy=(d->oy>>8)-DL2_ARENA_Y-7+(s16)(W(0xDB53)|W(0xDB54)<<8); buttons=0; if(sx<cx+8) sx=cx+8; if(sx>cx+152) sx=cx+152; if(sy<16) sy=16;
     S(0xA004)=(u8)sx; S(0xA005)=(u8)(sx>>8); S(0xA007)=(u8)sy; S(0xA008)=(u8)(sy>>8); for(i=0x0D;i<=0x12;i++) S(0xA000+i)=0; S(0xA04C)=12; }
-  gb_frame(g,buttons); d->frame++; if(d->reel) d->reel--; if(d->hurtt) d->hurtt--; if(d->hits&&++d->hit_age>2) d->hits=0; if(d->grab) d->grab--;
+  gb_frame(g,buttons); d->frame++; if(d->world) world_after(d); if(d->reel) d->reel--; if(d->hurtt) d->hurtt--; if(d->hits&&++d->hit_age>2) d->hits=0; if(d->grab) d->grab--;
   if(g->vblank_seen){ u64 end; d->latched=0; dl_copy(&d->next,g,sizeof(GB)); end=d->next.cycles+60000; while(d->next.pc!=0x0281&&d->next.cycles<end) gb_step(&d->next); if(d->latched||d->fresh) build(d,&d->next,v); }
   else { v->lcd_on=0; v->any_cell_changed=0; }
   { const Dl2Latch *l=&d->shown; u8 gr=LA(0,0x4D)&1; int gone=1; (void)l;

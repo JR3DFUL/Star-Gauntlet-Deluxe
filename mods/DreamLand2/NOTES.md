@@ -20,7 +20,7 @@ Blows: 0:2588 (BC = its record; +1 low nibble = what a touch costs), 26B6 shots,
 
 ## Kirby
 A04C health of 12, A050 state (0 stands, 1 walks, 4 jumps, 5 falls or swims, 6 ducks, 9 mouth and abilities, A inhales, C loses an ability, D blows out), A054 cannot be hurt, A057 mouth, A084 lives.
-**A05B ability**: FF none, 0 Burning, 1 Stone, 2 Ice, 3 Needle, 4 Spark, 5 Parasol, 6 Cutter. **A051 his form**: from the ability by table 8:6D3B (0 none, 4 Stone, 2 the others), friend + 4 with a friend. **A071 friend**: 0 none, 1 Rick, 2 Kine, 3 Coo; A072 its health of 6.
+**A05B ability**: FF none, 0 Burning, 1 Parasol, 2 Stone, 3 Cutter, 4 Needle, 5 Spark, 6 Ice (told apart by what they do: tools/dl2cut.c, dl2fall.c; an earlier list here had the names mixed up, the numbers were right). **A051 his form**: from the ability by table 8:6D3B (0 none, 4 Parasol, 2 the others), friend + 4 with a friend. **A071 friend**: 0 none, 1 Rick, 2 Kine, 3 Coo; A072 its health of 6.
 How the original gives an ability: 0:3A07 copies A058 (what is swallowed) to A05B and A05A to A05C, A074 = 0; then his pictures come in by 0:1166 (7:7472 works out which). At a stage's start 2:747D takes A051 and A05B, so writing both before 8:40E8 gives it to him from the first picture on (dl2_start_with; all 7, and all 7 with each friend, tried).
 
 ## Start of a fight
@@ -34,3 +34,15 @@ Bosses: Rainbow Drop (9E, 9F), tune, then the way out (A0): about 550 frames. Ki
 - Without the original's Kirby nobody clears bit 2: he stays untouchable for ever. So with a Kirby from outside the core ends the grab at 6153 (pc = 6177) and tells of it as one touch (dl2_hazards, slot 12). Tested by tools/dl2hold.c (every boss brought to the last hit, then left alone) and tools/dl2d7.c.
 - Things change between "can be inhaled" and "cannot" during their life (Kracko, Waiu, Captain Stitch, Master Green: tools/dl2kind.c). In Deluxe the stand-in must be a new one then: opening the inhale receiver of one made shut (F_INHALE with 1) reads a null pointer and ends the game without a report.
 - Captain Stitch can be hit in only a third of the steps, by his own flags.
+
+## The ground under Kirby, and running him in a foreign room (src/dl2_ground.c)
+His program asks for the ground at single points, by a handful of routines in bank 0; point in BC (x) and DE (y): 16EF, 1716 (floor, from above), 17A3, 17C7 (ceiling), 184E, 18D7 (sides), 1646 (what a point is, water in bit 7); 1665, 1687, 16AA, 16CD make the points from his body: FFAE-FFB3 = -7, +6, -7, +6, +13, -13.
+Kinds of blocks: 1 solid, 2 only from above and DOWN drops him through, 3 only from above without that, 4 and 5 floor slopes of 45 degrees (rising to the right, to the left), 6 and 7 slopes of the ceiling, bit 7 water. Carry = there is something. Slopes of the floor are never walls or ceilings.
+0:36DE = he drops through. 0:11D7 = the room's own work (scrolling, objects of the room), left out in a foreign room. 1F:4232 music. 8:73A8 he falls out of the picture. 27D4 hurts him (HL = page of what touched him). 27AD: a touch does nothing while A05D is 1 or 4, or A054 runs.
+A quiet object that can be inhaled: 7:07C4 with id 12, record 3:4015; 3:2588 tests it; 2653 takes its ability. Swallowing gives it by the script 1:777F.
+A051 his form: 0 nothing, 1 something in the mouth, 3 the flight as a flame (Burning on the move), 2 with an ability, 4 Parasol, 5 and on with a friend. A05B the ability: 0 Burning, 1 Parasol, 2 Stone, 3 Cutter, 4 Needle, 5 Spark, 6 Ice, FF none.
+His blow's box: A05D kind (0 breathes in, 1 Burning and Stone, 2 and 3 Parasol, Needle, Spark, 4 only safe, 5 the breath of Ice, FF none), A05E/F x, A060/1 y, FFA2/FFA3 half sizes, A062 points. Shots A5-A7: +39/+3A half sizes, +4C points, +5A kind (star 1, a star of two things 6, Cutter 9). A star has 10 points, one of two things 20, the abilities 2 to 6.
+
+## Deluxe
+Water: 8c238c (land manager, point, layer) answers whether a point is water, from bit 11 of the cell in the room grid (src_mod/dx_ground.c); everything asks it (swimming, water gun, bubbles). A bit written into the grid stays for the next fight in the same room: answer there instead.
+Masks (table at 159f0a0): 1 Kirby, 2 Blue, 3 Green, 4 Yellow, 5 Dedede, 9 Waddle Dee, 13 Bonkers. Faces Mahoroa1 to 4 = the places N, Y, B, G of the health display.
