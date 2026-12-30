@@ -261,7 +261,7 @@ static void inhaling(Ctx *c, Carrier *k, Obj *o) {
 #ifdef BONE_DUMP
     { static int n; if (n < 3 && k->x != 0) { n++; for (int i = 0; i < 920; i += 8) { u64 a = peek(k->e + i); for (int j = 0; j < 400 && a > 0x10000; j += 8) { u64 b = peek(a + j); for (int z = 0; z < 3; z++) { u64 t = z == 0 ? b : z == 1 ? peek(b) : peek(b + 8); u64 w = t > 0x10000 ? peek(t) : 0; if ((u32)w == 0x70657453) { static char x[64]; u64 g; ReadProcessMemory((void *)-1, (void *)t, x, 60, &g); x[60] = 0; api->log("halo: stand-in +%d +%d %d: %s\n", i, j, z, x); } } } } } }
 #endif
-    if (yes ? k->shut && !on : on) { static int n; if (n++ < 60) api->log("star: %d %s %s be inhaled\n", frames_, o->type + 27, yes ? "can" : "cannot"); plain(c, F_INHALE, q, yes, 0); k->shut = !yes; } }
+    if (yes ? k->shut && !on : on) { static int n; if (n++ < 60) api->log("star: %d %s %s be inhaled\n", frames_, o->type + 27, yes ? "can" : "cannot"); if (yes) { lose(c, k); return; } /* never opened again: that stops the game (in all seven runs where it came up). A new stand-in, open from its birth, comes in the next frame */ plain(c, F_INHALE, q, 0, 0); k->shut = 1; } }
 #ifdef DL1
 static int kirby_hits(Obj *o); static int blow_;
 #else
@@ -300,7 +300,7 @@ static void carriers(Ctx *c) {
         if (!k->pull) { u64 cl = contact(k->e), v = peek(peek(k->e + 464)); if (cl && AT(cl, 256, int) == 5) AT(cl, 256, int) = 4; if ((int)(u32)v < (int)(v >> 32) && touch_only(cl)) { int *hp = &AT(AT(k->e, 464, u64), 0, int); static int n; if (n++ < 60) api->log("dl1: %d Kirby's body has touched %s: no blow\n", frames_, o->type + 27); hp[0] = hp[1]; v = peek(peek(k->e + 464)); }
           if ((int)(u32)v < (int)(v >> 32)) { api->log("dl1: %d Kirby's blow takes %d of %d\n", frames_, (int)(v >> 32) - (int)(u32)v, (int)(v >> 32)); blow_ = (int)(v >> 32) - (int)(u32)v; int y = kirby_hits(o); lose(c, k); if (y) k->id = o->id; continue; } }
 #endif
-        inhaling(c, k, o);
+        inhaling(c, k, o); if (!k->made) continue;
         u64 cm = AT(AT(k->e, 224, u64), 16, u64), loc = AT(k->e, 200, u64), mv = AT(k->e, 216, u64); f32 *l = &AT(loc, 32, f32);
         /* once Kirby's inhale has caught it (the receiver then names Kirby's mouth, +80), it is the game's alone: it is only followed */
         { u64 q = peek(k->e + 544); int caught = q && peek(q + 40) == k->e && peek(q + 80); if (caught && !k->pull) { static int n; if (n++ < 200) api->log("star: %d Kirby's inhale has %s, %d %d from him\n", frames_, o->type + 27, m_(o->pos.x - heroes[0].pos.x), m_(o->pos.y - heroes[0].pos.y)); if (has(o->type, "Como.Como")) { own_run(o, "Scn.Step.Chara.Como.Como.Utility", "CreateThreadConstraint(Scn.Step.Chara.Obj)"); own_run(o, "Scn.Step.Chara.Como.Como.Utility", "CutThread(Scn.Step.Chara.Obj)"); } } k->pull = caught; }      /* the spider's thread tears: his own CaptureReceive */

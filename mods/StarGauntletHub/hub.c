@@ -68,10 +68,10 @@ static u64 save_at; static int worn(int p) { return save_at ? PEEK(save_at + WOR
 static void (*new_options[MODS])(void); static int friend_now = -1;
 static int there[MODS], chosen = -2, chosen_mod = -1, loading = -1; static char mods_dir[260];
 static int (*move_file)(const char *, const char *, u32); static int (*set_env)(const char *, const char *);
-typedef struct { int mod, always; void (*repl)(Ctx *, void *); void *user; ImportFn *orig, own; } Gate; static Gate gate[700]; static int gates;
+typedef struct { int mod, always; void (*repl)(Ctx *, void *); void *user; ImportFn *orig, own; } Gate; enum { GATES = 4096 }; static Gate gate[GATES]; static int gates;
 static int active(void) { return chosen_mod; }
 static void through_gate(Ctx *c, void *u) { Gate *g = u; if (g->always || g->mod == active()) g->repl(c, g->user); else (*g->orig)(c); }
-static Gate *new_gate(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { if (gates == 700) return 0; Gate *g = &gate[gates++]; *g = (Gate){loading >= 0 ? loading : active(), addr == STAGE_BEGIN, repl, user, orig, 0}; if (!orig) g->orig = &g->own; return g; }
+static Gate *new_gate(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { if (gates == GATES) { api->log("hub: no place for another hook\n"); return 0; } Gate *g = &gate[gates++]; *g = (Gate){loading >= 0 ? loading : active(), addr == STAGE_BEGIN, repl, user, orig, 0}; if (!orig) g->orig = &g->own; return g; }
 static int hook_for(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { Gate *g = new_gate(addr, repl, user, orig); return g ? api->hook(addr, through_gate, g, g->orig) : 0; }
 static int hook_name_for(const char *name, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { Gate *g = new_gate(0, repl, user, orig); return g ? api->hook_name(name, through_gate, g, g->orig) : 0; }
 static void load_all(void) { static KirbyModApi mine; mine = *api; mine.hook = hook_for; mine.hook_name = hook_name_for;
