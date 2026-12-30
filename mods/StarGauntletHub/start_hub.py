@@ -1,8 +1,10 @@
 """Star Gauntlet: the test hub in Magolor's ship, test starter.
 
-    start_hub.py --boss whispy | yggy | dreamland | deluxe   the boss behind the ship's exit door (default: whispy)
-                          whispy: Whispy Woods from Star Allies      yggy: Yggy Woods from Star Allies
-                          dreamland: Whispy Woods from the Game Boy  deluxe: Deluxe's own Whispy Woods
+    start_hub.py --list                                      all bosses with game, kind and fight type (bosses.json)
+    start_hub.py --boss <id>                                 the boss behind the ship's exit door (default: whispy), for example
+                          whispy, yggy: from Star Allies             deluxe: Deluxe's own Whispy Woods
+                          dreamland (Whispy Woods), poppy, lololo, lalala, kabula, krackojr, kracko, dedede: from the Game Boy;
+                          with -extra behind it (kracko-extra) as in its harder Extra Game
     --friend dee | joe                                       player two is a Star Allies character in the Star Allies fights
     --story                                                  Star Allies' story fight instead of the arena one
     --look sprite | extruded | voxel                         how the pixels of Dream Land are shown (default: voxel)
@@ -13,6 +15,7 @@ Uses the boss mods next to this folder and a copy of the save (build\\userdata_d
 While no test runs, everything has names the game ignores, so the desktop shortcut plays the normal game.
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -27,7 +30,9 @@ import start_door_test as door                               # noqa: E402
 NAMES = os.path.join(MODS, 'Star Gauntlet Names')              # a folder of its own: it has to come first in the alphabet, the first one wins
 FOLDERS = [os.path.join(MODS, m, 'romfs') for m in ('StarAlliesWhispy', 'StarAlliesYggy', 'DreamLand', 'Star Gauntlet Names')]
 FIGHT, FIGHT2 = os.path.join(MODS, 'DreamLand', 'dl1_fight.off'), os.path.join(MOD, 'dl1_fight2.off')
-LOOKS, FRIENDS, BOSSES = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland')
+LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland')      # HUB: BOSS[] in hub.c
+with open(os.path.join(MOD, 'bosses.json'), encoding='utf-8') as f_:
+    BOSSES = {b['id']: b for b in json.load(f_)['bosses']}
 
 MASKS = {'KirbyGreen': 'Kirby \u2605 Dream Land', 'Waddledee': 'Parasol Waddle Dee \u2605 Star Allies', 'CastWaddleDee': 'Parasol Waddle Dee \u2605 Star Allies',
          'Bonkers': 'Knuckle Joe \u2605 Star Allies'}         # the masks that make somebody else of a player: see choose() in hub.c
@@ -79,7 +84,7 @@ def named(b, new):
 
 def names(game, boss):
     """The names in the character select and of the boss, made on this PC from the game's own text files"""
-    title = {'whispy': 'Whispy Woods \u2605 Star Allies', 'yggy': 'Yggy Woods \u2605 Star Allies', 'dreamland': 'Whispy Woods \u2605 Dream Land'}.get(boss)
+    title = '%s \u2605 %s' % (boss['name'], boss['short']) if boss['hub'] != 'deluxe' else None
     new = {'Omen.msbt': MASKS, 'Step.msbt': {'CharaWhispy': title} if title else {}}
     shutil.rmtree(os.path.join(NAMES, 'romfs.off'), ignore_errors=True)
     for p in glob.glob(os.path.join(game, 'msg', 'Ark', '**', '*.msbt'), recursive=True):
@@ -114,11 +119,15 @@ def romfs():
 
 
 def main():
+    if '--list' in sys.argv:
+        for b in BOSSES.values():
+            print('  %-16s %-24s %-36s %-8s %-12s %-7s %s' % (b['id'], b['name'], b['game'], b['kind'], b['fight'], b['variant'], '' if b['playable'] else 'not built yet'))
+        return 0
     story = '--story' in sys.argv
     sys.argv[1:] = [a for a in sys.argv[1:] if a != '--story']
     look, friend = option('--look', LOOKS, 'voxel'), option('--friend', FRIENDS, None)
-    boss = option('--boss', BOSSES, 'whispy')
-    os.environ.update(HUB_MODS=MODS, HUB_BOSS=str(BOSSES.index(boss)), HUB_ROMFS=romfs(), SA_STORY='1' if story else '0', SA_FRIEND=friend or '0', DL1_KIRBY='0', DL1_WORLD='0',
+    boss = BOSSES[option('--boss', [i for i, b in BOSSES.items() if b['playable']], 'whispy')]
+    os.environ.update(HUB_MODS=MODS, HUB_BOSS=str(HUB.index(boss['hub'])), DL1_BOSS=str(boss['dl1'] or 0), DL1_EXTRA=str(boss['dl1_extra']), HUB_ROMFS=romfs(), SA_STORY='1' if story else '0', SA_FRIEND=friend or '0', DL1_KIRBY='0', DL1_WORLD='0',
                       DL1_LOOK=str(LOOKS.index(look)), DL1_ROM=os.path.join(MODS, 'DreamLand', 'dl1.gb'))
     if os.path.isfile(FIGHT):
         shutil.copyfile(FIGHT, FIGHT2)                       # the same code twice: once for each Kirby

@@ -158,7 +158,8 @@ static int pix_solid_begin(void) {
         px_ground = 1; px_api->log("pix: the room's ground is %d by %d blocks, its lowest top at %d %d\n", px_gw, px_gh, fx, fy); }
     for (int k = 0; k < 2; k++) if (px_grid[k]) for (int y = 0; y < px_gh; y++) for (int x = 0; x < px_gw; x++) px_copy10(PX_CELL(px_grid[k], x, y), px_air[k]); return 1; }
 static int px_floor(f32 v) { int i = (int)v; return i - (v < i); }
-static void pix_solid(f32 x0, f32 y0, f32 x1, f32 y1) { if (!px_ground) return; int a = px_floor(x0 + .5f), b = px_floor(x1 + .5f), l = px_floor(y0 + .5f), h = px_floor(y1 + .5f); for (int k = 0; k < 2; k++) if (px_grid[k]) for (int y = l < 0 ? 0 : l; y < h && y < px_gh; y++) for (int x = a < 0 ? 0 : a; x < b && x < px_gw; x++) px_copy10(PX_CELL(px_grid[k], x, y), px_rock[k]); }
+static int px_shelf; static void pix_solid(f32 x0, f32 y0, f32 x1, f32 y1) { if (!px_ground) return; int a = px_floor(x0 + .5f), b = px_floor(x1 + .5f), l = px_floor(y0 + .5f), h = px_floor(y1 + .5f); for (int k = 0; k < 2; k++) if (px_grid[k]) for (int y = l < 0 ? 0 : l; y < h && y < px_gh; y++) for (int x = a < 0 ? 0 : a; x < b && x < px_gw; x++) px_copy10(PX_CELL(px_grid[k], x, y), px_rock[k]), PX_CELL(px_grid[k], x, y)[0] = px_shelf ? 39 : px_rock[k][0]; }
+static void pix_shelf(f32 x0, f32 y0, f32 x1, f32 y1) { px_shelf = 1; pix_solid(x0, y0, x1, y1); px_shelf = 0; }
 static void pix_solid_off(void) { if (px_ground) for (int k = 0; k < 2; k++) if (px_grid[k] && (int)px_peek(px_grid[k]) == px_gw && (int)(px_peek(px_grid[k]) >> 32) == px_gh) for (int y = 0; y < px_gh; y++) for (int x = 0; x < px_gw; x++) px_copy10(PX_CELL(px_grid[k], x, y), px_was[k] + 10 * (y * PX_GW + x)); px_ground = 0; px_grid[0] = px_grid[1] = 0; }
 
 /* ---- drawing: every frame the game puts its models on lists. Wherever Kirby's body is put, the carriers go too */
@@ -217,8 +218,9 @@ static void pix_level(const PixLevel *l) {
     PixLevel own; if (px_want_look >= 0 || px_want_lit >= 0) { own = *l; if (px_want_look >= 0) own.look = px_want_look; if (px_want_lit >= 0) own.lit = px_want_lit; l = &own; }
     static int16_t f[PIX_MAXW * PIX_MAXH]; int W = l->cols * 8, H = l->rows * 8, ready = 0, kind = l->lit != 0; static PixPal pal; if (!px_comp || W > PIX_MAXW || H > PIX_MAXH || W < 8 || H < 8) return; u64 base = px_mix(l->look * 1000 + l->sky + 77 + W * 4096, l->pal, 4 * l->ncol);
     /* parts of 5 x 6 cells; a part is built again when one of its cells, or one beside it, has changed */
+    const int pw = W > 160 ? 48 : 40;      /* a wider picture (it scrolls) in wider parts: there are only 12 */
     for (int j = 0; j < 3; j++) for (int i = 0; i < 4; i++) {
-        int x0 = 40 * i, y0 = 48 * j, w = W - x0 < 40 ? W - x0 : 40, h = H - y0 < 48 ? H - y0 : 48, n = kind * PX_ONE + PX_NFIG + PX_NBIG + 4 * j + i; if (w <= 0 || h <= 0 || !px_make(px_c, n)) continue; PxCarrier *k = &px_car[n];
+        int x0 = pw * i, y0 = 48 * j, w = W - x0 < pw ? W - x0 : pw, h = H - y0 < 48 ? H - y0 : 48, n = kind * PX_ONE + PX_NFIG + PX_NBIG + 4 * j + i; if (w <= 0 || h <= 0 || !px_make(px_c, n)) continue; PxCarrier *k = &px_car[n];
         int ax = x0 - 8 < 0 ? 0 : x0 - 8, bx = x0 + w + 8 > W ? W : x0 + w + 8, ay = y0 - 8 < 0 ? 0 : y0 - 8, by = y0 + h + 8 > H ? H : y0 + h + 8; u64 hash = base + n; for (int y = ay; y < by; y++) hash = px_mix(hash, l->px + y * W + ax, bx - ax); for (int y = ay >> 3; y < by >> 3; y++) hash = px_mix(hash, l->up + y * l->cols + (ax >> 3), (bx - ax) >> 3); hash |= 1;
         PxCopy *p = px_fill(k, hash); if (p) { if (!ready) { px_palette(l->pal, l->ncol, !kind, pal); pix_level_field(f, l->px, l->up, W, H, l->look, l->sky); ready = 1; } PixMesh m = {px_temp, 0, 4096, 0}; pix_level_part(&m, f, l->px, pal, W, H, x0, y0, w, h); px_store(p, &m); }
         px_on[n] = 1; pix_stats.quads += k->copy[k->now].quads; pix_stats.shown++;

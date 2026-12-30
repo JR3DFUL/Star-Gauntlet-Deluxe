@@ -5,13 +5,14 @@
    PLACES. All places are ROOM PIXELS of the original, x to the right, y DOWN, in 1/256 pixel (s32, 8 bits fraction).
    The room (stage 0, room 4) is 160 wide and 384 high; Kirby falls through the upper part, the fight takes place in the
    ARENA = the lowest screen: x 0..159, y 256..383. The ground's surface is y = 368, the tree's trunk begins at x = 112.
-   Picture pixel = room pixel - View.cam_x/cam_y. */
+   Picture pixel = room pixel - View.cam_x/cam_y.
+   THE OTHER BOSSES fight on one fixed picture too. Their places are given as if it lay where Whispy's does: the picture is x 0..159, y 256..383, its ground 368 (Kabula: no ground, the sky scrolls by). */
 #ifndef DL1_INCLUDED
 #define DL1_INCLUDED
 #include "gb.h"
 
-#define DL1_ROOM_CW 20          /* room size in 8x8 cells */
-#define DL1_ROOM_CH 48
+#define DL1_ROOM_CW 21          /* cells of 8x8; the 21st column only shows while the picture scrolls (View.bg_dx) */
+#define DL1_ROOM_CH 49
 #define DL1_ARENA_Y 256         /* room pixels */
 #define DL1_GROUND_Y 368
 #define DL1_TREE_X 112
@@ -70,7 +71,12 @@ enum { DL1_E_KIRBY_HURT=1, DL1_E_BOSS_HURT=2, DL1_E_STAR=4 /* star spat */, DL1_
 
 typedef struct Dl1Hazard {      /* a box that hurts: centre and half size, room pixels 1/256 */
   u8 kind, slot, damage, inhalable;   /* damage in the original's health points (Kirby has 6) */
-  s32 x, y, hw, hh; } Dl1Hazard;
+  s32 x, y, hw, hh;  u8 bursts /* touching Kirby ends it */, hittable /* a shot reaches it */; } Dl1Hazard;
+
+/* all bosses and mid bosses of the game: where the original has them, and what later play lists need to know */
+enum { DL1_WHISPY, DL1_POPPY, DL1_LOLOLO, DL1_LOLALA, DL1_KABULA, DL1_KRACKOJR, DL1_KRACKO, DL1_DEDEDE, DL1_BOSSES };
+typedef struct Dl1Boss { const char *name; u8 mid /* mid boss */, flying /* Kirby flies all the time, no ground */, stage, room, at[4] /* the way in, as in the original's door table: picture's corner in blocks, Kirby's block on it */; u16 prop; u8 bars /* what his bar shows when it is full */, hits /* how many stars he takes */; } Dl1Boss;
+extern const Dl1Boss dl1_bosses[DL1_BOSSES];
 
 typedef struct Dl1View {
   u32 frame; int fight; u32 events;
@@ -79,6 +85,9 @@ typedef struct Dl1View {
   /* sprites, back to front as the hardware would show them */
   int ngroup; Dl1Group group[DL1_MAXGROUP];
   /* background: the whole room. In this fight it never changes after the start: Whispy's face is a sprite group and his tree does not move. cell[y][x] = tile number; tile[n] = its pixels 0-3; shade = bgp[px]. Colour 0 is the sky. */
+  s16 bg_dx;                    /* 0..7: the background begins that many pixels further left */ s16 bg_dy;      /* the same, up */
+  u8 taken;                     /* an outside player: the original has swallowed Kirby (King Dedede) and moves him by itself; his place is kx, ky, kshown = he is seen, cost = what it costs him in this step */
+  u8 kshown, cost;
   u8 cell[DL1_ROOM_CH][DL1_ROOM_CW];
   u8 solid[DL1_ROOM_CH][DL1_ROOM_CW];         /* 0 = air, else the original's collision number of that block (2 = solid ...) */
   u8 cell_changed[DL1_ROOM_CH][DL1_ROOM_CW];  /* 1: number or pixels of this cell differ from the last step (all 1 after a start) */
@@ -119,12 +128,12 @@ typedef struct Dl1 {
   GB ready;                     /* the machine at the start of the fight, made at run time by dl1_start_fight */
   u8 watch[0x2000];
   int ok, door, fight, over, fresh;
-  int dance; u32 frame, ev, tilehash[256];
+  int boss, bar_max, bar_last, bar_still, won_for; int dance; u32 frame, ev, tilehash[256];
   Dl1Latch cur, shown, cur0; s32 lkx, lky; int moved;
   u16 serial[16], rec[16], rec0[16]; u8 newobj[16]; int latched; u32 evout;
   int nsfx, nmusic; u8 sfx[4], music[4]; u8 last_health, last_boss, last_ground, last_mouth, last_inh;
   u8 cell[DL1_ROOM_CH][DL1_ROOM_CW]; Dl1View *v;
-  int outside; s32 ox, oy; int hits; u8 take[16];
+  int outside; s32 ox, oy; int hits, hit_at; u8 take[16];
   int world; s32 orgx, orgy; Dl1Solid solid; void *suser; int drop, stand, put, idle; s32 dropy, lastx; int hurt, hurt_right; Dl1GCache gc[64]; Dl1Offer of[DL1_MAXOFFER];
 } Dl1;
 
@@ -132,6 +141,8 @@ typedef struct Dl1 {
    led to the door of Whispy's room. rom = the user's own file (262144 bytes, CRC32 40f25740), must stay in memory.
    Takes about 0.12 s (it runs 220 frames without giving pictures). Returns 1, or 0 if this ROM is not the known one. */
 int  dl1_start_fight(Dl1 *d, const u8 *rom, u32 size);
+/* the same for any boss, DL1_WHISPY... ; extra = 1: as in the original's harder Extra Game (its own switch, Up + A + Select at the title) */
+int  dl1_start_boss(Dl1 *d, const u8 *rom, u32 size, int boss, int extra);
 /* one frame. buttons = GB_* bits. Returns v->fight. The View is the picture the Game Boy is ABOUT to show, i.e. no added delay. */
 int  dl1_step(Dl1 *d, u8 buttons, Dl1View *v);
 /* sound: 800 stereo samples (48000 Hz) for every dl1_step; see gb_audio */
@@ -148,6 +159,7 @@ void dl1_outside(Dl1 *d, int on, s32 x, s32 y);
    NOTE: the original has no pause after a hit: a second star counts even while he reels. So call this ONCE per blow, not in every
    frame a weapon touches him; View.boss_reeling tells when his hurt face is on, if the caller wants a pause of its own. */
 int  dl1_hit_boss(Dl1 *d, int power);
+int  dl1_hit_slot(Dl1 *d, int slot, int power);                       /* the same for one of two bosses (Lololo, Lalala): the slot of his box */
 /* the boxes that hurt right now (Whispy himself, apples, gusts). Returns how many. */
 int  dl1_hazards(const Dl1 *d, Dl1Hazard *h, int max);
 /* takes an object away as the original does when Kirby's shot or his mouth gets it. how: 0 = just gone, 1 = bursts (the original's own hit record, with points). Done inside the next dl1_step. Returns 1 if it was there. */

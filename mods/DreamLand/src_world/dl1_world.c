@@ -20,9 +20,12 @@ static int own_(int i) { (void)i; return 0; }      /* no player of Star Allies h
 
 /* ---- the original */
 #define DL_X0 0
-#define DL_BAR 100      /* Whispy's health in W's points for each of the original's 6 bars */
+#define DL_BAR 100      /* a boss' health in W's points for each of the original's bars */
+static int dl_boss;      /* DL1_WHISPY ... which of the game's bosses */
+#define THE dl1_bosses[dl_boss]
 enum { LOOKS = 3 };
 static Dl1 dl; static Dl1View dv; static Dl1Hazard dl_haz[16]; static int dl_nhaz, dl_ok, dl_kirby, dl_look = 2, dl_on; static f32 dl_left; static f32 dl_part;      /* dl_part = share of the next bar that small hits have collected, 0..1 */
+static u8 dl_bursts[16], dl_hittable[16]; static int dl_boss_at;      /* by slot: a touch ends it, a blow reaches it; the first boss' slot */
 static struct { int hold; f32 x, y; } dl_held[16];      /* an apple that Deluxe's inhale has: where it is */
 static f32 rx(s32 x) { return dl_left + (f32)x / 4096.f; } static f32 ry(s32 y) { return W.ground + ((f32)(DL1_GROUND_Y * 256) - (f32)y) / 4096.f; }      /* room 1/256 pixel -> world */
 static s32 to_x(f32 x) { return (s32)((x - dl_left) * 4096.f); } static s32 to_y(f32 y) { return (s32)(DL1_GROUND_Y * 256 - (y - W.ground) * 4096.f); }
@@ -36,8 +39,19 @@ static void dl_move(int s, s32 x, s32 y) {
 /* one box of an object, enlarged by the original Kirby's own half box: his middle inside it = touched, exactly the original's test */
 static void box_of(Obj *o, const Dl1Hazard *h) { Branch *q = &o->atk[0]; f32 w = (f32)(h->hw + dv.kbox_hw) / 4096.f, t = (f32)(h->hh + dv.kbox_hh) / 4096.f, dx = rx(h->x) - o->pos.x, dy = ry(h->y) - o->pos.y; q->is_hit = 0; q->n = 1; q->active = 1; q->power = h->damage; q->box[0].lo = (V3){dx - w, dy - t, 0}; q->box[0].hi = (V3){dx + w, dy + t, 0}; }
 static void dl_health(void) { Obj *o = obj_of(0); f32 v = (f32)dv.boss_health - (dv.boss_health > 0 ? dl_part : 0); o->hp = (int)(v * DL_BAR + .5f); if (dv.fight < DL1_F_WON && o->hp < 1) o->hp = 1; if (dv.fight >= DL1_F_WON) o->hp = 0; }
+/* the View -> pool_o, for every boss but Whispy: whatever has a box that hurts, by what its kind in the original can do ("Apple" = can be inhaled, "Gust" = can only be hit, "Shot" = neither, "Partner" = the second of two bosses) */
+static void things_(void) {
+    Obj *b = obj_of(0); dl_nhaz = dl1_hazards(&dl, dl_haz, 16); static u8 seen[16]; for (int i = 0; i < 16; i++) seen[i] = 0; b->atk[0].active = 0; int first = 0;
+    for (int i = 0; i < dl_nhaz; i++) if (dl_haz[i].kind == DL1_K_BOSS && (!first || dl_haz[i].slot == dl_boss_at)) first = dl_haz[i].slot; if (first) dl_boss_at = first;
+    for (int i = 0; i < dl_nhaz; i++) { const Dl1Hazard *h = &dl_haz[i]; int s = h->slot, boss = h->kind == DL1_K_BOSS; if (s < 1 || s > 12 || h->kind == DL1_K_STAR || h->kind == DL1_K_AIR || h->kind == DL1_K_COPY) continue; if (s == first) { b->pos = (V3){rx(h->x), ry(h->y), 0}; box_of(b, h); continue; }
+        Obj *o = obj_of(s); int id = 0x100000 | dl.serial[s] << 4 | s; seen[s] = 1; const char *t = boss ? "KirbyDreamLand1.Original...Partner" : h->inhalable ? "KirbyDreamLand1.Original...Apple" : h->hittable ? "KirbyDreamLand1.Original...Gust" : "KirbyDreamLand1.Original...Shot"; dl_bursts[s] = h->bursts; dl_hittable[s] = h->hittable;
+        if (!o->live || o->id != id || !s_eq(o->type, t)) { m_set(o, 0, sizeof *o); o->live = 1; o->id = id; o->hp = o->hp_max = 1; o->body_attacks = o->body_hits = 1; o->visible = 1; o->scale = o->scale_base = o->scale_model = o->scale_state = 1; o->radius = .375f; dl_held[s].hold = 0; cp(o->type, t, 96); }
+        V3 p = {rx(h->x), ry(h->y), 0}; o->age++; if (!dl_held[s].hold) { o->vel = o->age > 1 ? (V3){p.x - o->pos.x, p.y - o->pos.y, 0} : (V3){0}; o->pos = p; } o->vac_res = h->inhalable ? 0 : 2; box_of(o, h); }
+    for (int s = 1; s <= 12; s++) if (!seen[s] && pool_o[s].live) pool_o[s].live = 0, dl_held[s].hold = 0;
+    dl_health(); }
 /* the View -> pool_o */
 static void dl_objects(void) {
+    if (dl_boss) { things_(); return; }
     Obj *b = obj_of(0); dl_nhaz = dl1_hazards(&dl, dl_haz, 16); static u8 seen[16]; for (int i = 0; i < 16; i++) seen[i] = 0; b->atk[0].active = 0;
     for (int i = 0; i < dv.ngroup; i++) { const Dl1Group *g = &dv.group[i]; int s = g->slot; if (s < 1 || s > 12 || (g->kind != DL1_K_APPLE && g->kind != DL1_K_GUST)) continue; Obj *o = obj_of(s); int id = 0x100000 | g->serial << 4 | s; seen[s] = 1;
         if (!o->live || o->id != id) { m_set(o, 0, sizeof *o); o->live = 1; o->id = id; o->hp = o->hp_max = 1; o->body_attacks = o->body_hits = 1; o->visible = 1; o->scale = o->scale_base = o->scale_model = o->scale_state = 1; o->radius = .375f; o->vac_res = 2; dl_held[s].hold = 0; cp(o->type, g->kind == DL1_K_APPLE ? "KirbyDreamLand1.Original...Apple" : "KirbyDreamLand1.Original...Gust", 96); }
@@ -48,7 +62,7 @@ static void dl_objects(void) {
 /* the world of the fight begins anew; the machine itself has been brought to the start of the fight long before (dl1_start_fight, once) */
 void sa_reset(void) { for (int i = 0; i < 96; i++) pool_o[i].live = 0; for (int i = 0; i < 16; i++) dl_held[i].hold = 0; m_set(&W, 0, sizeof W); dl_on = 0; dl_part = 0; }
 static Obj *dl_begin(V3 home) {
-    if (!dl_ok || !dl1_retry(&dl)) return 0; m_set(&dv, 0, sizeof dv); dl1_outside(&dl, !dl_kirby, 40 * 256, DL1_GROUND_Y * 256); dl_on = 1; dl_part = 0; Obj *b = obj_of(0); m_set(b, 0, sizeof *b); b->live = 1; b->id = 1; b->hp = 1; b->hp_max = b->hp_full = 6 * DL_BAR; b->pos = home; b->visible = 1; b->body_attacks = 1; cp(b->type, "KirbyDreamLand1.Original...Whispy", 96); return b; }
+    if (!dl_ok || !dl1_retry(&dl)) return 0; m_set(&dv, 0, sizeof dv); dl1_outside(&dl, !dl_kirby, 40 * 256, DL1_GROUND_Y * 256); dl_on = 1; dl_part = 0; Obj *b = obj_of(0); m_set(b, 0, sizeof *b); b->live = 1; b->id = 1; b->hp = 1; b->hp_max = b->hp_full = THE.bars * DL_BAR; dl_boss_at = 0; b->pos = home; b->visible = 1; b->body_attacks = 1; cp(b->type, dl_boss ? "KirbyDreamLand1.Original...Boss" : "KirbyDreamLand1.Original...Whispy", 96); return b; }
 static s16 dl_pcm[2 * 1024]; static u32 dl_events; static int dl_buttons;
 void sa_frame(void) {      /* one step of the original; the buttons are only heard when the original Kirby plays */
     W.frame++; W.nev = 0; for (int s = 1; s <= 12; s++) if (dl_held[s].hold && pool_o[s].live) dl_move(s, to_x(dl_held[s].x), to_y(dl_held[s].y));

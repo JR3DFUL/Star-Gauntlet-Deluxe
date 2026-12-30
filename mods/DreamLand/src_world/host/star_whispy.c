@@ -187,7 +187,8 @@ static u64 enemies(void) { return AT(AT(the_boss, 0, u64), 400, u64); }
 static int alive(Carrier *k) { u64 m = enemies(); int n = AT(m, 424, int); for (int i = 0; i < n && i < 20; i++) if (AT(m, 432 + 8 * i, u64) == k->e) return AT(k->e, 24, u32) == k->oid && !AT(k->e, 72, u8); return 0; }
 static void lose(Ctx *c, Carrier *k) { if (k->e && alive(k)) call(c, F_KILL, 1, (u64[]){k->e}); k->id = 0; k->e = 0; k->pull = k->off = k->made = k->shut = k->eaten = k->struck = 0; }
 #ifdef DL1
-static int carried(Obj *o) { return o != whispy && (has(o->type, "Apple") || has(o->type, "Gust")); }      /* both can be hit in the original (their type, bit 0); only the apple can be inhaled */
+static int partner_wait;
+static int carried(Obj *o) { return o != whispy && (has(o->type, "Apple") || has(o->type, "Gust") || (has(o->type, "Partner") && frames_ >= partner_wait)); }      /* both can be hit in the original (their type, bit 0); only the apple can be inhaled */
 #else
 static int carried(Obj *o) { return o != whispy && (has(o->type, "AirBall") || has(o->type, ".Apple") || (has(o->type, "BurstFruit") && !has(o->type, "Vine") && !has(o->type, "RestFire")) || has(o->type, "Waddledee") || has(o->type, "StickEnemy") || has(o->type, "Como.Como") || has(o->type, "DropStar")); }
 #endif
@@ -257,7 +258,7 @@ static void inhaling(Ctx *c, Carrier *k, Obj *o) {
 #endif
     if (yes ? k->shut && !on : on) { static int n; if (n++ < 60) api->log("star: %d %s %s be inhaled\n", frames_, o->type + 27, yes ? "can" : "cannot"); plain(c, F_INHALE, q, yes, 0); k->shut = !yes; } }
 #ifdef DL1
-static int kirby_hits(Obj *o);
+static int kirby_hits(Obj *o); static int blow_;
 #else
 /* Kirby's blow has destroyed a stand-in: who struck (the nearest of the game's own players), with what (fire as for Whispy), from his middle. The blow itself is an ability's plain one (sa_hit). What no attack can reach
    in Star Allies (his air balls have no body to hit, the stars only one for the cook's pot: areas()) is not touched by it either, and gets a new stand-in */
@@ -291,7 +292,7 @@ static void carriers(Ctx *c) {
 #ifdef DL1
         /* Kirby's blows (from the newer Star Allies fight): the thrown cutter that stands in is a weapon (5 in its contact object, 0xd06a10), which his attacks pass; the game's enemies have 4 (0xc16818).
            Its health is at +464 {now, most}: any blow destroys an apple or a puff, as the original's star does */
-        if (!k->pull) { u64 cl = contact(k->e), v = peek(peek(k->e + 464)); if (cl && AT(cl, 256, int) == 5) AT(cl, 256, int) = 4; if ((int)(u32)v < (int)(v >> 32)) { api->log("dl1: %d Kirby's blow takes %d of %d\n", frames_, (int)(v >> 32) - (int)(u32)v, (int)(v >> 32)); int y = kirby_hits(o); lose(c, k); if (y) k->id = o->id; continue; } }
+        if (!k->pull) { u64 cl = contact(k->e), v = peek(peek(k->e + 464)); if (cl && AT(cl, 256, int) == 5) AT(cl, 256, int) = 4; if ((int)(u32)v < (int)(v >> 32)) { api->log("dl1: %d Kirby's blow takes %d of %d\n", frames_, (int)(v >> 32) - (int)(u32)v, (int)(v >> 32)); blow_ = (int)(v >> 32) - (int)(u32)v; int y = kirby_hits(o); lose(c, k); if (y) k->id = o->id; continue; } }
 #endif
         inhaling(c, k, o);
         u64 cm = AT(AT(k->e, 224, u64), 16, u64), loc = AT(k->e, 200, u64), mv = AT(k->e, 216, u64); f32 *l = &AT(loc, 32, f32);

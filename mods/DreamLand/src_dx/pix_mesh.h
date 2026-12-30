@@ -9,7 +9,7 @@
 typedef struct { uint16_t p[4]; uint32_t n; int8_t t[4], b[4]; uint16_t uv[2]; } PixVert;      /* 24 bytes, as tools/dx_carrier.py lays it out */
 typedef struct { PixVert *v; int n, cap, lost; } PixMesh;                                          /* n = quads (4 vertices each); lost = quads that found no room */
 enum { PIX_SPRITE, PIX_EXTRUDED, PIX_VOXEL };
-#define PIX_MAXW 160
+#define PIX_MAXW 168
 #define PIX_MAXH 144
 
 static float pm_sqrt(float v) { return v <= 0 ? 0 : _mm_cvtss_f32(_mm_sqrt_ss(_mm_set_ss(v))); }
@@ -28,7 +28,7 @@ static void pm_quad(PixMesh *m, int side, uint16_t col, const int c[4][3]) {
     for (int i = 0; i < 4; i++) { PixVert q; for (int k = 0; k < 3; k++) q.p[k] = pm_half(c[i][k]); q.p[3] = 0x3c00; q.n = PM_SIDE[side].n; for (int k = 0; k < 4; k++) q.t[k] = PM_SIDE[side].t[k], q.b[k] = PM_SIDE[side].b[k]; q.uv[0] = u; q.uv[1] = w; v[i] = q; }
 }
 /* what is built: colour number and how far each pixel stands out to the front and the back, in half pixels */
-typedef struct { const uint8_t *c; const int16_t *f, *b; int w, h; const uint8_t *dim; } PixField;      /* dim: how dark the front of each pixel is, 0 = its own colour; or none */
+typedef struct { const uint8_t *c; const int16_t *f, *b; int w, h; } PixField;      /* the front always has the picture's own colours: a figure is as deep as a ball, but not shaded like one */
 /* the colours: pal[d][n] = colour n made darker by step d (pix_shades). Light comes from the upper left in front: what faces the viewer keeps its colour */
 #define PIX_DIMS 12
 typedef uint16_t PixPal[PIX_DIMS][256];
@@ -46,14 +46,14 @@ static void pm_build(PixMesh *m, const PixField *s, const PixPal pal, int x0, in
     for (int side = 0; side <= (backs != 0); side++) {
         const int16_t *d = side ? s->b : s->f; for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) done[y - y0][x - x0] = 0;
         for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
-            int i = y * s->w + x, c = s->c[i], z = d[i], q = s->dim && !side ? s->dim[i] : 0; if (!c || done[y - y0][x - x0]) continue; int w = 1, h = 1;
-#define PM_SAME(X, Y) (s->c[(Y) * s->w + (X)] == c && d[(Y) * s->w + (X)] == z && (!s->dim || side || s->dim[(Y) * s->w + (X)] == q) && !done[(Y) - y0][(X) - x0])
+            int i = y * s->w + x, c = s->c[i], z = d[i]; if (!c || done[y - y0][x - x0]) continue; int w = 1, h = 1;
+#define PM_SAME(X, Y) (s->c[(Y) * s->w + (X)] == c && d[(Y) * s->w + (X)] == z && !done[(Y) - y0][(X) - x0])
             while (x + w < x1 && PM_SAME(x + w, y)) w++;
             for (; y + h < y1; h++) { int k = 0; while (k < w && PM_SAME(x + k, y + h)) k++; if (k < w) break; }
 #undef PM_SAME
             for (int b = 0; b < h; b++) for (int a = 0; a < w; a++) done[y - y0 + b][x - x0 + a] = 1;
             int l = ox + 2 * x, r = l + 2 * w, t = oy - 2 * y, u = t - 2 * h, zz = side ? -z : z;
-            if (!side) pm_quad(m, 0, pal[q][c], (const int[4][3]){{l, u, zz}, {r, u, zz}, {r, t, zz}, {l, t, zz}}); else pm_quad(m, 1, pal[q][c], (const int[4][3]){{r, u, zz}, {l, u, zz}, {l, t, zz}, {r, t, zz}});
+            if (!side) pm_quad(m, 0, pal[0][c], (const int[4][3]){{l, u, zz}, {r, u, zz}, {r, t, zz}, {l, t, zz}}); else pm_quad(m, 1, pal[0][c], (const int[4][3]){{r, u, zz}, {l, u, zz}, {l, t, zz}, {r, t, zz}});
         }
     }
     /* walls: along a column for left and right, along a row for up and down; runs of the same colour and height are one face */
@@ -84,19 +84,11 @@ static void pm_distance(const uint8_t *c, int w, int h, int *d2) {
         for (int k = 1; k * k < best; k++) { int a = x - k < 0 ? 0 : col[y][x - k], b = x + k >= w ? 0 : col[y][x + k]; if (b < a) a = b; a = a * a + k * k; if (a < best) best = a; }
         d2[y * w + x] = best; }
 }
-/* how dark the rounded front is at each pixel: by the way it faces (z2 = squared depth, smooth) */
-static void pm_slopes(uint8_t *dim, const float *z2, const uint8_t *c, int w, int h) {
-    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = y * w + x; dim[i] = 0; if (!c[i]) continue;
-#define PM_Z2(X, Y) ((X) < 0 || (Y) < 0 || (X) >= w || (Y) >= h ? 0 : z2[(Y) * w + (X)])
-        float gx = (PM_Z2(x - 1, y) - PM_Z2(x + 1, y)) * .25f, gy = (PM_Z2(x, y + 1) - PM_Z2(x, y - 1)) * .25f, gz = pm_sqrt(z2[i]) + .5f;      /* the ball's own radius: (gx, gy, gz) */
-#undef PM_Z2
-        float l = (-.35f * gx + .5f * gy + .79f * gz) / pm_sqrt(gx * gx + gy * gy + gz * gz); int d = (int)((.79f - l) * 9 + .5f); dim[i] = (uint8_t)(d < 0 ? 0 : d > 7 ? 7 : d); }
-}
 /* backs = 0: without the faces that look away from the viewer (half the work; they are only seen when the figure is turned).
    a figure: x from the middle, y up from the bottom edge. thick = the slab's depth in pixels (extruded).
    Voxels: every pixel is as deep as the largest ball, of all balls that just fit into the outline, is there: a disc becomes a ball, an arm a round arm */
 static void pix_figure(PixMesh *m, const uint8_t *c, int w, int h, const PixPal pal, int look, int thick, int backs) {
-    static int16_t f[PIX_MAXH * PIX_MAXW]; static int d2[PIX_MAXH * PIX_MAXW]; static float r[PIX_MAXH * PIX_MAXW], z2[PIX_MAXH * PIX_MAXW]; static uint8_t dim[PIX_MAXH * PIX_MAXW]; int n = w * h; if (w < 1 || h < 1 || w > PIX_MAXW || h > PIX_MAXH) return; PixField s = {c, f, f, w, h, 0};
+    static int16_t f[PIX_MAXH * PIX_MAXW]; static int d2[PIX_MAXH * PIX_MAXW]; static float r[PIX_MAXH * PIX_MAXW], z2[PIX_MAXH * PIX_MAXW]; int n = w * h; if (w < 1 || h < 1 || w > PIX_MAXW || h > PIX_MAXH) return; PixField s = {c, f, f, w, h};
     if (look != PIX_VOXEL) { for (int i = 0; i < n; i++) f[i] = (int16_t)(look == PIX_SPRITE ? 0 : thick); pm_build(m, &s, pal, 0, 0, w, h, -w, 2 * h, backs && look != PIX_SPRITE); return; }
     pm_distance(c, w, h, d2); for (int i = 0; i < n; i++) r[i] = pm_sqrt((float)d2[i]) - .5f, z2[i] = 0;
     for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
@@ -105,7 +97,7 @@ static void pix_figure(PixMesh *m, const uint8_t *c, int w, int h, const PixPal 
         if (inside) continue; int k = (int)R + 1;
         for (int b = -k; b <= k; b++) for (int a = -k; a <= k; a++) { if (!pm_solid(&s, x + a, y + b)) continue; float v = R * R - (float)(a * a + b * b); if (v > z2[i + b * w + a]) z2[i + b * w + a] = v; } }
     for (int i = 0; i < n; i++) f[i] = (int16_t)(2 * (int)(pm_sqrt(z2[i]) + .001f) + 1);
-    pm_slopes(dim, z2, c, w, h); s.dim = dim; pm_build(m, &s, pal, 0, 0, w, h, -w, 2 * h, backs);
+    pm_build(m, &s, pal, 0, 0, w, h, -w, 2 * h, backs);
 }
 /* a level: W x H pixels, one height (in pixels) per 8x8 cell; pixels of colour `sky` stay on the wall behind, the rest stands out: with sharp edges, or rounded towards the sky (voxels).
    pix_level_field fills the heights once for the whole picture, pix_level_part builds a piece of it; 0, 0 = the piece's top left corner */
@@ -118,6 +110,6 @@ static void pix_level_field(int16_t *f, const uint8_t *c, const uint8_t *up, int
         float d = pm_sqrt((float)d2[i]) - .5f; int ex = x < W - 1 - x ? x : W - 1 - x, ey = y < H - 1 - y ? y : H - 1 - y, e = ex < ey ? ex : ey; if (d >= e + .5f) d = (float)u; float g = 1 - d / u; f[i] = (int16_t)(d >= u ? 2 * u : 2 * (int)(u * pm_sqrt(1 - g * g) + .5f)); if (f[i] < 2) f[i] = 2; }
 }
 static void pix_level_part(PixMesh *m, const int16_t *f, const uint8_t *c, const PixPal pal, int W, int H, int x0, int y0, int w, int h) {
-    static int16_t none[PIX_MAXH * PIX_MAXW]; PixField s = {c, f, none, W, H, 0}; pm_build(m, &s, pal, x0, y0, x0 + w, y0 + h, -2 * x0, 2 * y0, 0);
+    static int16_t none[PIX_MAXH * PIX_MAXW]; PixField s = {c, f, none, W, H}; pm_build(m, &s, pal, x0, y0, x0 + w, y0 + h, -2 * x0, 2 * y0, 0);
 }
 #endif

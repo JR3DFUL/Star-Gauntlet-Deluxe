@@ -33,7 +33,7 @@ typedef struct {
 } PixThing;
 
 typedef struct {
-    const u8 *px;                      /* cols*8 x rows*8 pixels, top row first (at most 160 x 144) */
+    const u8 *px;                      /* cols*8 x rows*8 pixels, top row first (at most 168 x 144) */
     const u8 *up;                      /* cols x rows: how many pixels a cell stands out towards the camera (0 = lies on the wall) */
     int cols, rows;
     const u32 *pal; int ncol; int sky; /* pixels of colour number `sky` always stay on the wall; -1 = no such colour */
@@ -68,6 +68,8 @@ static void pix_boss_still(int on);                    /* he starts no attack an
 static void pix_boss_put(int on, PixV3 at);            /* where his body is for touches and blows: far away = Kirby can walk through his place */
 /* the ground for the game's Kirby. begin takes everything solid out of the room (0 = not possible now, ask again next frame), then every box is solid; corners are rounded to whole blocks. Once is enough, not every frame */
 static int pix_solid_begin(void); static void pix_solid(f32 x0, f32 y0, f32 x1, f32 y1); static void pix_solid_off(void);
+/* the same, but one can jump up through it and drop through it with Down (shape 39 of Deluxe's own) */
+static void pix_shelf(f32 x0, f32 y0, f32 x1, f32 y1);
 
 /* player 1 (the game's Kirby) */
 static u64 pix_hero(void);                             /* 0 = none */

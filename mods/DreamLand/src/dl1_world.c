@@ -134,7 +134,7 @@ static void world_after(Dl1 *d){ GB *g=&d->gb; int i; for(i=0;i<DL1_MAXOFFER;i++
     if(o->state==2&&o->told<9) o->told++;
     if(!o->seen&&o->state!=1){ if(s) W(0xD160+s)=0; o->used=0; o->slot=0; } o->seen=0; } }
 int dl1_start_world(Dl1 *d,const u8 *rom,u32 size){
-  GB *g=&d->gb; int i; if(!boot(d,rom,size)) return 0;
+  GB *g=&d->gb; int i; if(!boot(d,rom,size,0)) return 0;
   for(i=0;i<30;i++) gb_frame(g,0);                                                    /* the stage's first screen: no enemy on it */
   if(!loop_head(g)) return 0;
   for(i=1;i<16;i++) W(0xD160+i)=0;

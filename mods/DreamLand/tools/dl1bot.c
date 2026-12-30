@@ -9,7 +9,7 @@
 static Dl1 d; static Dl1View v; static u8 rom[262144]; static u8 img[128][160];
 static long cmp_px, cmp_bad, cmp_frames, cmp_badframes; static int bad_ex;
 static void render(void){ int x,y,g,c,i; static u8 hasbg[128][160],ok10[128][40]; static int fr[128][160];
-  for(y=0;y<128;y++) for(x=0;x<160;x++){ int rx=x+(v.cam_x>>8),ry=y+(v.cam_y>>8); u8 p=0; if(rx>=0&&rx<160&&ry>=0&&ry<384) p=v.tile[v.cell[ry>>3][rx>>3]][(ry&7)*8+(rx&7)]; img[y][x]=v.bgp[p]; hasbg[y][x]=p; fr[y][x]=1<<30; }
+  for(y=0;y<128;y++) for(x=0;x<160;x++){ int rx=x+(v.cam_x>>8),ry=y+(v.cam_y>>8); u8 p=0; if(rx>=0&&rx<160&&ry>=0&&ry<384){ int bx=rx+v.bg_dx,by=ry+v.bg_dy; p=v.tile[v.cell[by>>3][bx>>3]][(by&7)*8+(bx&7)]; } img[y][x]=v.bgp[p]; hasbg[y][x]=p; fr[y][x]=1<<30; }
   { int cnt[128]; static u8 seen[40],top[40]; memset(seen,0,40); memset(ok10,0,sizeof ok10); memset(cnt,0,sizeof cnt);    /* the hardware shows the first 10 sprites of a line only */
     for(g=0;g<v.ngroup;g++) for(c=0;c<v.group[g].ncell;c++){ Dl1Cell*q=&v.group[g].cell[c]; int sy=(v.group[g].y>>8)-(v.cam_y>>8)+q->dy; if(!seen[q->oam]||sy+16<top[q->oam]){ seen[q->oam]=1; top[q->oam]=(u8)(sy+16); } }
     for(i=0;i<40;i++) if(seen[i]) for(y=0;y<128;y++) if(y+16>=top[i]&&y+16<top[i]+16&&cnt[y]<10){ cnt[y]++; ok10[y][i]=1; } }
@@ -88,7 +88,10 @@ static int stage(void){ FILE*o=fopen("C:/Games/DreamLand1/work/greens.txt","w");
   { static const char kc[]="ABSTRLUD"; int j; fprintf(o,"%d ",run); for(j=0;j<8;j++) if(lb>>j&1) fputc(kc[j],o); fprintf(o,"%s\nregs\n",lb?"":"-"); } fclose(o); return 0; }
 int main(int c,char**a){ FILE*f=fopen("C:/Games/DreamLand1/rom/dl1.gb","rb"); int i,win=c>1&&!strcmp(a[1],"win"),ran=c>1&&!strcmp(a[1],"random"),vb=c>2&&!strcmp(a[c-1],"-v"),last=-1,n=6000; u32 h=0; u8 b=0; u32 evs=0; static u8 aud[4096*4]; u32 ah=0;
   if(!f) return 1; fread(rom,1,sizeof rom,f); fclose(f); if(ran&&c>2){ rng=atoi(a[2]); n=3000; }
-  if(!dl1_start_fight(&d,rom,sizeof rom)){ printf("no start\n"); return 1; }
+  { int bs=getenv("BOSS")?atoi(getenv("BOSS")):0; clock_t t=clock(); if(!dl1_start_boss(&d,rom,sizeof rom,bs,getenv("EXTRA")!=0)){ printf("no start\n"); return 1; } printf("%s%s: started in %ld ms, room %d\n",dl1_bosses[bs].name,d.gb.wram[0x1039]?" (Extra)":"",(long)(clock()-t),d.gb.wram[0x103E]); }
+  if(c>1&&!strcmp(a[1],"beat")){ int k,won=0,max=0; u32 kinds=0; for(i=0;i<9000&&v.fight<DL1_F_WON_OVER;i++){ GB*g=&d.gb; if(!won) W(0xD086)=6; if(v.fight==DL1_F_RUN&&i%90==0) dl1_hit_boss(&d,1); if(!(i&7)) b=(u8)(rnd()&(rnd()|0x33)&~(GB_START|GB_SELECT)); if(won) b=0; step(b);
+      if(d.gb.locked){ printf("locked at %d\n",i); break; } for(k=0;k<v.ngroup;k++) kinds|=1u<<v.group[k].kind; if(v.ngroup>max) max=v.ngroup; if(v.fight!=last){ last=v.fight; printf("  %5d fight %d bar %d of %d Kirby %d at %d,%d groups %d room %d\n",i,last,v.boss_health,v.boss_health_max,v.health,v.kx>>8,v.ky>>8,v.ngroup,W(0xD03E)); if(last==DL1_F_WON) won=i; } }
+    printf("  end %d after %d frames of ending, kinds %x, most groups %d; background changed in %ld steps; %ld frames, %ld differ, %ld of %ld pixels\n",i,won?i-won:0,kinds,max,chg,cmp_frames,cmp_badframes,cmp_bad,cmp_px); return 0; }
   if(c>1&&!strcmp(a[1],"outside")){ outside(); outside_end(); return 0; }
   if(c>1&&!strcmp(a[1],"hammer")){ GB*g=&d.gb; int ok=0,last=0,gap=9999,ev=0; for(i=0;i<3000&&v.fight<DL1_F_WON;i++){ int k,b0=v.boss_health; if(dl1_hit_boss(&d,1)) ok++; dl1_outside(&d,1,30*256,368*256); step(0); if(v.boss_health==6&&i<3||(ok&&i<75)){ int q; if(getenv("HV")){ printf("%d slot %d:",i,boss_slot(&d.gb)); for(q=1;q<4;q++) printf(" [act %02x fl %02x st %02x hit %02x pr %02x%02x hp %d rec %04x]",W(0xD160+q),W(0xD190+q),W(0xD1A0+q),W(0xD1B0+q),W(0xD1E1+2*q),W(0xD1E0+2*q),W(0xD39A+q),d.rec[q]); printf("\n"); } } if(v.events&DL1_E_BOSS_HURT){ ev++; if(last&&i-last<gap) gap=i-last; last=i; } }
     printf("hit asked every step: accepted %d, boss hurt %d, smallest gap %d steps, fight %d at step %d\n",ok,ev,gap,v.fight,i); dl1_outside(&d,0,0,0); dl1_retry(&d); 
