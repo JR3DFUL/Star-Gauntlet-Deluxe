@@ -84,7 +84,7 @@ NAT("Hel.Vector3.opMulAssign(float)") { V3 *p = V(0); f32 k = a[1].f; p->x *= k;
 NAT("Hel.Vector3.scaleAssign(const ref Hel.Vector3)") { V3 *p = V(0), q = *V(1); p->x *= q.x; p->y *= q.y; p->z *= q.z; }
 NAT("Hel.Vector3.length()const") { V3 p = *V(1); RF(sq(p.x * p.x + p.y * p.y + p.z * p.z)) }
 NAT("Hel.Vector3.isZeroLoose()const") { V3 p = *V(1); RI(ab(p.x) < 1e-4f && ab(p.y) < 1e-4f && ab(p.z) < 1e-4f) }
-NAT("Hel.Vector3.toXY()const") { V3 p = *V(1); *(V2 *)a[0].p = (V2){p.x, p.y}; }
+NAT("Hel.Vector3.toXZ()const") { V3 p = *V(1); *(V2 *)a[0].p = (V2){p.x, p.z}; } NAT("Hel.Vector3.toXY()const") { V3 p = *V(1); *(V2 *)a[0].p = (V2){p.x, p.y}; }
 NAT("Hel.Vector3.angle(const ref Hel.Vector3)const") { V3 p = *V(1), q = *V(2); V3 c = {p.y * q.z - p.z * q.y, p.z * q.x - p.x * q.z, p.x * q.y - p.y * q.x}; RF(m_atan2(sq(c.x * c.x + c.y * c.y + c.z * c.z), p.x * q.x + p.y * q.y + p.z * q.z)) }
 NAT("Hel.Vector3.rotateDegAssign(const ref Hel.Vector3,float)") { V3 *p = V(0), k = *V(1), v = *p; f32 g = a[2].f * PI / 180, c = m_cos(g), s = m_sin(g), d = (k.x * v.x + k.y * v.y + k.z * v.z) * (1 - c); *p = (V3){v.x * c + (k.y * v.z - k.z * v.y) * s + k.x * d, v.y * c + (k.z * v.x - k.x * v.z) * s + k.y * d, v.z * c + (k.x * v.y - k.y * v.x) * s + k.z * d}; }
 NAT("Hel.Vector2.opSub(const ref Hel.Vector2)const") { V2 p = *(V2 *)a[1].p, q = *(V2 *)a[2].p; *(V2 *)a[0].p = (V2){p.x - q.x, p.y - q.y}; }
@@ -366,7 +366,7 @@ NAT("Scn.Step.CharaUtil.SoundBGM.start(uint,int)") { ev(EV_BGM, 0, a[1].i, a[2].
 FXP("normal()", 0) FXP("state()", 1) FXP("body()", 2) FXP("general()", 3) FXP("anim()", 4) FXP("anim2()", 5) FXP("animAbort()", 6) FXP("normalNonStop()", 7) FXP("damageOneShot()", 8) FXP("damageDurative()", 9)
 #define FX(i) ((Fx *)a[i].p)
 /* effects: everything asked for, in order, for fx.c: the number, who asks, which of his four effect holders, on which node or where, turned how, how big */
-typedef struct { int what, id, holder, node; Obj *o; const char *name; V3 at; f32 scale, axis[9]; int turned, loc; const char *set; int once; f32 col[2][4]; int tint; } FxReq;     /* what: 1 start, 2 stop, 3 vanish; node -2 = at a place, -1 = by name */
+typedef struct { int what, id, holder, node; Obj *o; const char *name; V3 at; f32 scale, axis[9]; int turned, loc; const char *set; int once; f32 col[2][4]; int tint; V3 off; } FxReq;     /* what: 1 start, 2 stop, 3 vanish; node -2 = at a place, -1 = by name */
 static FxReq fxq[128]; static int nfx;
 static FxReq *fx_ask(int what, Fx *f, int id, V3 at, f32 sc) { if (nfx >= 128) nfx = 0; FxReq *q = &fxq[nfx++]; *q = (FxReq){what, id, f ? f->kind : 9, -2, f ? f->o : 0, 0, at, sc}; ev(what == 1 ? EV_EFFECT : EV_EFFECT_END, q->o, what == 1 ? id : what == 3, q->holder, 0, at, sc); return q; }
 static void fx_turn(FxReq *q, const void *ax) { m_cpy(q->axis, ax, 36); q->turned = 1; }
@@ -375,6 +375,8 @@ static void fx_dead(Obj *o) { int i = (int)(o - pool_o), in = i >= 0 && i < 96; 
     if (in && burst[i].fx2 > 0) { FxReq *q = fx_ask(1, 0, burst[i].fx2, o->pos, 1); q->o = 0; q->holder = 12; q->tint = burst[i].tint[1]; m_cpy(q->col, burst[i].col[1], 32); } }     /* the burst when one of his things ends: stays when it is gone */
 #define CE(sig) NAT("Scn.Step.CharaUtil.Effect." sig)
 CE("requestP(int,const ref Hel.Vector3)") { fx_ask(1, FX(0), a[1].i, *V(2), 1); } CE("requestP(int,const ref Hel.Vector3,float)") { fx_ask(1, FX(0), a[1].i, *V(2), a[3].f); }
+/* the same with a direction (eb308, eb320): the fighter's balls and his double kick begin with it */
+CE("requestPD(int,const ref Hel.Vector3,const ref Hel.Axis3)") { FxReq *q = fx_ask(1, FX(0), a[1].i, *V(2), 1); fx_turn(q, a[3].p); } CE("requestPD(int,const ref Hel.Vector3,const ref Hel.Axis3,float)") { FxReq *q = fx_ask(1, FX(0), a[1].i, *V(2), a[4].f); fx_turn(q, a[3].p); }
 /* at a thing's place, beside it by so much, turned so (1a3528, 1a35b4 and their like; fx.c adds the place itself, it must not be in here as well) */
 #define FXL(sig, by, how_big, ax) CE(sig) { FxReq *q = fx_ask(1, FX(0), a[1].i, by, how_big); q->loc = 1; q->o = O(2); if (ax) fx_turn(q, ax); }
 #define NOBY ((V3){0, 0, 0})
@@ -383,6 +385,10 @@ FXL("requestLD(int,GObj.Location,const ref Hel.Axis3)", NOBY, 1, a[3].p) FXL("re
 CE("requestLD(int,GObj.Location,const ref Hel.Axis3,const ref Hel.Vector3,float)") { FxReq *q = fx_ask(1, FX(0), a[1].i, *V(4), a[5].f); q->loc = 1; q->o = O(2); fx_turn(q, a[3].p); }
 CE("requestLD(int,GObj.Location,const ref Hel.Axis3,float)") { FxReq *q = fx_ask(1, FX(0), a[1].i, (V3){0, 0, 0}, a[4].f); q->loc = 1; q->o = O(2); fx_turn(q, a[3].p); }
 CE("requestN(int,const ref G3D.NodeRef)") { Node n = *(Node *)a[2].p; FxReq *q = fx_ask(1, FX(0), a[1].i, n.o->pos, 1); q->o = n.o; q->node = n.i; q->name = BONE(n); if (gear_obj(n.o)) { q->o = gear_by(n.o); q->node = -5; } }      /* -5: on what it holds */
+/* beside the point by so much, as the point stands (1a2918, 1a2c90: the request's own place), and at a point by its reference with a direction (eb48c) */
+CE("requestN(int,const ref G3D.NodeRef,const ref Hel.Vector3)") { Node n = *(Node *)a[2].p; FxReq *q = fx_ask(1, FX(0), a[1].i, n.o->pos, 1); q->o = n.o; q->node = n.i; q->name = BONE(n); q->off = *V(3); if (gear_obj(n.o)) { q->o = gear_by(n.o); q->node = -5; } }
+CE("requestN(int,int,const ref Hel.Vector3)") { FxReq *q = fx_ask(1, FX(0), a[1].i, FX(0)->o->pos, 1); q->node = a[2].i; q->off = *V(3); }
+CE("requestND(int,const ref G3D.NodeRef,const ref Hel.Axis3)") { Node n = *(Node *)a[2].p; FxReq *q = fx_ask(1, FX(0), a[1].i, n.o->pos, 1); q->o = n.o; q->node = n.i; q->name = BONE(n); fx_turn(q, a[3].p); if (gear_obj(n.o)) { q->o = gear_by(n.o); q->node = -5; } }
 CE("requestN(int,int)") { FxReq *q = fx_ask(1, FX(0), a[1].i, FX(0)->o->pos, 1); q->node = a[2].i; }
 CE("requestND(int,int,const ref Hel.Axis3)") { FxReq *q = fx_ask(1, FX(0), a[1].i, FX(0)->o->pos, 1); q->node = a[2].i; fx_turn(q, a[3].p); }
 CE("changePtclEmitterColor0(const ref Hel.Util.Color4)") { FxReq *q = fx_ask(6, FX(0), 0, NOP3, 0); W.nev--; m_cpy(q->col[0], a[1].p, 16); } CE("changePtclEmitterColor1(const ref Hel.Util.Color4)") { FxReq *q = fx_ask(7, FX(0), 0, NOP3, 0); W.nev--; m_cpy(q->col[1], a[1].p, 16); }
@@ -519,10 +525,14 @@ NAT("Scn.Step.Core.AreaOperation.removeAdditionalVelocity(int)") { if (a[1].i > 
 /* (CaptureAttacker.chkCapture; the players' own side of it is in grab.c) */
 /* who is caught (sa 186c34, and 19c204: no more than the number asked for, which is 1 in StateVacuum, whoever he already holds counted in): of all whose own box (Hero.CaptureReceiverSetting: 0.7 by 0.7
    about 0.05 under the middle; crouching 0.6 by 0.2 at 0.375 under it) touches his, the one whose common part with it lies nearest to its middle. Nobody who cannot be hurt just now (sa 21001c: invincibleLv) */
-static int hero_safe(int i);
+static int hero_safe(int i), hero_low(int i);
 static int boss_catch(Obj *o, Box3 b, int count) { Obj *best = 0; f32 bd = 0; for (int i = 0; i < nhero; i++) if (heroes[i].captor == o) count--; if (count < 1) return 0;
-    for (int i = 0; i < nhero; i++) { Obj *h = &heroes[i]; if (!h->live || h->hp <= 0 || h->captor || hero_safe(i)) continue; int low = has(h->state, "StateSquat"); V3 c = mid(h); c.y -= low ? .375f : .05f; f32 w = low ? .3f : .35f, v = low ? .1f : .35f;
+    for (int i = 0; i < nhero; i++) { Obj *h = &heroes[i]; if (!h->live || h->hp <= 0 || h->captor || hero_safe(i)) continue; int low = hero_low(i); V3 c = mid(h); c.y -= low ? .375f : .05f; f32 w = low ? .3f : .35f, v = low ? .1f : .35f;
         f32 x0 = c.x - w > b.lo.x ? c.x - w : b.lo.x, x1 = c.x + w < b.hi.x ? c.x + w : b.hi.x, y0 = c.y - v > b.lo.y ? c.y - v : b.lo.y, y1 = c.y + v < b.hi.y ? c.y + v : b.hi.y; if (x0 > x1 || y0 > y1) continue;
+        
+#ifdef PAD2
+        vm_logf("catch: player %d at %d %d, crouching %d, box %d to %d, his %d to %d and %d to %d", i + 1, (int)((h->pos.x) * 1000), (int)((h->pos.y) * 1000), low, (int)((c.y - v) * 1000), (int)((c.y + v) * 1000), (int)((b.lo.x) * 1000), (int)((b.hi.x) * 1000), (int)((b.lo.y) * 1000), (int)((b.hi.y) * 1000));
+#endif
         f32 dx = (x0 + x1 - b.lo.x - b.hi.x) * .5f, dy = (y0 + y1 - b.lo.y - b.hi.y) * .5f, d = dx * dx + dy * dy; if (!best || d < bd) { best = h; bd = d; } }
     if (!best) return 0; Obj *h = best; h->captor = o; h->cap_sig = 0; h->resist = 0; h->cap_res = h->cap_try = h->cap_set = h->cap_on = 0; h->cap_off = (V3){0, 0, 0}; ev(EV_CAPTURE, h, (int)(h - heroes), 0, 0, h->pos, 1); return 1; }
 static Obj ghosts[4];
@@ -531,6 +541,8 @@ NAT("Scn.Step.CharaUtil.CaptureAttacker.setConstraintOffset(const ref Hel.Vector
 static void gr_release(int w); static int gr_who(void *p); static void gr_step(void);
 NAT("Scn.Step.CharaUtil.CaptureAttacker.releaseCapture()") { { int w = gr_who(a[0].p); if (w >= 0) { gr_release(w); return; } } EACH(O(0)) { ev(EV_RELEASE, h, (int)(h - heroes), h->cap_sig, 0, h->pos, 1); h->captor = 0; h->chewed = 0; } } NAT("Scn.Step.CharaUtil.CaptureAttacker.resistPower()const") { u32 q = 0; EACH(O(1)) { q = (u32)h->resist; break; } RI(q) }      /* a whole number (sa e85cc): what the one he holds has got to by struggling */
 NAT("Hel.Axis3.this(const ref Hel.Vector3,const ref Hel.Vector3,const ref Hel.Vector3)") { Ax3 x = {{*V(1), *V(2), *V(3)}}; *(Ax3 *)a[0].p = x; } NAT("#5014e3c4") { Ax3 x = {{*V(1), *V(2), *V(3)}}; *(Ax3 *)a[0].p = x; }
+/* the way he faces as three directions, front, up and left (sa 65e74 -> 6d9f0, 6da08) */
+
 NAT("Scn.Step.Chara.Obj.changeVariation(int)") { O(0)->variation = a[1].i; } NAT("Scn.Step.Chara.Obj.isAvailableScript()const") RI(1)
 
 /* apples and cherries are drawn many at once: the scripts hand over one matrix per fruit and frame */
@@ -597,14 +609,15 @@ static void anim_effects(Obj *o, f32 from, f32 to) {
         AutoFx x = {{0}, 0}; cp(x.name, fx_anim[i].set, 64); char c[128]; cat(c, o->type, ".AutoRequestCheck", 128); Fn *f = vm_fn(c, "Exec(Scn.Step.Chara.Obj,Eft.AutoRequestInfoAccessor)"); Reg r[2] = {{.p = o}, {.p = &x}}; if (f) vm_call(f, 2, r); if (x.no) continue;
         const char *set = 0; for (int k = 0; k < (int)(sizeof fx_anim / sizeof *fx_anim); k++) if (s_eq(fx_anim[k].set, x.name)) set = fx_anim[k].set; if (!set) continue;
         FxReq *q = fx_ask(1, 0, 0, o->pos, 1); q->o = o; q->holder = 10; q->node = -1; q->name = fx_anim[i].bone; q->set = set; q->once = fx_anim[i].once; } }
-static void coloured(Obj *o) { if (o->shf && o->shf->live && !vm_run(o->shf)) o->shk = (V3){0, 0, 0}; if (o->flash.live && o->flash.f && !vm_run(o->flash.f)) o->flash.live = 0; /* a player's has no fiber here: hero_flashes runs his */ if (o->eye.on && !o->eye.end && o->hitstop <= 0) { o->eye.frame++; if (o->eye.frame >= o->eye.len) { o->eye.frame = o->eye.len; o->eye.end = 1; } } }
+static void coloured(Obj *o) { if (o->shf && o->shf->live && !vm_run(o->shf)) o->shk = (V3){0, 0, 0}; if (o->flash.live && o->flash.f && !vm_run(o->flash.f)) o->flash.live = 0; /* a player's has no fiber here: hero_flashes runs his */ }
 static void step(Obj *o) {
     o->age++; o->state_age++; coloured(o); if (o->hitstop > 0) { o->hitstop--; if (o->custom) method(o->custom, o->custom_cls, "onProcAnimDuringHitStop()", (Reg){0}, 1); return; }
     change(o); if (o->brain_new && o->brain_on) { char c[128]; o->brain_new = 0; cat(c, o->type, ".Brain", 128); if (vm_fn(c, "Exec(Scn.Step.Chara.Obj)")) run_named(o, &o->bf, c, "Exec(Scn.Step.Chara.Obj)"); }
     if (o->brain_on && o->bf && o->bf->live) { vm_run(o->bf); change(o); }
     o->sf_new = 0; if (o->sf && o->sf->live) vm_run(o->sf);
     st(o, "procAnim()"); if (o->custom) method(o->custom, o->custom_cls, "onProcAnim()", (Reg){0}, 1); if (o->sf_new && o->sf && o->sf->live) { o->sf_new = 0; vm_run(o->sf); }      /* a script the state has just started begins in the same frame, before a pause it asked for */
-    anim_effects(o, o->frame, o->frame + o->rate); o->frame += o->rate; if (o->frame >= o->anim_len) { o->anim_end = 1; if (o->anim_loop) { o->looped = 1; while (o->frame >= o->anim_len && o->anim_len > 0) o->frame -= o->anim_len; } else o->frame = o->anim_len; }
+    anim_effects(o, o->frame, o->frame + o->rate); o->frame += o->rate; if (o->rate < 0) { /* backwards (sa 2719a8, 271990) */ if (o->anim_loop) { while (o->frame < 0 && o->anim_len > 0) { o->frame += o->anim_len; o->looped = 1; } } else if (o->frame <= 0) o->anim_end = 1; } else if (o->frame >= o->anim_len) { o->anim_end = 1; if (o->anim_loop) { o->looped = 1; while (o->frame >= o->anim_len && o->anim_len > 0) o->frame -= o->anim_len; } else o->frame = o->anim_len; }
+    if (o->eye.on && !o->eye.end) { o->eye.frame++; if (o->eye.frame >= o->eye.len) { o->eye.frame = o->eye.len; o->eye.end = 1; } }      /* the animation on some of his bones is stepped together with the other one (5d8d0) */
     st(o, "procMove()"); o->land = o->wall = 0; cage(o);
     if (o->use_map) { f32 low = W.ground + (o->center.y > 0 ? 0 : o->radius); if (o->pos.y <= low && o->vel.y <= 0) { o->pos.y = low; o->land = 1; o->air = 0; } else if (o->pos.y > low) o->air = 1; }
     st(o, "procFixPos()"); if (o->custom) method(o->custom, o->custom_cls, "onProcFixPos()", (Reg){0}, 1); turns(o);

@@ -28,11 +28,11 @@ static void carried_ground(Ctx *c) {
 static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : FIRE; if (kind == FIRE && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
     int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == kind) return 0; return kind; }
 static int ability_of(Obj *o) { u64 h = hero_(); return ability_in(o, h ? peek(h + 528) : 0); }      /* one is enough: the game mixes at random for three */
-static ImportFn orig_swallow;
+static ImportFn orig_swallow; static u64 bot_mouth;
 static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && q ? peek(q + 40) : 0;
     if (e) { for (int i = 0; i < 96; i++) if (car[i].id && car[i].made && car[i].e == e) { AT(e, 68, int) = ability_in(&pool_o[i], peek(q + 80)); car[i].eaten = 1; static int n; if (n++ < 200) api->log("star: %d Kirby swallows %s, ability %d\n", frames_, pool_o[i].type + 27, AT(e, 68, int)); break; }
         for (int i = 0; i < 4; i++) if (striker_[i].made && striker_[i].e == e) AT(e, 68, int) = 0; }
-    u64 m = e ? peek(q + 80) : 0; int was = m ? (int)peek(m + 40) : 0; orig_swallow(c); if (e) { static int n; if (n++ < 60) api->log("star: %d in his mouth: %d, then %d; weights %d\n", frames_, was, m ? (int)peek(m + 40) : 0, m ? (int)peek(m + 4696) : 0); } }
+    u64 m = e ? peek(q + 80) : 0; int was = m ? (int)peek(m + 40) : 0; if (m) bot_mouth = m; orig_swallow(c); if (e) { static int n; if (n++ < 60) api->log("star: %d in his mouth: %d, then %d; weights %d\n", frames_, was, m ? (int)peek(m + 40) : 0, m ? (int)peek(m + 4696) : 0); } }
 /* what Kirby is doing, in the game's own words */
 static void ability_log(void) { static int lastk = -1, n; if (frames_ < 2) lastk = -1; u64 h = hero_(), a = h ? peek(h + 544) : 0; if (!a) return; int kind = (int)peek(a + 48); if (kind != lastk && n++ < 200) api->log("star: %d Kirby's ability is %d\n", frames_, kind); lastk = kind; }
 

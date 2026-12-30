@@ -41,7 +41,11 @@ static void friend_in(Ctx *c) {
 #ifdef TEST_HIGH      /* test: dropped from high up, to see him go down head first (Common.StatePlancha) */
     if (frames_ == 400) heroes[1].pos.y += TEST_HIGH, heroes[1].air = 1;
 #endif
-    controls(h, 0); u64 b = friend_buttons(1); if (TEST_GRAB && running) b = test_grab(); buttons(&hxs[1], staged || down[1].on || heroes[1].hp <= 0 ? 0 : b); static u64 last; if (b != last) { static int n; if (n++ < 60) api->log("star: %d his buttons %llx (pad %llx %d %d)\n", frames_, b, pads[1].b, pads[1].x, pads[1].y); last = b; } }
+    controls(h, 0); u64 b = friend_buttons(1); if (TEST_GRAB && running) b = test_grab();
+#ifdef TEST_PINCH      /* test: he stands still but for a few steps, with little health, then with less, then with all of it; later player 1 is nearly out of it */
+    { int at = frames_ - TEST_PINCH, m = heroes[1].hp_max; if (at >= 0 && at < 500) b = at % 200 >= 20 && at % 200 < 40 ? 2 | 1 << 17 | 1 << 21 : 0; if (at == 0) heroes[1].hp = m * 3 / 10; if (at == 200) heroes[1].hp = m / 10; if (at == 400) heroes[1].hp = m; u64 k = player_(0); if (at == 520 && k) AT(AT(k, 592, u64), 0, int) = 1; }
+#endif
+    buttons(&hxs[1], staged || down[1].on || heroes[1].hp <= 0 ? 0 : b); static u64 last; if (b != last) { static int n; if (n++ < 60) api->log("star: %d his buttons %llx (pad %llx %d %d)\n", frames_, b, pads[1].b, pads[1].x, pads[1].y); last = b; } }
 /* and after: the game's player goes along */
 static void friend_out(Ctx *c) {
     u64 h = player_(1); Obj *o = &heroes[1]; if (!hxs[1].on || !h) return; f32 *l = &AT(AT(h, 264, u64), 32, f32); l[0] = o->pos.x - OX; l[1] = o->pos.y - OY; l[2] = 0; u64 v = peek(h + 280); if (v) { AT(v, 8, u64) = 0; AT(v, 16, f32) = 0; }

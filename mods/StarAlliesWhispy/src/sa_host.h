@@ -28,7 +28,7 @@ struct Obj {
     V3 shk, shdir; Fiber *shf;                        /* shaken by a hit: his ShakeScript */
     struct { Fiber *f; int live; f32 r, g, b, a, rate; } flash;       /* coloured by a hit: his FlashScript */
     struct { int on, end; f32 frame, len; char name[64]; int node[8], n; } eye;      /* an animation on some bones only */
-    const char *no_mesh; int guard_type, hp_part, pop_item;      /* tenths already taken off the next point */ int level, ability, brain_new, caged, corrected, bone_on, mesh_off, through, ncoll, coll[8][3], coll_now[2], safe[22], safe_wait, safe_flash; Hflash hf[3]; V3 bone_t[9];                               /* from the one who made it; which ability it carries (Star Allies' number) */
+    const char *no_mesh; int guard_type, hp_part, pop_item;      /* tenths already taken off the next point */ int level, ability, brain_new, caged, corrected, bone_on, mesh_off, through, ncoll, coll[8][3], coll_now[2], safe[22], safe_wait, safe_flash; Hflash hf[5]; V3 bone_t[9];                               /* from the one who made it; which ability it carries (Star Allies' number) */
     V3 st3, st3_was; f32 st_was; /* the state's scale by axis (0: 1, 1, 1) and the one of the state before */
     V3 nscale[2];                                     /* stretched bones 0 and 1 (0 = as it is) */
     int team;       /* OColl.TeamNo as its settings say; 0 = not said */

@@ -97,13 +97,24 @@ static V3 fx_place(const u64 *ref) { u64 m = peek(peek(ref[0] + 248) + 32) + 64 
 static void fx_away(Hold *h) { u64 q = AT(h->req, 8, u64); if (q == h->req + 8 || !q) return; u64 e = AT(q, 24, u64); if (!e || !AT(e, 185, u8)) return; if (AT(e, 0, u64)) AT(AT(e, 0, u64), 453, u8) = 1; if (AT(e, 8, u64)) AT(AT(e, 8, u64), 4692, u8) = 1; }
 /* Eft.StdRequestor.ChangePtclEmitterColor0 and 1 (747628, 7476dc): every effect this holder has running takes the colour */
 static void fx_tint(Ctx *c, Hold *h, int k, const f32 *rgba) { for (u64 q = AT(h->req, 16, u64), n = 0; q && q != h->req + 8 && n < 64; q = AT(q, 8, u64), n++) { u64 e = AT(q, 24, u64), z = e ? AT(e, 0, u64) : 0; if (!z || !AT(z, 449, u8) || !AT(z, 0, u64) || AT(z, 8, u32) != AT(AT(z, 0, u64), 84, u32)) continue; int m = 0; for (u64 p = AT(AT(z, 0, u64), 384, u64); p && m < 64; p = AT(p, 136, u64), m++) m_cpy((void *)(p + 1296 + 16 * (u64)k), rgba, 16); static int told; if (told++ < 12) api->log("fx: %d colour %d of an effect set: %d emitters\n", frames_, k, m); } }      /* nn::vfx EmitterSet: its emitters from 384 on, one after the other at 136 (4751f8, 47521c) */
+#ifdef ALL_DUMP      /* test only: how the effects that are given a direction stand in the running game */
+static struct { u64 z; int id, age; f32 ax[9]; char who[24]; int right, model; } td_[24];
+static void turned_note(Hold *h, FxReq *q) { u64 l = AT(h->req, 8, u64), e = l != h->req + 8 && l ? AT(l, 24, u64) : 0, z = e ? AT(e, 0, u64) : 0; if (!q->turned || !z) return; static int at; int k = at++ % 24; td_[k].z = z; td_[k].model = AT(e, 8, u64) != 0; td_[k].id = q->id; td_[k].age = 0; m_cpy(td_[k].ax, q->axis, 36); td_[k].right = q->o ? q->o->right : -1; int n = q->o ? s_len(q->o->type) : 0; cp(td_[k].who, q->o ? q->o->type + (n > 23 ? n - 23 : 0) : "-", 24); }
+static void turned_log(void) { static int said; for (int k = 0; k < 24; k++) { u64 z = td_[k].z; if (!z || !AT(z, 449, u8) || ++td_[k].age > 13) { td_[k].z = 0; continue; } if (td_[k].age != 3 && td_[k].age != 12) continue; if (said++ > 400) return; f32 *m = &AT(z, 304, f32), *a = td_[k].ax;
+    api->log("turned: %d effect %d of %s right %d age %d asked front %d %d %d up %d %d %d left %d %d %d game %d %d %d  %d %d %d  %d %d %d parent %d model %d\n", frames_, td_[k].id, td_[k].who, td_[k].right, td_[k].age, m_(a[0]), m_(a[1]), m_(a[2]), m_(a[3]), m_(a[4]), m_(a[5]), m_(a[6]), m_(a[7]), m_(a[8]), m_(m[0]), m_(m[1]), m_(m[2]), m_(m[3]), m_(m[4]), m_(m[5]), m_(m[6]), m_(m[7]), m_(m[8]), AT(z, 376, u64) != 0, td_[k].model); } }
+#endif
+#ifdef ALL_DUMP
+#define TNOTE(h, q) turned_note(h, q)
+#else
+#define TNOTE(h, q) (void)0
+#endif
 static void fx_start(Ctx *c, FxReq *q) {
     Hold *h = fx_hold(c, q->o ? q->o->id : 0, q->holder, 1); int n = 0, on = 0; V3 bp = q->at; if (!h) { api->log("fx: no holder left\n"); return; }
     for (int t = 0; t < NTAB; t++) if (fx_kind[t] >= 0 && (q->set ? s_eq(fx_tab[t].his, q->set) : fx_tab[t].id == q->id)) {
-        static FxOpt o; o = (FxOpt){{0, 0, 0}, {0}, q->scale, 0, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
+        static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, 0, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
         const char *b = q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "TopL";
-        if (q->node != -2 && q->o && (on = q->node == -5 ? fx_node_(c, gear_pic(q->o), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)fx_kind[t], P(ref), P(&o)}), q->once ? fx_away(h) : (void)0;
-        else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)fx_kind[t], P(&at), P(&o)}); }
+        if (q->node != -2 && q->o && (on = q->node == -5 ? fx_node_(c, gear_pic(q->o), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)fx_kind[t], P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
+        else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)fx_kind[t], P(&at), P(&o)}); TNOTE(h, q); }
     }
     for (int k = 0; k < 2; k++) if (q->tint >> k & 1) fx_tint(c, h, k, q->col[k]);
     if (h->ratio != 1) xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)});
@@ -117,6 +128,9 @@ static void fx_states(Ctx *c) {
         if (h->cur >= 0 && (h->cur != o->cur || (u64)o->state_age < h->age) && !fx_empty(h)) { int n = fx_count(h); xcall(c, X_RELEASE, 1, (u64[]){h->req}); if (fx_said < 400) fx_said++, api->log("fx: %d state of %s changed, %d effects let go\n", frames_, o->type + 15, n); }
         h->cur = o->cur; h->age = (u64)o->state_age; } }
 static void fx_step(Ctx *c) {
+#ifdef ALL_DUMP
+    if (fx_ok) turned_log();
+#endif
 #ifdef FX_WHERE                                                                                    /* test: where each running effect of his animations is */
     if (fx_ok && frames_ % 25 == 0 && frames_ > 100 && frames_ < 1000) for (int i = 0; i < NHOLD; i++) { Hold *h = &hold_[i]; if (!h->live || (h->holder != 10 && h->holder != 1)) continue; int k = 0; for (u64 q = AT(h->req, 16, u64); q != h->req + 8 && k < 9; q = AT(q, 8, u64), k++) { u64 e = AT(q, 24, u64), z = e ? AT(e, 0, u64) : 0; if (!z) continue;
         api->log("fxat: %d holder %d number %d kind %d away %d faded %d: %d %d %d %d %d %d\n", frames_, h->holder, k, AT(z, 24, int), AT(z, 453, u8), AT(z, 452, u8), m_(AT(z, 420, f32)), m_(AT(z, 424, f32)), m_(AT(z, 428, f32)), m_(AT(z, 384, f32)), m_(AT(z, 388, f32)), m_(AT(z, 392, f32))); } }

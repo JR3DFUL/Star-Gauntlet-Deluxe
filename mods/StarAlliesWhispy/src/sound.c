@@ -13,7 +13,7 @@ typedef struct { u16 tag, ch; u32 rate, bps; u16 align, bits, extra; } WaveFmt;
 typedef struct { int id, frames; short *pcm; int asked; } Wave; static Wave waves[96]; static volatile int nwaves;
 typedef struct { volatile int on; Wave *w; int at, loop, owner; f32 g, fade; } Voice; static Voice voices[24];
 static struct { u8 *b; u8 *data; int ch, loop, start, end, blocks, bsize, bsamp, lpad; short co[2][16], l1[2], l2[2]; int lps[2]; int block, at, n; short buf[2][16384]; int y1[2], y2[2]; } mus;
-static volatile int want_music = -1, now_music = -1, last_tick, quiet = 1; static volatile f32 master = 1, mus_gain, mus_fade = 1; static int mus_vol; static u8 *music_list; static int music_len;
+static volatile int want_music = -1, now_music = -1, last_tick, quiet = 1, mus_cut; static volatile f32 master = 1, mus_gain, mus_fade = 1; static int mus_vol; static u8 *music_list; static int music_len;
 static short rd16(const u8 *p) { return (short)(p[0] | p[1] << 8); } static u32 rdu32(const u8 *p) { return p[0] | p[1] << 8 | p[2] << 16 | (u32)p[3] << 24; }
 static void block_in(int k) {
     int last = k == mus.blocks - 1, start = k * mus.bsamp, n = last ? mus.end - start : mus.bsamp; if (n > 16384) n = 16384;
@@ -33,7 +33,8 @@ static int music_open(int id) {
 }
 static void mix(short *o) {
     static f32 L[SFRAMES], R[SFRAMES]; for (int i = 0; i < SFRAMES; i++) L[i] = R[i] = 0;
-    if (want_music != now_music) { if (now_music >= 0 && mus_fade > 0) mus_fade -= .02f; else { now_music = -1; int w = want_music; if (w < 0 || !music_open(w)) { if (w >= 0) want_music = -1; } else now_music = w; } }
+    if (mus_cut) mus_cut = 0, now_music = -1;      /* a new fight begins: what the last one left is off at once, the same piece starts from its beginning */
+    if (want_music == now_music && mus_fade < 1) mus_fade = 1; else if (want_music != now_music) { if (now_music >= 0 && mus_fade > 0) mus_fade -= .02f; else { now_music = -1; int w = want_music; if (w < 0 || !music_open(w)) { if (w >= 0) want_music = -1; } else now_music = w; } }
     if (now_music >= 0) for (int i = 0; i < SFRAMES; i++) { if (mus.at >= mus.n) { int k = mus.block + 1; mus.at = 0; if (k >= mus.blocks) { if (!mus.loop) { now_music = want_music = -1; break; } k = mus.start / mus.bsamp; for (int c = 0; c < 2; c++) { mus.y1[c] = mus.l1[c]; mus.y2[c] = mus.l2[c]; } block_in(k); mus.at = mus.start - k * mus.bsamp; } else block_in(k); } f32 g = mus_gain * mus_fade; L[i] += mus.buf[0][mus.at] * g; R[i] += mus.buf[mus.ch - 1][mus.at] * g; mus.at++; }
     for (int v = 0; v < 24; v++) { Voice *x = &voices[v]; if (!x->on || !x->w->pcm) continue; for (int i = 0; i < SFRAMES; i++) { if (x->at >= x->w->frames) { if (x->loop) x->at = x->w->frames / 3; else { x->on = 0; break; } } if (x->fade < 1) { x->fade -= 1.f / 4800; if (x->fade <= 0) { x->on = 0; break; } } f32 g = x->g * x->fade; L[i] += x->w->pcm[2 * x->at] * g; R[i] += x->w->pcm[2 * x->at + 1] * g; x->at++; } }
     /* many effects at once: turned down smoothly instead of cut off */
