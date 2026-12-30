@@ -442,6 +442,24 @@ static void run_start(const KirbyModApi *a) { static u16 text[16384]; static con
     if (GetEnvironmentVariableA("HUB_PICS", pics, 1024) - 1u >= 1023u) pics[0] = 0; bad += !a->hook(0x7100f94d5cull, on_panel, 0, &orig_panel);
     for (int i = 0; i < STORIES; i++) bad += !a->hook(STORY_NEXT[i], on_story, (void *)(u64)i, &orig_story[i]); a->log("hub: %d fights, %d parts of the run not found\n", fights, bad); }
 
+/* Room for the files. The game keeps every file it has read in one heap of 810 MB. Its own part of that is about 580 MB in a stage, and a fight of Star Allies adds up to 210 MB (Hyness: 103 MB for the hall alone);
+ * with the pictures of an original Kirby (21 MB) it was full: 338 KB were left when the next file needed 341, and the game does not look whether it gets the place it asks for. So the heap is made larger when the
+ * game starts: POOL_BLOCK is the one block all its heaps are cut from, HEAP_CUT cuts one out. The heap of the files writes its size down by itself, so that is put right when the next heap is cut, while it is still empty.
+ * Only what is used costs memory. */
+#define POOL_BLOCK 0x710110a810ull      /* nn::os::AllocateMemoryBlock (where to, size); where to: the pool, which keeps its size at +80 */
+#define HEAP_CUT 0x71008c95d8ull        /* (size, alignment) */
+#define FILE_HEAP 0x7101632690ull       /* +80 size, +88 place, +96 filled up to here from below, +104 and from above */
+#define FILE_SIZE 0x32A00000ull
+#define FILE_NEXT 0x2400000ull          /* the heap that is cut out next */
+#ifndef MORE_ROOM
+#define MORE_ROOM 0x10000000ull         /* 256 MB */
+#endif
+static ImportFn orig_block, orig_cut; static int pool_more; static u64 file_place;
+static void on_block(Ctx *c, void *u) { u64 to = c->x[0]; (void)u; if (pool_more || c->x[1] != 0xC9600000ull || PEEK(to + 80, u64) != c->x[1]) { orig_block(c); return; }
+    Ctx was = *c; c->x[1] += MORE_ROOM; orig_block(c); if ((u32)c->x[0]) { *c = was; orig_block(c); api->log("hub: no larger block of memory to be had\n"); return; } PEEK(to + 80, u64) += MORE_ROOM; pool_more = 1; }
+static void on_cut(Ctx *c, void *u) { (void)u; if (pool_more && !file_place && c->x[0] == FILE_SIZE) { Ctx was = *c; c->x[0] += MORE_ROOM; orig_cut(c); if (c->x[0]) file_place = c->x[0]; else *c = was, orig_cut(c); return; }
+    if (file_place && c->x[0] == FILE_NEXT) { u64 h = FILE_HEAP; if (PEEK(h + 80, u64) == FILE_SIZE && PEEK(h + 88, u64) == file_place && PEEK(h + 96, u64) == file_place && PEEK(h + 104, u64) == file_place + FILE_SIZE) { PEEK(h + 80, u64) += MORE_ROOM; PEEK(h + 104, u64) += MORE_ROOM; api->log("hub: room for files: %d MB\n", (int)(PEEK(h + 80, u64) >> 20)); } else api->log("hub: the heap of the files is not as expected\n"); file_place = 0; pool_more = 0; }
+    orig_cut(c); }
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     int h1, h2, h3, h4;
     api = a;
@@ -453,6 +471,7 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     { char w[8]; if (GetEnvironmentVariableA("HUB_FAST", w, 8) - 1 < 2) for (int i = 0; w[i]; i++) fast = fast * 10 + w[i] - '0'; }
     { char w[8]; if (GetEnvironmentVariableA("HUB_WEAR", w, 8) == 4) wear[0] = (w[0] - '0') * 10 + w[1] - '0', wear[1] = (w[2] - '0') * 10 + w[3] - '0'; }
 #endif
+    if (!a->hook(POOL_BLOCK, on_block, 0, &orig_block) || !a->hook(HEAP_CUT, on_cut, 0, &orig_cut)) a->log("hub: no more room for files\n");
     if (!a->hook(PAD_READ, on_pad, 0, &orig_pad)) a->log("hub: controller hook failed\n");      /* before the bosses' own, so they see what it presses */
     if (!a->hook(BOSS_NAME, on_bossname, 0, &orig_bossname) || !a->hook(SET_TEXT, on_settext, 0, &orig_settext)) a->log("hub: the bosses' names cannot be set\n");      /* before the boss mods: they call the first one too */
 #ifdef HUB_VEH
