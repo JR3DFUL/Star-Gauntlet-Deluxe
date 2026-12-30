@@ -35,7 +35,7 @@ static void boss_title(int i, const u16 *base, u16 *d, int n) { static const u16
     while (base[k] && !(base[k] == ' ' && base[k + 1] == 0x2605) && k < room - t) d[k] = base[k], k++; d[k] = 0; cat16(d, k, n, tail); }
 
 /* the characters that exist in several versions, as the character select names them (start_hub.py): with the year, or the name alone */
-static const u16 *who_title(const u16 *s) { static const u16 mark[] = {' ', 0x2605, ' ', 0}; static const struct { const char *name, *game; int year; } WHO[] = {{"Kirby", "Dream Land", 1992}}; static u16 out[48];
+static const u16 *who_title(const u16 *s) { static const u16 mark[] = {' ', 0x2605, ' ', 0}; static const struct { const char *name, *game; int year; } WHO[] = {{"Kirby", "Dream Land", 1992}, {"Kirby", "Dream Land 2", 1995}, {"Kirby", "Adventure", 1993}}; static u16 out[48];
     for (u32 i = 0; i < sizeof WHO / sizeof *WHO; i++) { u16 full[48]; catn(full, cat16(full, catn(full, 0, 48, WHO[i].name), 48, mark), 48, WHO[i].game); if (!same16(full, s)) continue; int k = catn(out, 0, 48, WHO[i].name); if (setting[S_WHO].now == 0) k = catn(out, k, 48, " ("), k = catnum(out, k, 48, WHO[i].year), catn(out, k, 48, ")"); static int n; if (n++ < 5) api->log("hub: the name of a character is shown\n"); return out; } return s; }
 
 /* ---- what is to be fought */
