@@ -76,13 +76,24 @@ static int parked, lost_told; static void park(Ctx *c) {
     if (*hp != v && *hp > 0) { int up = v > *hp; *hp = v; bar_(c, h, up); } }
 
 /* ---- the picture: the original's own pixels, every one where it has it; 16 to a block */
-static u32 dl_rgb[4] = {0xE0F8D0, 0x88C070, 0x346856, 0x081820};      /* the shades of the Game Boy's screen, light to dark */
+static const u32 DL_SHADES[4][4] = {{0xE0F8D0, 0x88C070, 0x346856, 0x081820}, {0xF8F8F8, 0xB0B0B0, 0x606060, 0x181818}, {0xFFF0F4, 0xF8A8C0, 0xB85078, 0x401828}, {0xE8F4FF, 0x88B4F0, 0x3860A8, 0x101838}};      /* light to dark: the green screen, grey, pink, blue; the menu's DL1_PALETTE */
+static u32 dl_rgb[4]; static int dl_wide;      /* DL1_WIDE: the level goes on beside the original's picture */
+static int number(const char *name, int none, int top);
+static void colours(void) { const u32 *q = DL_SHADES[number("DL1_PALETTE", 0, 3)]; for (int i = 0; i < 4; i++) dl_rgb[i] = q[i]; dl_wide = number("DL1_WIDE", 0, 1); }
+static f32 beside(void) { if (!dl_wide) return 0; f32 a = px_cam.proj[0] > 0 ? px_cam.proj[5] / px_cam.proj[0] : 1.78f; if (!(a > 1 && a < 4)) a = 1.78f; int n = (int)((VIEW_H * a - PICTURE_W) / 2 + .999f); return n < 0 ? 0 : n > 12 ? 12 : (f32)n; }      /* blocks on each side that the screen has room for */
 #define WALL_Z -.9f
 static u8 lpx[168 * 136], lup[21 * 17]; static int level_made;
 static void level(void) {
     static int was; int nx = THE.flying ? 21 : 20, ny = THE.flying ? 17 : 16; if (!level_made || dv.any_cell_changed || was != dv.fight) { was = dv.fight; level_made = 1; for (int cy = 0; cy < ny; cy++) for (int cx = 0; cx < nx; cx++) { int y0 = DL1_ARENA_Y / 8 + cy, any = 0, s = dv.solid[y0][cx]; const u8 *t = dv.tile[dv.cell[y0][cx]]; for (int k = 0; k < 64; k++) lpx[(cy * 8 + k / 8) * nx * 8 + cx * 8 + k % 8] = (u8)(t[k] + 1), any |= t[k];
         lup[cy * nx + cx] = (u8)(THE.flying ? (any ? 4 : 0) : cy >= (DL1_GROUND_Y - DL1_ARENA_Y) / 8 || (dl_boss && (s == 1 || s == 2)) ? 22 : !any ? 0 : 4); } }
     u32 pal[5] = {0}; for (int i = 0; i < 4; i++) pal[i + 1] = dl_rgb[dv.bgp[i]]; PixLevel l = {lpx, lup, nx, ny, pal, 5, 1, {dl_left - (THE.flying ? dv.bg_dx * S16 : 0), W.ground + 7 + (THE.flying ? dv.bg_dy * S16 : 0), WALL_Z}, S16, dl_look, 0}; pix_level(&l); }
+/* the level goes on beside the picture: the original's own map where it has more, else its outermost block again and again */
+static int side_px(int X, int y) { int Y = y + DL1_ARENA_Y, c = X >> 3, r = Y >> 3, k = c < 0, x = k ? c + DL1_SIDE_C : c - DL1_ROOM_CW; if (r >= DL1_ROOM_CH) return 1; if (!k && c < DL1_ROOM_CW) return dv.tile[dv.cell[r][c]][(Y & 7) * 8 + (X & 7)] + 1;
+    if (x >= 0 && x < DL1_SIDE_C && dv.side_there[!k][x]) return dv.tile[dv.side[!k][r][x]][(Y & 7) * 8 + (X & 7)] + 1; return dv.tile[dv.cell[r][k ? c & 1 : 18 + (c & 1)]][(Y & 7) * 8 + (X & 7)] + 1; }
+static void sides(void) {
+    int n = (int)beside(); if (!n) return; static u8 b[4][96 * 128]; u32 pal[5] = {0}; for (int i = 0; i < 4; i++) pal[i + 1] = dl_rgb[dv.bgp[i]]; static int told; if (told != dl_boss + 1) { told = dl_boss + 1; int l = 0, r = 0; for (int i = 0; i < DL1_SIDE_C; i++) l += dv.side_there[0][i], r += dv.side_there[1][i]; api->log("dl1: %d blocks more on each side; the level has %d columns more on the left, %d on the right\n", n, l, r); }
+    for (int s = 0; s < 2; s++) for (int k = 0; k * 6 < n; k++) { u8 *q = b[s * 2 + k]; int w = (n - k * 6 > 6 ? 6 : n - k * 6) * 16, x0 = s ? 160 + k * 96 : -k * 96 - w; for (int y = 0; y < 128; y++) for (int x = 0; x < w; x++) q[y * w + x] = (u8)side_px(x0 + x, y);
+        PixThing t = {q, w, 128, pal, 5, 0, {dl_left + (x0 + w * .5f - (THE.flying ? dv.bg_dx : 0)) * S16, W.ground - 1 + (THE.flying ? dv.bg_dy * S16 : 0), WALL_Z - .3f}, S16, 0, PIX_LOOK_SPRITE, 0, 0}; pix_draw(60 + s * 2 + k, &t); } }
 #ifdef TEST_DUMP      /* test only: every fourth picture as it should be, 2 bits a pixel, with Kirby's place before it, to be measured against the screen */
 __declspec(dllimport) int WriteFile(void *, const void *, u32, u32 *, void *);
 static u8 should[160 * 128]; static void paint_begin(void) { for (int i = 0; i < 160 * 128; i++) { int y = i / 160 + DL1_ARENA_Y + dv.bg_dy, x = i % 160 + dv.bg_dx; should[i] = dv.bgp[dv.tile[dv.cell[y >> 3][x >> 3]][(y & 7) * 8 + (x & 7)]]; } }
@@ -98,20 +109,21 @@ static void thing(const Dl1Group *g, int nth) {
     for (int i = 0; i < g->ncell; i++) { int k = (gx + g->cell[i].dx + 8) * 64 + g->cell[i].oam, j = i; while (j && key[j - 1] < k) key[j] = key[j - 1], ord[j] = ord[j - 1], j--; key[j] = k; ord[j] = i; }      /* further left is in front, then the lower number: as the hardware has it */
     for (int n = 0; n < g->ncell; n++) { const Dl1Cell *q = &g->cell[ord[n]]; for (int i = 0; i < 64; i++) { if (!q->px[i]) continue; int x = q->dx + i % 8, y = q->dy + i / 8, X = gx + x, Y = gy + y; if (q->behind && X >= 0 && X < 160 && Y >= 0 && Y < DL1_ROOM_CH * 8 && dv.tile[dv.cell[Y >> 3][X >> 3]][(Y & 7) * 8 + (X & 7)]) continue; b[(y - g->miny) * w + x - g->minx] = (u8)(q->pal * 3 + q->px[i]); } } paint(b, w, h, gx + g->minx, gy + g->miny - DL1_ARENA_Y);
     u32 pal[7] = {0}; for (int p = 0; p < 2; p++) for (int i = 1; i < 4; i++) pal[p * 3 + i] = dl_rgb[dv.obp[p][i]];
+    if (dl_wide && (gx + g->maxx < -24 || gx + g->minx > 184)) return;      /* waiting far outside: behind the curtain otherwise */
     PixV3 at = {dl_left + (gx + (g->minx + g->maxx) * .5f) * S16, W.ground + (DL1_GROUND_Y - (gy + g->maxy)) * S16, g->kind == DL1_K_BOSS && !dl_boss ? WALL_Z + 5 * S16 : nth * .01f};
     if (g->slot < 13 && dl_held[g->slot].hold && pool_o[g->slot].live) { at.x = dl_held[g->slot].x + (g->minx + g->maxx) * .5f * S16; at.y = dl_held[g->slot].y - g->maxy * S16; }      /* in Kirby's breath */
     PixThing t = {b, w, h, pal, 7, 0, at, S16, 0, dl_look, 4, 0}; pix_draw(1 + g->slot, &t); }
-static void curtains(void) { static u8 one[4 * 11]; static const u32 dark[2] = {0, 0x000000}; if (!one[0]) for (int i = 0; i < 44; i++) one[i] = 1; f32 m = dl_left + PICTURE_W / 2; for (int i = 0; i < 2; i++) { PixThing t = {one, 4, 11, dark, 2, 77, {m + (i ? 1 : -1) * (PICTURE_W / 2 + 2), W.ground - 3, 3}, 1, 0, PIX_LOOK_SPRITE, 0, 0}; pix_draw(40 + i, &t); }
-    static u8 low[24]; if (!low[0]) for (int i = 0; i < 24; i++) low[i] = 1; PixThing t = {low, 12, 2, dark, 2, 78, {m, W.ground - 3, 3}, 1, 0, PIX_LOOK_SPRITE, 0, 0}; pix_draw(42, &t); }      /* beside and below the original's picture there is nothing */
+static void curtains(void) { static u8 one[4 * 11]; static const u32 dark[2] = {0, 0x000000}; if (!one[0]) for (int i = 0; i < 44; i++) one[i] = 1; f32 m = dl_left + PICTURE_W / 2, more = beside(); for (int i = 0; i < 2; i++) { PixThing t = {one, 4, 11, dark, 2, 77, {m + (i ? 1 : -1) * (PICTURE_W / 2 + 2 + more), W.ground - 3, 3}, 1, 0, PIX_LOOK_SPRITE, 0, 0}; pix_draw(40 + i, &t); }
+    static u8 low[72]; if (!low[0]) for (int i = 0; i < 72; i++) low[i] = 1; PixThing t = {low, more > 0 ? 36 : 12, 2, dark, 2, 78, {m, W.ground - 3, 3}, 1, 0, PIX_LOOK_SPRITE, 0, 0}; pix_draw(42, &t); }      /* beside and below the original's picture there is nothing */
 static int showing; static void show_off(const char *why) { if (!showing) return; showing = 0; pix_ortho(0, 0, 0); pix_view(0, 0, 0); pix_hide_stage(0); pix_hide_boss(0); pix_hide_kirby(0); api->log("dl1: the picture is the game's again (%s)\n", why); }
 /* the camera of any other place, and Kirby made anew for another room: the fight's own picture ends with its room, however it is left */
 static u32 place_tick; static ImportFn orig_place, orig_new; static void place(Ctx *c, void *u) { (void)u; place_tick = GetTickCount(); if (showing && (!running || peek(c->x[0]) != boss_home)) show_off("another place's camera"); orig_place(c); }
 static void new_kirby(Ctx *c, void *u) { u64 m = c->x[0]; (void)u; if (running && (!px_hero || !px_body() || m == px_body())) { running = 0; boss_home = 0; show_off("a new room"); } orig_new(c); }
 static void show(Ctx *c) {
     int on = running && the_boss && boss_home && px_comp == boss_home; if (!on) { if (showing) { show_off("no fight here"); pix_begin(c); pix_end(c); } return; }
-    if (!showing) { showing = 1; level_made = 0; api->log("dl1: %d the original's picture is on, look %d, middle %d %d\n", frames_, dl_look, m_(dl_left + PICTURE_W / 2), m_(W.ground + 2.5f)); }
+    if (!showing) { showing = 1; level_made = 0; colours(); api->log("dl1: %d the original's picture is on, look %d, middle %d %d\n", frames_, dl_look, m_(dl_left + PICTURE_W / 2), m_(W.ground + 2.5f)); }
     pix_ortho(1, VIEW_H, 0); pix_view(1, dl_left + PICTURE_W / 2, W.ground + PICTURE_H - 1 + VIEW_UP - VIEW_H / 2); pix_hide_stage(1); pix_hide_boss(1); pix_hide_kirby(dl_kirby || hidden_);
-    paint_begin(); pix_begin(c); pix_backdrop(0, -20); if (dv.lcd_on) { level(); for (int i = 0; i < dv.ngroup; i++) thing(&dv.group[i], i); } curtains(); pix_end(c); paint_end();
+    paint_begin(); pix_begin(c); pix_backdrop(0, -20); if (dv.lcd_on) { level(); sides(); for (int i = 0; i < dv.ngroup; i++) thing(&dv.group[i], i); } curtains(); pix_end(c); paint_end();
     PixV3 k = pix_hero_at(); if (k.x < far_l) far_l = k.x; if (k.x > far_r) far_r = k.x; if (k.y > far_u) far_u = k.y;
 #ifndef SHIP
     static int told; if (frames_ > 30 && told != frames_ && frames_ % 300 == 40) { told = frames_; f32 x, y, x2, y2; for (int d = -4; d <= 2; d += 2) if (pix_screen((PixV3){dl_left, W.ground, (f32)d}, &x, &y) && pix_screen((PixV3){dl_left + PICTURE_W, W.ground + 7, (f32)d}, &x2, &y2)) api->log("dl1: %d depth %d: the picture's left %d, right %d, ground %d, top %d of 100000\n", frames_, d, (int)(x * 100000), (int)(x2 * 100000), (int)(y * 100000), (int)(y2 * 100000));
@@ -229,7 +241,7 @@ static int number(const char *name, int none, int top) { char b[16]; u32 n = Get
 static int load(void) {
     dl_boss = number("DL1_BOSS", 0, DL1_BOSSES - 1);
     static char path[600]; u32 n = GetEnvironmentVariableA("DL1_ROM", path, 600); if (!n || n >= 600) cp(path, "C:\\Games\\DreamLand1\\rom\\dl1.gb", 600); static int z; static u8 *b; if (!b) b = slurp(path, &z); if (!b) { api->log("dl1: cannot read %s\n", path); return 0; }
-    dl_look = number("DL1_LOOK", LOOK0, 2); dl_kirby = number("DL1_KIRBY", KIRBY0, 1); u32 t = GetTickCount(); int extra = number("DL1_EXTRA", 0, 1); dl_ok = dl1_start_boss(&dl, b, (u32)z, dl_boss, extra); api->log("dl1: %s, %d bytes, the original is at %s%s: %d, after %d ms; look %d, Kirby %d\n", path, z, THE.name, extra ? " (Extra Game)" : "", dl_ok, (int)(GetTickCount() - t), dl_look, dl_kirby); return dl_ok; }
+    colours(); dl_look = number("DL1_LOOK", LOOK0, 2); dl_kirby = number("DL1_KIRBY", KIRBY0, 1); u32 t = GetTickCount(); int extra = number("DL1_EXTRA", 0, 1); dl_ok = dl1_start_boss(&dl, b, (u32)z, dl_boss, extra); api->log("dl1: %s, %d bytes, the original is at %s%s: %d, after %d ms; look %d, Kirby %d\n", path, z, THE.name, extra ? " (Extra Game)" : "", dl_ok, (int)(GetTickCount() - t), dl_look, dl_kirby); return dl_ok; }
 __declspec(dllexport) void star_options(void) { running = 0; ready = load(); }      /* for the boss hub: another boss (DL1_BOSS, DL1_EXTRA), between two fights */
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; int bad = 0; pix_start(a); pix_frame = show; for (int i = 0; i < NF; i++) bad += !a->hook(G + fn_at[i], through, (void *)(u64)i, &fn[i]);

@@ -1,5 +1,6 @@
-"""dx_table2.py <log> <shots> <table.bin>: from a run of src_dx/dx_cal2.c (16 x 16 x 16 mixtures of brightness and the colour each has on screen) to the three brightnesses for each of the 65536
-colours (5 bits red, 6 green, 5 blue), 3 x 32-bit floats each. Own measurements, nothing of the game. dx_carrier.py reads the table."""
+"""dx_table2.py game <Deluxe's romfs> <table.bin>: for each of the 65536 colours (5 bits red, 6 green, 5 blue) the three brightnesses that look like it on screen in the fight's room, 3 x 32-bit floats each.
+On screen every colour goes through a curve and then through the room's colour table (16 x 16 x 16). The table is read here from the player's own game; the curve below is our own: 16 brightnesses and the place in
+the table that each leads to. dx_carrier.py reads the result. dx_table2.py <log> <shots> <table.bin>: the same from a run of src_dx/dx_cal2.c, which shows 4096 mixtures and measures them (how the curve was found)."""
 import json, os, re, struct, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 R = [0, 12, 14, 16, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29]; G = [0, 3, 7, 10, 14, 16, 18, 20, 21, 22, 23, 24, 25, 26, 27, 28]; B = [0, 1, 3, 7, 10, 13, 15, 17, 19, 20, 21, 22, 23, 24, 25, 26]
@@ -18,6 +19,25 @@ def measure(log, shots):
         for v, x, y in L: out.setdefault(v, []).append([sorted(r[(y + b) * st + (x + a) * n + c] for a in range(-4, 5, 2) for b in range(-4, 5, 2))[12] for c in (2, 1, 0)])
     assert len(out) == 4096, len(out); print('4096 mixtures, twice measured', sum(len(q) > 1 for q in out.values()), 'largest difference', max(max(abs(a - b) for a, b in zip(q[0], q[-1])) for q in out.values()))
     return [out[v][0] for v in range(4096)]
+PLACE = [[0, .02, .03, .07, .17, .26, .37, .49, .66, .86, 1.29, 2.05, 3.39, 5.64, 9.27, 14.63], [0, .16, .29, .42, .66, .83, 1.12, 1.84, 2.38, 3.11, 4.12, 5.59, 7.68, 10.61, 14.51, 14.96],
+         [0, .25, .32, .49, .66, .89, 1.19, 1.84, 2.81, 3.56, 4.59, 5.86, 7.73, 9.91, 13.62, 15]]
+def from_game(romfs):
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'StarAlliesWhispy', 'tools')); import fres, texs
+    a = fres.load(os.path.join(romfs, 'gfx', 'Step', 'Rendering', 'ColorGrading.bfres.cmp')); t = next(t for t in texs.tex(a) if t['name'] == 'Log_2'); L = {}      # the table of Whispy's room
+    for r in range(16):
+        for g in range(16):
+            for b in range(16):
+                x = r * 4; o = t['data'] + ((g >> 3) * 16 + b) * 512 + ((x & 63) >> 5 << 8 | (g & 7) >> 1 << 6 | (x & 31) >> 4 << 5 | (g & 1) << 4 | x & 15); L[r, g, b] = a[o:o + 3]
+    out = []
+    for v in range(4096):
+        p = PLACE[0][v >> 8], PLACE[1][v >> 4 & 15], PLACE[2][v & 15]; i = [min(int(q), 14) for q in p]; f = [q - k for q, k in zip(p, i)]; c = [0, 0, 0]
+        for k in range(8):
+            w = 1
+            for q in range(3): w *= f[q] if k >> q & 1 else 1 - f[q]
+            e = L[tuple(i[q] + (k >> q & 1) for q in range(3))]
+            for q in range(3): c[q] += w * e[q]
+        out.append(c)
+    return out
 def table(F):
     def seen(p, ch):
         i = [min(int(v), 14) for v in p]; a, b, c = (v - k for v, k in zip(p, i)); o = i[0] << 8 | i[1] << 4 | i[2]
@@ -49,7 +69,7 @@ if __name__ == '__main__':
         curve = lambda c: [min(255, 255 * max(0, (.9 * c[i] + .05 * (sum(c) - c[i])) / .55) ** .6) for i in range(3)]; F = [curve([LEV[0][v >> 8], LEV[1][v >> 4 & 15], LEV[2][v & 15]]) for v in range(4096)]; T = table(F); E = []
         for v in range(65536): q = curve(struct.unpack_from('<3f', T, 12 * v)); E.append(max(abs(a - b) for a, b in zip(q, ((v >> 11) * 255 / 31, (v >> 5 & 63) * 255 / 63, (v & 31) * 255 / 31))))
         E.sort(); print('made-up curve: median error %.1f, 95 %% %.1f, worst %.1f' % (E[32768], E[62259], E[-1]))
-    elif sys.argv[1] == 'from':    # from the kept measurements (dx_curve_data.json): from <json> <table.bin>
-        open(sys.argv[3], 'wb').write(table(json.load(open(sys.argv[2]))))
+    elif sys.argv[1] == 'game':
+        with open(sys.argv[3], 'wb') as f: f.write(table(from_game(sys.argv[2])))
     else:
         F = measure(*sys.argv[1:3]); json.dump(F, open(sys.argv[3] + '.json', 'w')); open(sys.argv[3], 'wb').write(table(F))

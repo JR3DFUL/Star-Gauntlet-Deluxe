@@ -136,10 +136,10 @@ def main():
             f.write(''.join('#include "%s"\n' % os.path.join(DREAM, 'src', n).replace('\\', '/') for n in ('gb.c', 'dl1.c')))
         fight = c.dll('dl1_fight.dll', [(os.path.join(DREAM, 'src_world', 'host', 'star_whispy.c'), ['-DDL1', '-DSHIP', '-I' + os.path.join(HERE, 'StarAlliesWhispy', 'src')]), (machine, [])])
         world = c.dll('dl1_world.dll', [(os.path.join(DREAM, *n), ['-DDL1_LOOK=2']) for n in (('src', 'gb.c'), ('src', 'dl1.c'), ('src_mod', 'dl1_walk.c'))])
-        romfs, table = os.path.join(work, 'dl_romfs'), os.path.join(work, 'dx_table.bin')
+        romfs, table = os.path.join(work, 'dl_romfs'), os.path.join(work, 'dx_table2.bin')
         if not os.path.isfile(table):
             print('  working out the colours (once, about a minute) ...', flush=True)
-            run([sys.executable, os.path.join(DREAM, 'tools', 'dx_table2.py'), 'from', os.path.join(DREAM, 'tools', 'dx_curve_data.json'), table + '.tmp'], 'Working out the colours')
+            run([sys.executable, os.path.join(DREAM, 'tools', 'dx_table2.py'), 'game', c.romfs, table + '.tmp'], 'Working out the colours')
             os.replace(table + '.tmp', table)
         env = dict(os.environ, DX_TABLE=table)
         r = subprocess.run([sys.executable, os.path.join(DREAM, 'tools', 'dx_carrier.py'), c.romfs, romfs], capture_output=True, text=True, errors='replace', env=env)
@@ -174,12 +174,16 @@ def main():
         with open(os.path.join(work, 'dl1.gb'), 'wb') as f:
             f.write(rom)
         more += ['--dream-land', os.path.join(work, 'dl1.gb'), portraits]
+    pictures = os.path.join(work, 'pictures')
+    run([sys.executable, os.path.join(HUB, 'menu_layout.py'), c.romfs, pictures], 'Making the menu for Magolor\'s screen')
+    shutil.copytree(os.path.join(pictures, 'lyt'), os.path.join(d, 'romfs', 'lyt'), dirs_exist_ok=True)
+    print('  made the menu for Magolor\'s screen', flush=True)
     if more:
-        pictures = os.path.join(work, 'pictures')
         run([sys.executable, os.path.join(HUB, 'next_pictures.py'), c.romfs, pictures] + more, 'Making the pictures of the next boss')
-        put(os.path.join(pictures, 'lyt', 'Step', 'Parts.arc.cmp'), os.path.join(d, 'romfs', 'lyt', 'Step'))
+        run([sys.executable, os.path.join(HUB, 'player_faces.py'), c.romfs, pictures] + more, 'Making the faces of the characters')
+        shutil.copytree(os.path.join(pictures, 'lyt'), os.path.join(d, 'romfs', 'lyt'), dirs_exist_ok=True)
         put(os.path.join(pictures, 'next_pictures.txt'), d)
-        print('  made the pictures of the next boss', flush=True)
+        print('  made the pictures of the next boss and the faces of the characters', flush=True)
     if rom:
         d = os.path.join(mods, 'DreamLand')
         put(fight, d, 'dl1_fight.off')

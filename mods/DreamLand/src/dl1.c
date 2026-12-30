@@ -206,7 +206,8 @@ static void build(Dl1 *d,const GB *n,Dl1View *v){
   if(!d->world){ int w=LW(0xD03F),hh=LW(0xD040),cx=v->cam_x>>11,cy=v->cam_y>>11; v->any_cell_changed=0;
     for(y=0;y<DL1_ROOM_CH;y++) for(x=0;x<DL1_ROOM_CW;x++){ u8 t=0,s=0,ch; int bx=x-(l->orgx>>3),by=y-(l->orgy>>3); if(bx>=0&&by>=0&&(bx>>1)<w&&(by>>1)<hh){ u8 m=n->wram[0x100+(by>>1)*w+(bx>>1)]; t=n->wram[0x600+m*4+(by&1)*2+(bx&1)]; s=n->wram[0xA00+m]; }
       if(v->lcd_on&&x>=cx&&x<cx+21&&y>=cy&&y<cy+17) t=n->vram[((n->lcdc&8)?0x1C00:0x1800)+(((n->scy>>3)+y-cy)&31)*32+(((n->scx>>3)+x-cx)&31)];
-      ch=d->fresh||t!=d->cell[y][x]||!same[t]; v->cell_changed[y][x]=ch; v->any_cell_changed|=ch; v->cell[y][x]=t; v->solid[y][x]=s; d->cell[y][x]=t; } }
+      ch=d->fresh||t!=d->cell[y][x]||!same[t]; v->cell_changed[y][x]=ch; v->any_cell_changed|=ch; v->cell[y][x]=t; v->solid[y][x]=s; d->cell[y][x]=t; }
+    for(i=0;i<2;i++) for(x=0;x<DL1_SIDE_C;x++){ int bx=(i?DL1_ROOM_CW+x:x-DL1_SIDE_C)-(l->orgx>>3); v->side_there[i][x]=bx>=0&&(bx>>1)<w; for(y=0;y<DL1_ROOM_CH;y++){ int by=y-(l->orgy>>3); v->side[i][y][x]=v->side_there[i][x]&&by>=0&&(by>>1)<hh?n->wram[0x600+n->wram[0x100+(by>>1)*w+(bx>>1)]*4+(by&1)*2+(bx&1)]:0; } } }
   /* Kirby */
   v->kanim=(u8)kirby_anim(d,l); v->kstate=(u8)kirby_state(l,v->kanim); if(d->dance){ v->kstate=DL1_KS_DANCE; v->kanim=255; } else if(v->kstate==DL1_KS_DEAD) v->kanim=255; v->kfacing=LH(0xFF92)>>5&1; v->kinvincible=LW(0xD3F5); v->konground=LH(0xFF8D)>>6&1;
   v->kx=v->cam_x+(LW(0xD140)-8)*256+LW(0xD054); v->ky=v->cam_y+(LW(0xD150)-16)*256+LW(0xD056);

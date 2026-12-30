@@ -12,6 +12,7 @@
 #include "gb.h"
 
 #define DL1_ROOM_CW 21          /* cells of 8x8; the 21st column only shows while the picture scrolls (View.bg_dx) */
+#define DL1_SIDE_C 26
 #define DL1_ROOM_CH 49
 #define DL1_ARENA_Y 256         /* room pixels */
 #define DL1_GROUND_Y 368
@@ -101,6 +102,7 @@ typedef struct Dl1View {
   u8 solid[DL1_ROOM_CH][DL1_ROOM_CW];         /* 0 = air, else the original's collision number of that block (2 = solid ...) */
   u8 cell_changed[DL1_ROOM_CH][DL1_ROOM_CW];  /* 1: number or pixels of this cell differ from the last step (all 1 after a start) */
   int any_cell_changed;
+  u8 side[2][DL1_ROOM_CH][DL1_SIDE_C],side_there[2][DL1_SIDE_C]; /* the level's own map to the left ([0], the last one is next to the picture) and right (from column 21) of it; there = the level has such a column */
   u8 tile[256][64]; u8 tile_changed[256];
   u8 bgp[4], obp[2][4];         /* colour index -> shade 0 (lightest) .. 3 (darkest) */
   u8 lcd_on;                    /* 0: the original shows a white picture (loading) */

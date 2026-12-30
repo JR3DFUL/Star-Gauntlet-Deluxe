@@ -40,3 +40,12 @@ title.keys
 /mods/**/*.lib
 /mods/**/*.obj
 /mods/**/last_run.txt
+/mods/**/*.gb
+/mods/**/*.nes
+/mods/**/*.cmp
+/mods/**/*.png
+/mods/**/*.bmp
+/mods/**/*.raw
+/mods/**/next_pictures.txt
+/mods/**/star_allies.txt
+/mods/**/where.txt
