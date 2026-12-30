@@ -60,6 +60,14 @@ class Watch:
             self.line(p.decode('utf-8', 'replace').rstrip('\r'))
 
 
+def picture_switches():
+    """Some passes read the picture they are drawing into. On NVIDIA cards that leaves a grid of small squares, so they read a copy instead."""
+    out = []
+    for name in ('SSBU_VK_COLORCOPY', 'SSBU_VK_DEPTHCOPY'):
+        out += ['--env', name + '=' + os.environ.get(name, '1')]      # set it to 0 yourself to turn it off
+    return out
+
+
 def main():
     if not os.path.isdir(os.path.join(SAVE, 'save')):
         real = os.path.join(BUILD, 'userdata', 'save')
@@ -77,7 +85,7 @@ def main():
     w, log, p = Watch(), None, None
     try:
         p = subprocess.Popen([sys.executable, os.path.join(REPO, 'scripts', 'run.py'), '--userdata', SAVE,
-                              '--env', 'SSBU_FSLOG=1'] + sys.argv[1:])
+                              '--env', 'SSBU_FSLOG=1'] + picture_switches() + sys.argv[1:])
         while True:
             over = p.poll() is not None
             if not log:
