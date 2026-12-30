@@ -16,12 +16,12 @@ struct Obj {
     V3 pos, base, vel, center, view_off, moved; int right, air;
     int hp, hp_max, hp_min, invincible; f32 radius;
     char state[128]; u8 sbuf[2][1024]; int cur; char next[128]; int has_next, started; u64 state_age;
-    char scr[NSCRIPT][128]; char aname[48][32]; Fiber *sf, *bf; int script; int brain_on; char brain[64];
+    char scr[NSCRIPT][128]; char aname[48][32]; unsigned char ares[48]; const char *apath;      /* which of his motion files each animation is in, and the one of the present animation */ Fiber *sf, *bf; int script; int brain_on; char brain[64];
     char was_anim[64]; f32 was_frame, anim_age; int anim; f32 frame, rate; int anim_end, looped; int sub[4]; f32 anim_len; int anim_loop;
     Rot rh, rd, rv, rha, rva, rda; Fx fx[10]; f32 scale_base, scale_model, scale_state, scale; int visible;
     Branch atk[8], hit[8], root; int body_hits, body_attacks, no_body; char on_dmg[128], on_atk[128];
-    void *custom; char custom_cls[128]; int trig[16]; u32 signal; int angry, angry_hp; f32 angry_rate; char angry_fn[128];
-    const char *nname[24]; f32 se_less; V3 prev; int hitstop, sf_new, placed, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow, nururi; V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age; f32 mtx_sc;
+    void *custom; char custom_cls[128]; int trig[16]; u32 signal; int eat_weight;      /* Vacuum.Receiver.setEatWeight: 2 = he counts as two in the mouth */ int angry, angry_max;      /* Chara.AngryCtrl (1898e0): how angry he is, 0 not yet, and the last degree he has */ f32 angry_rate[6]; char angry_fn[6][96];
+    const char *nname[24]; f32 se_less; V3 prev; int hitstop, sf_new, placed, land, wall; char model_path[96], anim_path[96]; int inst, use_map, shadow; struct { char def[3], on[3]; int set, mode, id, n; V3 off; f32 r; V2 sum, dir; } nu;      /* Chara.NururiCtrl (sa_host.c: nururi) */ V3 last, target_at; void *user; f32 mtx[3][4]; int mtx_age; f32 mtx_sc;
     int can_capture, vac_res, vac_off, anim_mem, sub_slots, nplay; f32 blend; char anim_name[64], entry[32];                         /* what is played, which model of the file */
     Dmg dmg, kept, cand; int hurt_wait;      /* DamageInfoCtrl: the hit of this frame, the last one there was, and the strongest that has reached it and is still to be answered */
     struct { int hp, part; } corpse; struct { int on, prev; } sflag[2]; int no_change, no_burst, cap_ignore, only_seen, dead_asked;      /* hitPointCorpse; StateChecker damageState, iceCubeState; ObjCollReactor; Capture.Receiver; DeadEffectCtrl */
@@ -38,10 +38,10 @@ struct Obj {
     int team;       /* OColl.TeamNo as its settings say; 0 = not said */
     int owner;      /* 1 + the player whose weapon this is, 0 for everything of the boss */ Obj *captor; V3 cap_off; u32 cap_sig, sets; f32 resist; int dead_fx, dead_se, dead_quake, chewed; V3 cap_at, cap_po; int cap_on, cap_set, cap_res, cap_try, uncaged; f32 sq_amt; int sq_n, sq_i; V2 cdiff; int can_capture0, no_death; int cap_kind, cap_next, cap_nset, cap_ix, cap_ndon; struct { Obj *o; int i, w; } cap_nd; f32 dead_fxs; V3 node_deg; int node_deg_on; Obj *flash_of; /* his colour flashes are another's (FlashCtrl.setParent) */ int cap_mon; f32 cap_mx[3][4]; int parent1; /* 1 + who made it (Owner.parentId) */ int root1; /* 1 + the thing at the root of who made it (OColl.Owner.rootId), 0: itself */ V3 rot_m[3]; int rot_age; const char *an_res[3]; u32 res_of[3]; int hp_full, retry_kind, handicap, lost, wait_more, no_count;                       /* swallowed: who holds this hero, where */
 };
-typedef struct { char cls[128]; u8 buf[1024]; int prio, live, started, ending, blend, seq, age, left; V3 target, front; f32 height, w; } Filter;
+typedef struct { char cls[128]; u8 buf[1024]; int prio, live, started, ending, blend, seq, age, left; V3 target, front, up; f32 height, w; } Filter;
 typedef struct {
     f32 ground, left, right;                          /* arena floor and edges */
-    Box2 view; V3 cam_target; f32 cam_height; int cam_blend, cam_prio, cam_seq, cam_set; V3 cam_front, cam_base; f32 cam_base_h; Filter filt[12];
+    Box2 view; V3 cam_target; f32 cam_height; int cam_blend, cam_prio, cam_seq, cam_set; V3 cam_front, cam_up, cam_base; f32 cam_base_h; Filter filt[12];
     int mode_arena, frame; u32 seed;
     /* what happened this frame, for the game to carry out */
     struct { int what; int a, b; f32 x, y, z, s; char name[64]; Obj *o; } ev[256]; int nev; V3 quake; int stop; f32 white, white_down; int blur; V3 blur_at;     /* everything stands still; white picture; blur at his defeat */

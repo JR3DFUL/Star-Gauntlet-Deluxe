@@ -37,26 +37,28 @@ def main(boss, S, out):
             d = m.d; sk, = U('<I', d, m.sk + 0x48 if not f.new else m.sk + 4); mode, eul = sk >> 8 & 3, sk >> 12 & 7; names = m.bones; rest = []
             for i in range(len(names)):
                 fl, v = m.srt(i); q = quat(*v[3:6]) if eul == 1 else v[3:7]; rest.append((*v[:3], *q, *v[7:]))
-            md = rd(motion); g = fres.F(md); q = g.q; have = g.dic(q(0x40)); s0 = q(0x38); anims = []
-            for k, a in enumerate(have):
-                if want and not any(a.startswith(x) for x in want): continue
-                s = s0 + 0x60 * k; assert md[s:s + 4] == b'FSKA'; afl, = U('<I', md, s + 0x48); frames, = U('<I', md, s + 0x4c); nb, = U('<H', md, s + 0x58); aeul = afl >> 12 & 7; loop = afl >> 2 & 1; sb = q(s + 0x30); B = {}
-                for z in range(nb):
-                    r = sb + 0x28 * z; n = g.str(q(r)); fl, = U('<I', md, r + 0x18); nc, = U('<B', md, r + 0x1e); base = q(r + 16); p = base; j = names.index(n) if n in names else None
-                    if j is None: continue
-                    sc, ro, tr = list(rest[j][:3]), None, list(rest[j][7:])      # what the animation does not say stays as the skeleton has it
-                    if fl & 8: sc = list(U('<3f', md, p)); p += 12
-                    if fl & 16: ro = list(U('<4f', md, p)); p += 16
-                    if fl & 32: tr = list(U('<3f', md, p)); p += 12
-                    B[j] = (fl, sc, ro if ro else ([0, 0, 0, 1]), tr, [Curve(md, g, q(r + 8) + 0x30 * c) for c in range(nc)], ro is None and not any(fl >> x & 1 for x in (9, 10, 11, 12)))
-                data = bytearray()
-                for x in range(frames + 1):
-                    for j in range(len(names)):
-                        if j not in B: data += struct.pack('<10f', *rest[j]); continue
-                        fl, sc, ro, tr, C, still = B[j]; v = [0] + sc + tr + [0] + ro      # as the animation keeps it: 4 scale, 16 move, 32 rotation
-                        for c in C: v[c.to // 4] = c.at(x)
-                        r = v[8:12]; r = rest[j][3:7] if still else quat(*r[:3]) if aeul == 1 else r; l = math.sqrt(sum(y * y for y in r)) or 1; data += struct.pack('<10f', *v[1:4], *[y / l for y in r], *v[4:7])
-                anims.append((a, frames, loop, bytes(data)))
+            anims = []
+            for mf in [motion] if type(motion) is str else motion:
+                md = rd(mf); g = fres.F(md); q = g.q; have = g.dic(q(0x40)); s0 = q(0x38)
+                for k, a in enumerate(have):
+                    if want and not any(a.startswith(x) for x in want): continue
+                    s = s0 + 0x60 * k; assert md[s:s + 4] == b'FSKA'; afl, = U('<I', md, s + 0x48); frames, = U('<I', md, s + 0x4c); nb, = U('<H', md, s + 0x58); aeul = afl >> 12 & 7; loop = afl >> 2 & 1; sb = q(s + 0x30); B = {}
+                    for z in range(nb):
+                        r = sb + 0x28 * z; n = g.str(q(r)); fl, = U('<I', md, r + 0x18); nc, = U('<B', md, r + 0x1e); base = q(r + 16); p = base; j = names.index(n) if n in names else None
+                        if j is None: continue
+                        sc, ro, tr = list(rest[j][:3]), None, list(rest[j][7:])      # what the animation does not say stays as the skeleton has it
+                        if fl & 8: sc = list(U('<3f', md, p)); p += 12
+                        if fl & 16: ro = list(U('<4f', md, p)); p += 16
+                        if fl & 32: tr = list(U('<3f', md, p)); p += 12
+                        B[j] = (fl, sc, ro if ro else ([0, 0, 0, 1]), tr, [Curve(md, g, q(r + 8) + 0x30 * c) for c in range(nc)], ro is None and not any(fl >> x & 1 for x in (9, 10, 11, 12)))
+                    data = bytearray()
+                    for x in range(frames + 1):
+                        for j in range(len(names)):
+                            if j not in B: data += struct.pack('<10f', *rest[j]); continue
+                            fl, sc, ro, tr, C, still = B[j]; v = [0] + sc + tr + [0] + ro      # as the animation keeps it: 4 scale, 16 move, 32 rotation
+                            for c in C: v[c.to // 4] = c.at(x)
+                            r = v[8:12]; r = rest[j][3:7] if still else quat(*r[:3]) if aeul == 1 else r; l = math.sqrt(sum(y * y for y in r)) or 1; data += struct.pack('<10f', *v[1:4], *[y / l for y in r], *v[4:7])
+                    anims.append((a, frames, loop, bytes(data)))
             print(path, entry, len(names), 'bones, scale mode', mode, 'angles', eul, 'segments', sum(m.srt(i)[0] >> 23 & 1 for i in range(len(names))), len(anims), 'animations', sum(len(a[3]) for a in anims), 'bytes'); M.append((path, entry, names, [p & 0xffff | (m.srt(i)[0] >> 23 & 1) << 16 for i, p in enumerate(m.parent)], rest, anims))
     if out is None: return M
     head = bytearray(struct.pack('<4sI', b'SABN', len(M))); size = 8 + sum(136 + len(x[2]) * 76 + len(x[5]) * 60 for x in M); blob = bytearray()

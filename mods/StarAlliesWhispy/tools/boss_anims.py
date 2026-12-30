@@ -22,12 +22,14 @@ def shown(w, sources):
     w.ptr(0x78, t0); w.ptr(0x80, w.table([x[0] for x in sources])); P('<H', o, 0xe6, len(sources))
 
 def make(dx, sa, pre='', mats={}):
-    sa = bytes(sa); I = fres.info(sa); b, l = motions(dx, [(pre + a, sa, a) for a in I['skel']]) if I['skel'] else (None, {})
+    """sa: one file, or several whose animations all have different names"""
+    L = [bytes(x) for x in sa] if type(sa) is list else [bytes(sa)]; J = [fres.info(x) for x in L]; I = {k: [(pre + a, x, a) for x, y in zip(L, J) for a in y[k]] for k in ('skel', 'mat', 'vis')}; assert all(len({a[0] for a in v}) == len(v) for v in I.values()), 'the same name twice'
+    b, l = motions(dx, I['skel']) if I['skel'] else (None, {})
     if b is None:
         b, _ = motions(dx, []); b = bytearray(b)
     if not (I['mat'] or I['vis']): return bytes(b), l
-    w, n = faces.add(bytes(b), [(pre + a, sa, a) for a in I['mat']], mats); o = w.o
+    w, n = faces.add(bytes(b), I['mat'], mats); o = w.o
     if not n: P('<QQ', o, 0x68, 0, 0); w.ptrs = [p for p in w.ptrs if p not in (0x68, 0x70)]
     if not I['skel']: P('<QQ', o, 0x58, 0, 0); w.ptrs = [p for p in w.ptrs if p not in (0x58, 0x60)]
-    if I['vis']: shown(w, [(pre + a, sa, a) for a in I['vis']])
+    if I['vis']: shown(w, I['vis'])
     return faces.finish(w, n, 0xe4), l

@@ -31,10 +31,13 @@ sys.path.insert(0, os.path.join(MODS, 'StarGauntletDoorTest'))
 import start_door_test as door                               # noqa: E402
 
 NAMES = os.path.join(MODS, 'Star Gauntlet Names')              # a folder of its own: it has to come first in the alphabet, the first one wins
-FOLDERS = [os.path.join(MODS, m, 'romfs') for m in ('StarAlliesWhispy', 'StarAlliesYggy', 'StarAlliesKracko', 'StarAlliesZan', 'StarAlliesMorpho', 'StarAlliesFlamberge', 'StarAlliesFrancisca', 'DreamLand', 'DreamLand2', 'Star Gauntlet Names')]
+STAR_ALLIES = {'whispy': 'StarAlliesWhispy', 'yggy': 'StarAlliesYggy', 'sa-kracko': 'StarAlliesKracko', 'sa-zan': 'StarAlliesZan', 'sa-morpho': 'StarAlliesMorpho', 'sa-flamberge': 'StarAlliesFlamberge', 'sa-francisca': 'StarAlliesFrancisca',
+               'sa-zan-ex': 'StarAlliesZanEx', 'sa-flamberge-ex': 'StarAlliesFlambergeEx', 'sa-francisca-ex': 'StarAlliesFranciscaEx', 'sa-hyness': 'StarAlliesHyness',
+               'sa-meta-knight': 'StarAlliesMetaKnight', 'sa-dedede': 'StarAlliesDedede', 'sa-pon-con': 'StarAlliesPonCon', 'sa-void': 'StarAlliesVoid'}      # each boss is a mod of his own
+FOLDERS = [os.path.join(MODS, m, 'romfs') for m in list(STAR_ALLIES.values()) + ['DreamLand', 'DreamLand2', 'Star Gauntlet Names']]
 ADV, ADV2 = os.path.join(MODS, 'Adventure', 'adv_fight.off'), os.path.join(MOD, 'adv_fight2.off')
 FIGHT, FIGHT2 = os.path.join(MODS, 'DreamLand', 'dl1_fight.off'), os.path.join(MOD, 'dl1_fight2.off')
-LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland', 'dreamland2', 'adventure', 'sa-kracko', 'sa-zan', 'sa-morpho', 'sa-flamberge', 'sa-francisca')      # HUB: BOSS[] in hub.c
+LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland', 'dreamland2', 'adventure', 'sa-kracko', 'sa-zan', 'sa-morpho', 'sa-flamberge', 'sa-francisca', 'sa-zan-ex', 'sa-flamberge-ex', 'sa-francisca-ex', 'sa-hyness', 'sa-meta-knight', 'sa-dedede', 'sa-pon-con', 'sa-void')      # HUB: BOSS[] in hub.c
 with open(os.path.join(MOD, 'bosses.json'), encoding='utf-8') as f_:
     LISTS = json.load(f_)
 GAMES, BOSSES = LISTS['games'], {b['id']: b for b in LISTS['bosses']}
@@ -55,7 +58,8 @@ def folders(on):
 
 def there(hub):
     """Is the mod for these bosses set up on this PC?"""
-    need = {'whispy': ['StarAlliesWhispy/star_whispy.off'], 'yggy': ['StarAlliesYggy/star_whispy.off'], 'sa-kracko': ['StarAlliesKracko/star_whispy.off'], 'sa-zan': ['StarAlliesZan/star_whispy.off'], 'sa-morpho': ['StarAlliesMorpho/star_whispy.off'], 'sa-flamberge': ['StarAlliesFlamberge/star_whispy.off'], 'sa-francisca': ['StarAlliesFrancisca/star_whispy.off'],  'dreamland': ['DreamLand/dl1_fight.off', 'DreamLand/dl1.gb'], 'dreamland2': ['DreamLand2/dl2_fight.off', 'DreamLand2/dl2.gb'], 'adventure': ['Adventure/adv_fight.off', 'Adventure/adv.nes']}
+    need = {k: [v + '/star_whispy.off'] for k, v in STAR_ALLIES.items()}
+    need.update({'dreamland': ['DreamLand/dl1_fight.off', 'DreamLand/dl1.gb'], 'dreamland2': ['DreamLand2/dl2_fight.off', 'DreamLand2/dl2.gb'], 'adventure': ['Adventure/adv_fight.off', 'Adventure/adv.nes']})
     return all(os.path.isfile(os.path.join(MODS, n)) for n in need.get(hub, []))
 
 

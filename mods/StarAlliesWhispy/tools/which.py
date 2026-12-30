@@ -12,4 +12,5 @@ W = {'whispy': dict(room='Boss01', deco='Grass', bg='Bg04', light='LightBoss', a
      'iceex': dict(room='Boss15', deco='PlanetSnow', bg='Bg01', light='Light01', at=(0, 1), boss=(256, 80), start=(152, 80), bgpos=(0, 0, 0), model='Model', zones=False),
      'fireex': dict(room='Boss16', deco='PlanetVolcano', bg='Bg01', light='Light02', at=(0, 1), boss=(256, 80), start=(152, 80), bgpos=(0, 0, 0), model='Model', zones=False),
      'thunderex': dict(room='Boss17', deco='Altar', bg='Bg01', light='Light01', at=(0, 1), boss=(256, 80), start=(152, 80), bgpos=(16, 5, 0), model='Model', zones=False),
+     'hiness': dict(room='Boss18', deco='Altar', bg='Bg01', light='Light01', at=(0, 1), boss=(256, 80), start=(152, 80), bgpos=(16, 5, 0), model='Model', zones=False),
      'kracko': dict(room='Boss11', deco='PlanetRemains', bg='Bg01', light='Light01', at=(6, 9), boss=(352, 208), start=(280, 208), bgpos=(41, -40, -80), model='Model', zones=False)}[BOSS]

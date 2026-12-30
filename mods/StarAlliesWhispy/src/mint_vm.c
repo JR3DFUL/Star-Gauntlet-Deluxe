@@ -188,7 +188,7 @@ int vm_run(Fiber *t) {
         case 0x49: {
             if (m->lk[v] == 2) { f->pc = pc; ((Native *)m->link[v])->fn(t, &r[z]); if (!t->live) return 0; break; }
             if (!m->lk[v]) { Native *o = get(m->xref[v], K_NAT); if (o && o->fn) { m->link[v] = o; m->lk[v] = 2; pc--; break; } }   /* a script function the game side carries out itself */
-            Fn *g; if (!m->lk[v]) { g = get(m->xref[v], K_FN); if (!g) { f->pc = pc; vm_logf("wanted %s", nm(m->xref[v])); fault(t, "script function not loaded", q); return 0; } { Native *o = skipped(g); if (o) { m->link[v] = o; m->lk[v] = 2; pc--; break; } } init_cls(g->c); m->link[v] = g; m->lk[v] = 1; } g = m->link[v];
+            Fn *g; if (!m->lk[v]) { g = get(m->xref[v], K_FN); if (!g) { f->pc = pc; vm_logf("wanted %s", nm(m->xref[v])); fault(t, "script function not loaded", q); return 0; } { Native *o = skipped(g), *q2 = o ? get(m->xref[v], K_NAT) : 0; if (q2 && q2->fn) o = q2; /* one of them that is answered here after all */ if (o) { m->link[v] = o; m->lk[v] = 2; pc--; break; } } init_cls(g->c); m->link[v] = g; m->lk[v] = 1; } g = m->link[v];
             f->pc = pc; if (t->depth >= 47) { fault(t, "calls too deep", q); return 0; }
             r = &r[z]; f = &t->fr[t->depth++]; *f = (Frame){g, g->code, r, t->sp}; pc = g->code; m = g->c->m; break; }
         case 0x10: r[z] = r[x]; break;      /* from the holder of an engine object to the object: here both are the same pointer (Mint.ManagedRawptr.Generic) */

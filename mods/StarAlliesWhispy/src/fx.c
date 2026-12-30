@@ -13,8 +13,8 @@ typedef struct { int id; const char *file, *set, *his; } FxRow; static const FxR
 #define NTAB0 (int)(sizeof fx_tab / sizeof *fx_tab)
 static const FxRow *fx_row(int t) { return t < NTAB0 ? (const FxRow *)&fx_tab[t] : &fx_own[t - NTAB0]; }
 static int fx_again(int t) { const FxRow *r = fx_row(t); for (int i = 0; i < t; i++) { const FxRow *q = fx_row(i); if (q->id == r->id && s_eq(q->file, r->file) && s_eq(q->set, r->set)) return 1; } return 0; }
-enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, X_POLY, X_POLYSLOT, X_PARAM, X_GAP, X_PSIZE, NX };
-static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0, 0x744970, 0x744a80, 0x7474bc, 0x747430, 0x743530}; static ImportFn xf[NX];
+enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, X_POLY, X_POLYSLOT, X_PARAM, X_GAP, X_PSIZE, X_COLOR, X_LIFE, NX };
+static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0, 0x744970, 0x744a80, 0x7474bc, 0x747430, 0x743530, 0x743074, 0x747858}; static ImportFn xf[NX];
 static void fx_through(Ctx *c, void *u) { xf[(int)(u64)u](c); }
 /* ribbons (the heart's trail and its halo). Star Allies hands its shaders two corners per point, 80 bytes each; Deluxe one record of 48 bytes per point that its own shaders fetch themselves.
    Deluxe still lays out the 80 bytes for a shader that asks for them, so before such a ribbon is drawn its points are written as Star Allies writes them and handed over as corners. */
@@ -227,6 +227,8 @@ static void fx_step(Ctx *c) {
         else if (q->what == 8) { static char key[64]; static f32 v[4]; cp(key, q->name, 64); m_cpy(v, q->col[0], 16); xcall(c, X_PARAM, 3, (u64[]){h->req, P(key), P(v)}); static int told; if (told++ < 6) api->log("fx: %d %s of an effect's model is %d %d %d %d\n", frames_, key, m_(v[0]), m_(v[1]), m_(v[2]), m_(v[3])); }
         else if (q->what == 9) xcall(c, X_GAP, 2, (u64[]){h->req, fl(q->scale)});
         else if (q->what == 10) { static struct { u64 req; char key[32]; } py; py.req = h->req; static V3 s; s = q->at; xcall(c, X_PSIZE, 2, (u64[]){P(&py), P(&s)}); }
+        else if (q->what == 12) { static struct { u64 req; char key[32]; } pc; pc.req = h->req; static f32 v[4]; m_cpy(v, q->col[0], 16); xcall(c, X_COLOR, 2, (u64[]){P(&pc), P(v)}); }
+        else if (q->what == 13) xcall(c, X_LIFE, 2, (u64[]){h->req, fl(q->scale)});
         else if (q->what == 6 || q->what == 7) fx_tint(c, h, q->what - 6, q->col[q->what - 6]);
         else if (q->what == 5) { h->ratio = q->scale; xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)}); }
         else if (q->what == 4) { static struct { u64 req; char key[32]; } px; px.req = h->req; static V3 s; s = q->at; xcall(c, X_PSCALE, 2, (u64[]){P(&px), P(&s)}); } }

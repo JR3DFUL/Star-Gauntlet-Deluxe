@@ -15,6 +15,7 @@ def main(boss, S, D, O):
     for f, (mats, motion) in b.get('skin', {}).items():
         d = rd(f); names = mdl.M(d).mats; p.SEE_THROUGH = {m for m in names if mats.get(m) == 'see'}
         p.MATS.clear(); p.MATS.update({m: ('EyeC' if mats.get(m) == 'see' else 'WhispyC', 1., m) for m in names}); out(f, p.port(host, d))
+        if motion and type(motion) is not str: r, l = boss_anims.make(mo, [rd(x) for x in motion]); motion = motion[0]; out(motion, r); continue      # animations of several files, one after the other
         if motion: r, l = boss_anims.make(mo, rd(motion)); out(motion + ('Motion' if motion == f else ''), r)      # animations out of the model's own file: beside it as <name>Motion
     for f in b.get('rigid', []):
         d = rd(f); _, M = multi.parts(d); target = []

@@ -55,14 +55,18 @@ static ImportFn orig_create, orig_update, orig_begin, orig_map, orig_setup, orig
 static int sign_up, begun, hands_off, reads;
 
 /* ---- the bosses' own code mods */
-enum { M_ALLIES, M_YGGY, M_KRACKO, M_ZAN, M_MORPHO, M_FLAMBERGE, M_FRANCISCA, M_SA = M_FRANCISCA /* the last one of Star Allies */, M_DREAM, M_DREAM2, M_DL2, M_DL2K, M_ADV, M_ADV2, M_WALK, M_WALK2, MODS };
+enum { M_ALLIES, M_YGGY, M_KRACKO, M_ZAN, M_MORPHO, M_FLAMBERGE, M_FRANCISCA, M_ZAN_EX, M_FLAMBERGE_EX, M_FRANCISCA_EX, M_HYNESS, M_META, M_DEDEDE, M_PONCON, M_VOID, M_SA = M_VOID /* the last one of Star Allies */, M_DREAM, M_DREAM2, M_DL2, M_DL2K, M_ADV, M_ADV2, M_WALK, M_WALK2, MODS };
 static const struct { const char *file, *files, *env, *val; } MOD[MODS] = {      /* code; folder of its files (0: names of its own, always there); its setting while it starts */
     {"StarAlliesWhispy\\star_whispy.off", "StarAlliesWhispy\\romfs", 0, 0}, {"StarAlliesYggy\\star_whispy.off", "StarAlliesYggy\\romfs", 0, 0},
     {"StarAlliesKracko\\star_whispy.off", "StarAlliesKracko\\romfs", 0, 0}, {"StarAlliesZan\\star_whispy.off", "StarAlliesZan\\romfs", 0, 0}, {"StarAlliesMorpho\\star_whispy.off", "StarAlliesMorpho\\romfs", 0, 0}, {"StarAlliesFlamberge\\star_whispy.off", "StarAlliesFlamberge\\romfs", 0, 0}, {"StarAlliesFrancisca\\star_whispy.off", "StarAlliesFrancisca\\romfs", 0, 0},
+    {"StarAlliesZanEx\\star_whispy.off", "StarAlliesZanEx\\romfs", 0, 0}, {"StarAlliesFlambergeEx\\star_whispy.off", "StarAlliesFlambergeEx\\romfs", 0, 0}, {"StarAlliesFranciscaEx\\star_whispy.off", "StarAlliesFranciscaEx\\romfs", 0, 0}, {"StarAlliesHyness\\star_whispy.off", "StarAlliesHyness\\romfs", 0, 0},
+    {"StarAlliesMetaKnight\\star_whispy.off", "StarAlliesMetaKnight\\romfs", 0, 0}, {"StarAlliesDedede\\star_whispy.off", "StarAlliesDedede\\romfs", 0, 0}, {"StarAlliesPonCon\\star_whispy.off", "StarAlliesPonCon\\romfs", 0, 0}, {"StarAlliesVoid\\star_whispy.off", "StarAlliesVoid\\romfs", 0, 0},
     {"DreamLand\\dl1_fight.off", 0, "DL1_KIRBY", "0"}, {"StarGauntletHub\\dl1_fight2.off", 0, "DL1_KIRBY", "1"}, {"DreamLand2\\dl2_fight.off", 0, "DL2_KIRBY", "0"}, {"StarGauntletHub\\dl2_fight2.off", 0, "DL2_KIRBY", "1"}, {"Adventure\\adv_fight.off", 0, "ADV_KIRBY", "0"}, {"StarGauntletHub\\adv_fight2.off", 0, "ADV_KIRBY", "1"}, {"DreamLand\\dl1_world.off", 0, "DL1_WORLD", "1"}, {"DreamLand2\\dl2_world.off", 0, "DL2_WORLD", "1"}};
 static const struct { const char *name; int mod; } BOSS[] = {      /* HUB_BOSS, from the starter */
     {"Whispy Woods (Return to Dream Land Deluxe)", -1}, {"Whispy Woods (Star Allies)", M_ALLIES}, {"Yggy Woods (Star Allies)", M_YGGY}, {"Whispy Woods (Dream Land)", M_DREAM}, {"a boss of Dream Land 2", M_DL2}, {"a boss of Adventure", M_ADV},
-    {"Kracko (Star Allies)", M_KRACKO}, {"Zan Partizanne (Star Allies)", M_ZAN}, {"Morpho Knight (Star Allies)", M_MORPHO}, {"Flamberge (Star Allies)", M_FLAMBERGE}, {"Francisca (Star Allies)", M_FRANCISCA}};
+    {"Kracko (Star Allies)", M_KRACKO}, {"Zan Partizanne (Star Allies)", M_ZAN}, {"Morpho Knight (Star Allies)", M_MORPHO}, {"Flamberge (Star Allies)", M_FLAMBERGE}, {"Francisca (Star Allies)", M_FRANCISCA},
+    {"Zan Partizanne EX (Star Allies)", M_ZAN_EX}, {"Flamberge EX (Star Allies)", M_FLAMBERGE_EX}, {"Francisca EX (Star Allies)", M_FRANCISCA_EX}, {"Hyness (Star Allies)", M_HYNESS},
+    {"Meta Knight (Star Allies)", M_META}, {"King Dedede (Star Allies)", M_DEDEDE}, {"Pon & Con (Star Allies)", M_PONCON}, {"Void Termina (Star Allies)", M_VOID}};
 enum { BOSSES = sizeof BOSS / sizeof *BOSS };
 /* Characters: the mask a player wears (its number in the game's list of masks, kept in the save) */
 enum { MASK_KIRBY_GREEN = 3, MASK_KIRBY_YELLOW = 4, MASK_WADDLE_DEE = 9, MASK_BONKERS = 13, MASK_STAFF_DEE = 84, MASKS = 86, WORN = 11520, OWNED = 11544, CLERK_OPEN = 10681 /* in the story he opens later */, CLERK_KIND = 105, CLERK_X = 880, CLERK_Y = 512, SPARE_START = 20, SIDE_L = 608, SIDE_R = 1056, SIDE_FLOOR = 400, WALL_L = 35, WALL_R = 62      /* the middle of the ship is x 38 to 59, its floor at y 32 */ };
@@ -74,7 +78,7 @@ static void face_log(void);
 static void (*new_options[MODS])(void); static int friend_now = -1;
 static int there[MODS], chosen = -2, chosen_mod = -1, loading = -1; static char mods_dir[260];
 static int (*move_file)(const char *, const char *, u32); static int (*set_env)(const char *, const char *);
-typedef struct { int mod, always; void (*repl)(Ctx *, void *); void *user; ImportFn *orig, own; } Gate; enum { GATES = 4096 }; static Gate gate[GATES]; static int gates;
+typedef struct { int mod, always; void (*repl)(Ctx *, void *); void *user; ImportFn *orig, own; } Gate; enum { GATES = 8192 }; static Gate gate[GATES]; static int gates;
 static int active(void) { return chosen_mod; }
 static void through_gate(Ctx *c, void *u) { Gate *g = u; if (g->always || g->mod == active()) g->repl(c, g->user); else (*g->orig)(c); }
 static Gate *new_gate(uint64_t addr, void (*repl)(Ctx *, void *), void *user, ImportFn *orig) { if (gates == GATES) { api->log("hub: no place for another hook\n"); return 0; } Gate *g = &gate[gates++]; *g = (Gate){loading >= 0 ? loading : active(), addr == STAGE_BEGIN, repl, user, orig, 0}; if (!orig) g->orig = &g->own; return g; }

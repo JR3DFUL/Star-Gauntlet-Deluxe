@@ -23,7 +23,7 @@ import sys
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BOSSES = ('whispy', 'yggy', 'kracko', 'thunder', 'bknight', 'fire', 'ice')
+BOSSES = ('whispy', 'yggy', 'kracko', 'thunder', 'bknight', 'fire', 'ice', 'thunderex', 'fireex', 'iceex', 'hiness')
 STEP = 13158704, 0x49281660      # size and check number of romfs/mint/Step.bin of version 1.0.0: places in his files are known for this one only
 SCRIPTS = ('App', 'Default', 'Step')
 MADE = ('hero_auto.h', 'aura_curve.h', 'blur_curve.h', 'fruit_curve.h', 'fx_anim.h', 'fx_table.h', 'fx_table_yggy.h', 'fx_rows_ability.h')     # never in the repo

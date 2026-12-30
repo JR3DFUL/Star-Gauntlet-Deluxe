@@ -49,7 +49,7 @@ This fork adds a boss rush made of bosses from several games. It is unfinished a
 | Dream Land (Whispy Woods, Poppy Bros. Sr., Lololo, Lololo & Lalala, Kabula, Kracko Jr., Kracko, King Dedede) | your copy of the game | yes |
 | Dream Land 2 (Whispy Woods, Nruff & Nelly, Sweet Stuff, Ice Dragon, Mr. Shine & Mr. Bright, Kracko, King Dedede, Dark Matter, Efreeti, Jumper Shoot, Master Green, Blocky, Mr. Frosty, Waiu, Captain Stitch) | your copy of the game | yes |
 | Adventure (Poppy Bros. Sr., Mr. Frosty, Whispy Woods, Grand Wheelie, five fights with the Meta-Knights, Mr. Tick-Tock, Paint Roller, Bugzzy, Bonkers, Mr. Shine & Mr. Bright, Rolling Turtle, Kracko, Fire Lion, Heavy Mole, Meta Knight, King Dedede, Nightmare's Power Orb, Nightmare Wizard; each also as in the Extra Game) | your copy of the game | yes |
-| Star Allies (Whispy Woods, Yggy Woods, Kracko, Francisca, Flamberge, Zan Partizanne, Morpho Knight) | your own game file (`.nsp` or `.xci`), version 1.0.0 | yes |
+| Star Allies (Whispy Woods, Yggy Woods, Kracko, Francisca, Flamberge, Zan Partizanne, the EX forms of these three, Hyness, Morpho Knight) | your own game file (`.nsp` or `.xci`), version 1.0.0 | yes |
 
 The first setup with Star Allies unpacks your game file (about 3 GB more in the `build` folder) and takes about ten minutes longer. It needs your own `prod.keys`: the ones the installer of Kirby: Redream found, or a copy in `games`. An unpacked copy (a folder with `romfs` and `exefs`) works too, as `games/StarAllies`.
 
