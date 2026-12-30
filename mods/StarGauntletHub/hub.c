@@ -67,6 +67,9 @@ enum { BOSSES = sizeof BOSS / sizeof *BOSS };
 /* Characters: the mask a player wears (its number in the game's list of masks, kept in the save) */
 enum { MASK_KIRBY_GREEN = 3, MASK_KIRBY_YELLOW = 4, MASK_WADDLE_DEE = 9, MASK_BONKERS = 13, MASK_STAFF_DEE = 84, MASKS = 86, WORN = 11520, OWNED = 11544, CLERK_OPEN = 10681 /* in the story he opens later */, CLERK_KIND = 105, CLERK_X = 880, CLERK_Y = 512, SPARE_START = 20, SIDE_L = 608, SIDE_R = 1056, SIDE_FLOOR = 400, WALL_L = 35, WALL_R = 62      /* the middle of the ship is x 38 to 59, its floor at y 32 */ };
 static u64 save_at; static int worn(int p) { return save_at ? PEEK(save_at + WORN + 4 * p, int32_t) : 0; }
+#ifdef FACE_LOG
+static void face_log(void);
+#endif
 #define OLD_KIRBY(p) (worn(p) == MASK_KIRBY_GREEN || worn(p) == MASK_KIRBY_YELLOW)      /* 1992, 1995 */
 static void (*new_options[MODS])(void); static int friend_now = -1;
 static int there[MODS], chosen = -2, chosen_mod = -1, loading = -1; static char mods_dir[260];
@@ -232,6 +235,9 @@ static void on_pad(Ctx *c, void *user) {
     uint64_t st = c->x[0]; int who = *(int32_t *)c->x[1];
     (void)user;
     orig_pad(c);
+#ifdef FACE_LOG
+    if (who == 0) face_log();
+#endif
 #ifdef BOT      /* test only: walks to the door of boss BOT (a list, one after the other) and goes in; then stands still for a while and presses A now and then */
     if (begun && who == 0) { if (!bot_menu((u64 *)(st + 8), (int32_t *)(st + 16)) && !bot_run(c, (u64 *)(st + 8), (int32_t *)(st + 16))) bot((u64 *)(st + 8), (int32_t *)(st + 16)); menu_pad(c, st, who); return; }
 #endif
@@ -274,16 +280,34 @@ static void on_map(Ctx *c, void *user) {
 }
 
 static int is_question(u64 name) { static const char q[] = "2BtnWithText"; char w[sizeof q] = {0}; u64 n = 0; if (begun || !name || !ReadProcessMemory((void *)-1, (const void *)name, w, sizeof q, &n)) return 0; for (int i = 0; i < (int)sizeof q; i++) if (w[i] != q[i]) return 0; return 1; }
-/* The health display: a character from another game shows his own face. FACE_PANEL makes a player's display (x19 = his hero, with the player's number); the face is chosen by the
-   name of an animation, asked for at FACE_FROM (x19 = the face). The names of the Magolor Epilogue's four faces lead to the pictures player_faces.py has made. */
+/* The health display: a character from another game shows his own face. Each of the four players has a display of his own (FACE_PANEL makes it: x0, with the player's number at PANEL_PLAYER);
+   in it lies the face (at PANEL_FACE), and the hero's name chooses what it shows, asked for at FACE_FROM (x19 = the face). player_faces.py gives every character a name of his own there
+   ("Sg" and the name in its list WHO), with pictures for well, tired, hurt and beaten; nothing of the game's own heroes is used up.
+   One more character: a line in WHO (player_faces.py) and one here. mask: what he is chosen with, 0: with none yet; players: who can be him, a bit for each; star: only in the fights of
+   Star Allies; the parts one of which must be there. */
 #define FACE_PANEL 0x7100fa7d34ull
-enum { FACE_FROM = 0x7ebe74, FACE_HERO = 0xebe82c /* asked for by a hero; rest rooms ask too, without one */, HERO_NUMBER = 148 };
-static ImportFn orig_face_panel; static int panel_of = -1; static struct { u64 face; int player; } faces[8]; static int nface;
-static void on_face_panel(Ctx *c, void *user) { (void)user; int32_t n = (u32)c->x[30] == FACE_HERO ? PEEK(c->x[19] + HERO_NUMBER, int32_t) : -1; panel_of = n >= 0 && n < 4 ? n : -1; orig_face_panel(c); panel_of = -1; }
-static int face_for(int p) { int k = worn(p); if (p == 0) return k == MASK_KIRBY_GREEN ? 1 : k == MASK_KIRBY_YELLOW ? 4 : 0; if (p != 1 || chosen_mod < 0 || chosen_mod > M_SA) return 0; return k == MASK_WADDLE_DEE || k == MASK_STAFF_DEE ? 2 : k == MASK_BONKERS ? 3 : 0; }
-static void own_face(Ctx *c) { static const char name[5][12] = {"", "Mahoroa1", "Mahoroa2", "Mahoroa3", "Mahoroa4"}; if ((u32)c->x[30] != FACE_FROM) return; int p = panel_of, i;
-    for (i = 0; i < 8 && faces[i].face != c->x[19]; i++) ; if (p >= 0) { if (i == 8) i = nface++ % 8; faces[i].face = c->x[19]; faces[i].player = p; } else if (i < 8) p = faces[i].player;
-    int f = p >= 0 ? face_for(p) : 0; static int n; if (n++ < 60) api->log("hub: the face of player %d: %s\n", p + 1, f ? name[f] : "his own"); if (f) c->x[1] = (u64)name[f]; }
+enum { FACE_FROM = 0x7ebe74, PANEL_FACE = 216, PANEL_PLAYER = 1540 };
+enum { C_OWN, C_1992, C_1993, C_1995, C_DEE, C_DEE2, C_JOE, CHARACTERS };
+static const struct { const char *name; u8 mask, players, star, part, part2; } CHARACTER[CHARACTERS] = {
+    [C_1992] = {"SgKirby1992", MASK_KIRBY_GREEN, 1, 0, M_WALK, M_DREAM2}, [C_1993] = {"SgKirby1993", 0, 1, 0, M_ADV2, M_ADV2}, [C_1995] = {"SgKirby1995", MASK_KIRBY_YELLOW, 1, 0, M_WALK2, M_DL2K},
+    [C_DEE] = {"SgWaddleDee", MASK_WADDLE_DEE, 2, 1, M_ALLIES, M_YGGY}, [C_DEE2] = {"SgWaddleDee", MASK_STAFF_DEE, 2, 1, M_ALLIES, M_YGGY}, [C_JOE] = {"SgKnuckleJoe", MASK_BONKERS, 2, 1, M_ALLIES, M_YGGY}};
+static ImportFn orig_face_panel; static u64 face_of[4];
+static void on_face_panel(Ctx *c, void *user) { (void)user; int32_t n = c->x[0] ? PEEK(c->x[0] + PANEL_PLAYER, int32_t) : -1; if (n >= 0 && n < 4) face_of[n] = c->x[0] + PANEL_FACE; orig_face_panel(c); }
+static int face_for(int p) { int k = worn(p), f = 0;
+#ifdef BOT      /* test only: HUB_FACES=<a digit for each player>: the character's number in the list above */
+    { char w[8]; if (GetEnvironmentVariableA("HUB_FACES", w, 8) > (u32)p) return w[p] > '0' && w[p] < '0' + CHARACTERS ? w[p] - '0' : 0; }
+#endif
+    if (p == 0 && k) f = chosen_mod == M_DREAM2 ? C_1992 : chosen_mod == M_ADV2 ? C_1993 : chosen_mod == M_DL2K ? C_1995 : 0;      /* a fight that brings its own Kirby: he is the one who plays */
+    for (int i = 1; i < CHARACTERS && !f && k; i++) if (CHARACTER[i].mask == k && CHARACTER[i].players >> p & 1 && (!CHARACTER[i].star || (chosen_mod >= 0 && chosen_mod <= M_SA))) f = i;
+    return f && (CHARACTER[f].star || there[CHARACTER[f].part] || there[CHARACTER[f].part2]) ? f : 0; }
+static void own_face(Ctx *c) { int p = 0; if ((u32)c->x[30] != FACE_FROM) return; while (p < 4 && face_of[p] != c->x[19]) p++; if (p == 4) return;
+    int f = face_for(p); static int n; if (n++ < 200) api->log("hub: the face of player %d: %s\n", p + 1, f ? CHARACTER[f].name : "his own"); if (f) c->x[1] = (u64)CHARACTER[f].name; }
+#ifdef FACE_LOG      /* test only: what the display really shows: every pane "N_..." of the face with its switch */
+static int seen_at(u64 a, void *o, u64 n) { u64 g = 0; return ReadProcessMemory((void *)-1, (const void *)a, o, n, &g) && g == n; }
+static void panes_of(u64 pane, int deep) { u64 head = pane + 32, at = head, v[2]; if (deep > 6) return; for (int i = 0; i < 40; i++) { if (!seen_at(at, v, 16)) return; at = v[1]; if (at == head || !at) return; u64 q = at - 8; char w[320]; if (!seen_at(q, w, sizeof w)) return;
+    for (int o = 90; o < 300; o++) if ((w[o] == 'N' || w[o] == 'P') && w[o + 1] == '_') { int j = 0; while (j < 23 && w[o + j] > 32) j++; w[o + j] = 0; if (w[88] & 1 && w[o] == 'N') api->log(" %s", w + o); break; } panes_of(q, deep + 1); } }
+static void face_log(void) { static int t; if (++t % 600) return; for (int p = 0; p < 4; p++) if (face_of[p]) { u64 l = 0, r = 0, k = 0; int32_t num = -1; if (!seen_at(face_of[p] - PANEL_FACE + PANEL_PLAYER, &num, 4) || num != p || !seen_at(face_of[p] + 144, &l, 8) || !seen_at(l, &l, 8) || !seen_at(l + 656, &k, 8) || !k || !seen_at(k + 24, &r, 8)) continue; api->log("hub: display %d shows:", p + 1); panes_of(r, 0); api->log("\n"); } }
+#endif
 #ifdef ICON_LOG      /* test only: who asks for a player's face */
 static void icon_log(Ctx *c) { static const char *const k[] = {"KirbyPink", "KirbyGreen", "KirbyYellow", "KirbyBlue", "Wado", "Meta", "Dedede"}; char w[13] = {0}; u64 n = 0; if (!c->x[1] || !ReadProcessMemory((void *)-1, (const void *)c->x[1], w, 12, &n)) return;
     for (int i = 0; i < 7; i++) { int j = 0; while (k[i][j] && k[i][j] == w[j]) j++; if (!k[i][j] && !w[j]) { static u32 seen[64][2]; static int m; for (int q = 0; q < m; q++) if (seen[q][0] == (u32)c->x[30] && seen[q][1] == (u32)i) return; if (m < 64) seen[m][0] = (u32)c->x[30], seen[m++][1] = (u32)i;
@@ -372,8 +396,8 @@ static void on_list(Ctx *c, void *u) { int32_t *l = (int32_t *)c->x[0]; (void)u;
 static void on_what(Ctx *c, void *u) { u64 t = c->x[0]; (void)u; if (in_run && started && PEEK(t + STEP, int32_t) == 0) { c->x[0] = 0; return; } orig_what(c); if (in_run && !started) c->x[0] = 2; }
 static void on_fresh(Ctx *c, void *u) { (void)u; orig_fresh(c); }
 static void begin_run(Ctx *c) { u64 t = c->x[0]; started = 1; set_env("DL1_POWER", 0); set_env("DL2_POWER", 0); call(c, orig_fresh, t); memcpy((void *)(t + 16 + PLAYERS), from_ship, PLAYERS_N); int n = 0;
-#ifdef BOT      /* test only: HUB_TWO=<who>: a second player from the first fight on, 1 to 3 */
-    { char w[8]; if (GetEnvironmentVariableA("HUB_TWO", w, 8) == 1) { u64 p = t + 1312, q = p + PLAYER; for (int i = 0; i < PLAYER; i += 4) api->log("%s%d", i ? " " : "hub: bot: player one's entry: ", PEEK(p + i, int32_t)); api->log("\nhub: bot: player two's was:"); for (int i = 0; i < PLAYER; i += 4) api->log(" %d", PEEK(q + i, int32_t)); api->log("\n"); PEEK(q, int32_t) = PEEK(p, int32_t); PEEK(q + 4, int32_t) = w[0] - '0'; for (int i = 8; i < 16; i += 4) PEEK(q + i, int32_t) = PEEK(p + i, int32_t); } }
+#ifdef BOT      /* test only: HUB_TWO=<who>: a second player from the first fight on, 1 to 3; a digit each for a third and fourth */
+    { char w[8]; if (GetEnvironmentVariableA("HUB_TWO", w, 8) - 1 < 3) { u64 p = t + 1312, q = p + PLAYER; for (int i = 0; i < PLAYER; i += 4) api->log("%s%d", i ? " " : "hub: bot: player one's entry: ", PEEK(p + i, int32_t)); api->log("\nhub: bot: player two's was:"); for (int i = 0; i < PLAYER; i += 4) api->log(" %d", PEEK(q + i, int32_t)); api->log("\n"); for (int j = 0; w[j] && j < 3; j++, q += PLAYER) { PEEK(q, int32_t) = PEEK(p, int32_t); PEEK(q + 4, int32_t) = w[j] - '0'; for (int i = 8; i < 16; i += 4) PEEK(q + i, int32_t) = PEEK(p + i, int32_t); } } }
 #endif
     for (int i = 0; i < 4; i++) { u64 p = t + 1312 + PLAYER * (u32)i, j = t + JOINED + 12 * (u32)i; int on = (PEEK(p, int32_t) & ~1) == 2; PEEK(j, u8) = (u8)on; if (on) PEEK(j + 4, int32_t) = PEEK(p + 4, int32_t), n++, api->log("hub: run: player %d is %d, ability %d, health %d\n", i + 1, PEEK(p + 4, int32_t), PEEK(p + 8, int32_t), PEEK(p + 12, int32_t)); }
 #ifdef BOT
