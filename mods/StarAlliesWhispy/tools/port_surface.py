@@ -6,7 +6,7 @@ The first conversion kept roughness and light number only and wrote Deluxe's fix
 Now AO and metal go into Deluxe's own fields. Deluxe has no edge light field: his lighting multiplies all light with 1 + 2k/7 * (1 - N.V)^(8 * 2^(-3q/7)) (measured in his shader, work/light/sh/rimf.py),
 so the surface colour gets that factor. V is taken straight along z (the arena's locked camera looks along z)."""
 import sys, struct, os
-sys.path.insert(0, r'C:\Games\StarAllies\tools'); import port_whispy as pw
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import port_whispy as pw
 P, U = struct.pack_into, struct.unpack_from
 _r = 0x70000
 fmul = lambda rd, ra, rb: 0x5C68 << 48 | _r | rb << 20 | ra << 8 | rd

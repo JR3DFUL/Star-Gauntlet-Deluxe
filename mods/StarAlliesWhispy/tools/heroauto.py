@@ -1,12 +1,22 @@
-# heroauto.py : fight/hero_auto.h, what an engine function of a player answers when nothing better is written: its return type decides
-import re
-R=r'C:\Games\StarAllies'+'\\'
-A=open(R+r'notes\star_scripts_all.txt',encoding='utf8',errors='replace').read()
-val=set(re.findall(r'^\s*\d+\s+53\s+z\d+\s+x\d+\s+y\d+\s+(\S+)\s*$',A,re.M)); called=set(re.findall(r'^\s*\d+\s+4[abc]\s+z\d+\s+x\d+\s+y\d+\s+(.*?)(?: \?)?$',A,re.M))
+# heroauto.py <Star Allies romfs> <folder with names.txt and star_natives.txt> <out hero_auto.h> : what an engine function of a player answers when nothing better is written: its return type decides
+import re, sys
+import mint
+S, N, OUT = sys.argv[1:4]; mint.ROOT = S + '/mint'; O = mint.load(('App', 'Default', 'Step')); H = {int(l[:8], 16): l[9:] for l in open(N + '/names.txt', encoding='latin1').read().split('\n') if len(l) > 9}
+val, called = set(), set()
+for o in O.values():
+    X = o.xref()
+    for c, f, w in mint.funcs(o):
+        for x in w:
+            op, v = x & 255, x >> 16
+            if op in (0x53, 0x4a, 0x4b, 0x4c) and v < len(X):
+                t = H.get(X[v])
+                if t and op == 0x53:
+                    if ' ' not in t: val.add(t)
+                elif t: called.add(t)
 SZ={'Hel.Vector2':8,'Hel.Vector3':12,'Hel.Axis3':36,'Hel.Matrix34':48,'Hel.Geo.Aabb2':16,'Hel.Geo.Aabb3':24,'Hel.Util.Angle':4,'Util.Decimal':8,'GObj.MoveParamAccel':16,'GObj.MoveParamDecel':16,'GObj.MoveParamFall':16,'Snd.SeReqArg':32,'Hel.Util.FrameCounter':8,'G3D.NodeRef':16,'G3D.MaterialRef':16,'G3D.MeshRef':16,'G3D.ShaderParamRef':16,'Scn.Step.Hero.ObjPtr':16,'Scn.Step.Chara.ObjPtr':16,'Scn.Step.Item.ObjPtr':16}
 BIG={'Scn.Step.CharaUtil.AttackInfo','Scn.Step.CharaUtil.DamageInfo','Scn.Step.CharaUtil.MapCollResult','Scn.Step.CharaUtil.RayCheckResult','Scn.Step.OColl.OwnerPtr','Scn.Step.OColl.OwnerIdList','Scn.Step.OColl.AttackBranchProxy','Scn.Step.OColl.HitBranchProxy'}
 rows={}
-for l in open(R+r'notes\star_natives.txt',encoding='utf8',errors='replace'):
+for l in open(N+'/star_natives.txt',encoding='latin1'):
     p=l.rstrip('\n').split('\t')
     if len(p)<3: continue
     s=p[2]; i=s.index('(') if '(' in s else -1
@@ -37,7 +47,7 @@ for t,f in rows['_']:
         elif f.split('(')[1][0]!=')' and not 'const' in f and own.endswith('Util'): k,n='z',0
         else: k,n='s',0
         out[own+'.'+f]=(k,n)
-with open(R+r'fight\hero_auto.h','w') as o:
+with open(OUT,'w',newline='\n') as o:
     o.write('/* made by dev/heroauto.py: what an engine function answers when nothing better is written (s = the object itself, z = 0, n = nothing, v = an empty value of n bytes) */\nstatic const struct { const char *name; char k; short n; } hero_auto[] = {\n')
     for f,(k,n) in sorted(out.items()): o.write('{"%s",\'%s\',%d},\n'%(f,k,n))
     o.write('{0}};\n')

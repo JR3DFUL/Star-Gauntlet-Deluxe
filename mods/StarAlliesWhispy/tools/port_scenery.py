@@ -115,7 +115,32 @@ def infos(f, d, p, n):
     return out
 
 
-def build(dxd, target, opaque, z3=1.0, facts=None):
+def skeletal(w, sources):
+    """every skeletal animation of [Star Allies file, ...] into the file being written: (records, names). Every curve goes over unchanged (as port_motion.py does it)"""
+    from port_motion import curve_bytes
+    o = w.o; L = []; shared = {}
+    for sad in sources:
+        g = fres.F(sad); L += [(nm, sad, g, g.q(0x38) + 0x60 * i) for i, nm in enumerate(g.dic(g.q(0x40)))]
+    if not L: return 0, []
+    sk = w.room(0x50 * len(L))
+    def data(sad, p, n):
+        k = (id(sad), p, n)
+        if k not in shared: shared[k] = w.put(sad[p:p + n])
+        return shared[k]
+    for i, (nm, sad, g, s) in enumerate(L):
+        sq = g.q; t = sk + 0x50 * i; assert sad[s:s + 4] == b'FSKA'; frames, curves, baked = U('<3I', sad, s + 0x4c); nb = U('<H', sad, s + 0x58)[0]
+        P('<4sI', o, t, b'FSKA', U('<I', sad, s + 0x48)[0]); w.ptr(t + 8, w.string(nm)); w.ptr(t + 0x10, w.string('')); w.ptr(t + 0x20, w.put(sad[sq(s + 0x28):][:2 * nb])); ba = w.room(0x38 * nb); w.ptr(t + 0x28, ba)
+        P('<IIIH', o, t + 0x40, frames, curves, baked, nb); sb = sq(s + 0x30); total = 0
+        for b in range(nb):
+            r, z = sb + 0x28 * b, ba + 0x38 * b; w.ptr(z, w.string(g.str(sq(r)))); flags, info = U('<QQ', sad, r + 0x18); P('<QQ', o, z + 0x28, flags, info); nc = flags >> 48 & 0xff; w.ptr(z + 0x10, data(sad, sq(r + 16), 0x28))
+            if not nc: assert not sq(r + 8); continue
+            cu = w.room(0x30 * nc); w.ptr(z + 8, cu); total += nc
+            for c in range(nc): cs = sq(r + 8) + 0x30 * c; a, k = curve_bytes(sad, cs); o[cu + 0x30 * c + 16:cu + 0x30 * c + 48] = sad[cs + 16:cs + 48]; w.ptr(cu + 0x30 * c, data(sad, sq(cs), a)); w.ptr(cu + 0x30 * c + 8, data(sad, sq(cs + 8), k))
+        assert total == curves, (nm, total, curves)
+    return sk, [x[0] for x in L]
+
+
+def build(dxd, target, opaque, z3=1.0, facts=None, moves=()):
     """dxd: a Deluxe scenery file for the engine-side records; opaque: (model, material) of a plain material in it."""
     df, DM = multi.parts(dxd); tm = DM[opaque[0]]; D = tm.ma + 0xa8 * tm.mats.index(opaque[1]); q = df.q; A0 = Archive(dxd); w = Img(dxd[:0xf0]); o = w.o; o[0x20:0xd8] = bytes(0xb8); o[0xe0:0xf0] = bytes(16)
     room, ptr, string, table, put = w.room, w.ptr, w.string, w.table, w.put; string(''); N = len(target); mo = room(0x78 * N); info = room(0x20); ext = room(0x20); SA = {}
@@ -123,7 +148,9 @@ def build(dxd, target, opaque, z3=1.0, facts=None):
     for mi, (mname, bones, shapes) in enumerate(target):
         m = mo + 0x78 * mi; at = {b[0]: i for i, b in enumerate(bones)}; assert len(at) == len(bones) and shapes, mname; o[m:m + 8] = dxd[tm.mo:tm.mo + 8]
         ks = room(0x40); P('<4sI', o, ks, b'FSKL', U('<I', dxd, tm.sk + 4)[0]); bo = room(96 * len(bones))
-        for i, (n, par, fl, srt) in enumerate(bones): ptr(bo + 96 * i, string(n)); P('<4hHHI10f', o, bo + 96 * i + 0x28, i, at[par] if par else -1, -1, -1, 0xffff, 0, fl, *srt)
+        for i, (n, par, fl, srt) in enumerate(bones):
+            ptr(bo + 96 * i, string(n)); sp_ = shapes[0][0]; z = U('<H', sp_.d, sp_.bo + 96 * sp_.bones.index(n) + 0x30)[0] if fl & 0x70000 and n in sp_.bones else 0xffff      # whose turn to the camera a bone shares: without it the game stops at a bone that only follows another
+            P('<4hHHI10f', o, bo + 96 * i + 0x28, i, at[par] if par else -1, -1, -1, at.get(sp_.bones[z], 0xffff) if z < len(sp_.bones) else 0xffff, 0, fl, *srt)
         ptr(ks + 8, table([b[0] for b in bones])); ptr(ks + 0x10, bo); P('<HHH', o, ks + 0x38, len(bones), 0, 0)
         mats, names = [], []; K = len(shapes); vt, sh = room(0x58 * K), room(0x60 * K); multi_src = len({id(s[0]) for s in shapes}) > 1
         for i, (sp, si, bone) in enumerate(shapes):
@@ -169,6 +196,8 @@ def build(dxd, target, opaque, z3=1.0, facts=None):
             ptr(r0 + 0x78, put(dxd[q(D + 0x78):][:8])); P('<HHBBH', o, r0 + 0x98, i, len(I), nt, nt, len(pn)); P('<HHI', o, r0 + 0xa0, U('<H', dxd, D + 0xa0)[0], size, 0)
         for a, t in ((8, string(mname)), (0x10, string('')), (0x18, ks), (0x20, vt), (0x28, sh), (0x30, table(names)), (0x38, ma), (0x48, table([k for k, _, _ in mats]))): ptr(m + a, t)
         P('<HHH', o, m + 0x68, K, K, len(mats))
+    sk_, sn_ = skeletal(w, moves)
+    if sn_: ptr(0x58, sk_); ptr(0x60, table(sn_)); P('<H', o, 0xe2, len(sn_))
     for a, t in ((0x20, string('Model')), (0x28, mo), (0x30, table([t[0] for t in target])), (0xb0, info), (0xb8, ext), (0xc0, table(['Data.bfsha', 'Data.bntx'])), (0xd0, put(b'_STR' + struct.pack('<IQI', 0, 0x20, 0) + bytes(12), 16))): ptr(a, t)
     P('<IH', o, 0xd8, 0x20, N); P('<H', o, 0xec, 2); cpu = len(o); base = room(0, 0x1000); o += index; o += bytes(-len(o) % 8); vb = len(o) - base; o += vertex; ge = len(o); work = room(0x120, 0x1000); room(0, 0x1000)
     for x in pool:

@@ -1,6 +1,6 @@
 """Reads Star Allies' script archives (Mint): objects, classes, variables, functions, constants, code words. Facts for our own port; keep the output on this PC."""
 import struct, os
-U = struct.unpack_from; ROOT = r'C:\Games\StarAllies\dump\romfs\mint'
+U = struct.unpack_from; ROOT = __import__('places').SA + '\\mint'
 class Obj:
     def __init__(s, b, p):
         s.b, s.p, s.size = b, p, U('<I', b, p + 8)[0]; s.nm, s.sd, s.xr, s.cl = U('<4I', b, p + 16); s.name = s.str(s.nm)
@@ -19,7 +19,7 @@ def load(which=('Step', 'Default')):
 
 def members(o, c):
     n = o.str(o.u(c)); M = [(o.str(o.u(e)), o.u(e + 4), o.u(e + 8)) for e in o.list(o.u(c + 12))]; return n, [], M
-def hashes(O=None): return {int(l[:8], 16): l[9:] for l in open(r'C:\Games\StarAllies\notes\names.txt', encoding='latin1').read().split('\n') if len(l) > 9}
+def hashes(O=None): return {int(l[:8], 16): l[9:] for l in open(__import__('places').GEN + '/names.txt', encoding='latin1').read().split('\n') if len(l) > 9}
 
 def funcs(o):
     """[(class, function, [code words])] with exact ends"""

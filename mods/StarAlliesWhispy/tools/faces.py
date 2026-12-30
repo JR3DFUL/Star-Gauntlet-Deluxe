@@ -1,7 +1,7 @@
 """The face animations (material animations, FMAA) of a Star Allies motion file, added to a Deluxe motion file made by port_weapons.motions.
 The two games differ only in the head: Star Allies 120 bytes, Deluxe 112, the counts in another order (checked with Meta Knight and Dedede, who are in both).
 add(ported file, [(new name, Star Allies file, its name)], {material: its new name}) -> the file. Input and output are game data."""
-import sys,struct; sys.path.insert(0,r'C:\Games\StarAllies\tools'); import fres
+import sys,struct; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres
 from port_motion import curve_bytes
 from port_whispy import Img, relocations
 U,P=struct.unpack_from,struct.pack_into
@@ -19,14 +19,17 @@ def add(base,sources,mats={}):
     t0=w.room(0x70*len(names)); lost=0
     for i,(nm,sd,old) in enumerate(sources):
         f,have=heads(sd); q=f.q; s=q(0x48)+120*have.index(old); t=t0+0x70*i; assert sd[s:s+4]==b'FMAA'
-        flags,nmat,ncur,frames,baked,_,npat,nvis,ntex=U('<IHHIIHHHH',sd,s+0x60); b=s+8
-        P('<4sI',o,t,b'FMAA',flags); w.ptr(t+8,w.string(nm)); w.ptr(t+0x10,w.string('')); P('<II8H',o,t+0x58,frames,baked,0,nmat,ncur,0,npat,nvis,ntex,0)
+        flags,nmat,ncur,frames,baked,npar,npat,nvis,ntex=U('<IHHIIHHHH',sd,s+0x60); b=s+8
+        P('<4sI',o,t,b'FMAA',flags); w.ptr(t+8,w.string(nm)); w.ptr(t+0x10,w.string('')); P('<II8H',o,t+0x58,frames,baked,0,nmat,ncur,npar,npat,nvis,ntex,0)
         if not nmat: continue
         w.ptr(t+0x20,w.put(sd[q(b+0x20):][:2*nmat])); md=w.room(0x40*nmat); w.ptr(t+0x28,md); pats=curs=0
         for m in range(nmat):
-            a,z=q(b+0x28)+0x40*m,md+0x40*m; name=f.str(q(a)); w.ptr(z,w.string(mats.get(name,name))); assert not q(a+8),'a shader number animation'
+            a,z=q(b+0x28)+0x40*m,md+0x40*m; name=f.str(q(a)); w.ptr(z,w.string(mats.get(name,name)))
             o[z+0x28:z+0x40]=sd[a+0x28:a+0x40]; P('<H',o,z+0x2c,0xffff)      # Deluxe: no visibility curve is 65535, Star Allies wrote 0
-            np,nk,nc=U('<3H',sd,a+0x34); pats+=np; curs+=nc
+            npa,np,nk,nc=U('<4H',sd,a+0x32); pats+=np; curs+=nc
+            if npa and q(a+8):      # numbers of the shader: the parameter's name, then where its curves and constants are
+                p=w.room(0x18*npa); w.ptr(z+8,p)
+                for k in range(npa): u=q(a+8)+0x18*k; o[p+0x18*k:p+0x18*k+24]=sd[u:u+24]; w.ptr(p+0x18*k,w.string(f.str(q(u))))
             if np and q(a+0x10):
                 p=w.room(0x10*np); w.ptr(z+0x10,p)
                 for k in range(np): u=q(a+0x10)+0x10*k; o[p+0x10*k:p+0x10*k+16]=sd[u:u+16]; w.ptr(p+0x10*k,w.string(f.str(q(u))))

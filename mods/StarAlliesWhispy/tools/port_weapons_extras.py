@@ -4,7 +4,7 @@
 
 Input and output are game data: keep them on this PC."""
 import os, sys
-s = open(r'C:\Games\StarAllies\tools\port_weapons.py', encoding='utf-8').read()
+s = open(__import__('os').path.dirname(__import__('os').path.abspath(__file__)) + '/port_weapons.py', encoding='utf-8').read()
 a = "'DropStar': SA + "; assert s.count(a) == 1; s = s.replace(a, "'DarkStar': SA + r'\\gfx\\Step\\Enemy\\DarkStar', 'DropStar': SA + ")
 if 'glow' in sys.argv: b = " if p.mats[p.shape(i)['mat']] != 'LightC'"; assert s.count(b) == 1; s = s.replace(b, ''); sys.argv.remove('glow')
 exec(compile(s, 'port_weapons', 'exec'))

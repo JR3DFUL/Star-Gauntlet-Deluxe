@@ -1,6 +1,6 @@
 # render_se.py <out folder> <part> <parts> [ids...] : Star Allies' sound effects as 48 kHz stereo waves, from the user's own dump
 import sys,os,struct,math,random,array
-sys.path.insert(0,r'C:\Games\StarAllies\tools'); import sar
+sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); import sar
 A=sar.Sar(); D=A.d; U=struct.unpack_from; RATE=48000
 FI=A.items(0x2106); emb={}
 def raw(i):

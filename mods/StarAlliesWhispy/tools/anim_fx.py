@@ -1,6 +1,6 @@
 """anim_fx.py [out.txt fx_anim.h] : the effects Star Allies' animations start by themselves (little lists inside his motion files): animation, frame, set, bone. Names and numbers only."""
-import sys, struct, re, glob, os; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import fres
-R = r'C:\Games\StarAllies\dump\romfs\gfx\Step\Enemy\\'
+import sys, struct, re, glob, os; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres
+R = __import__('places').SA + '\\gfx\\Step\\Enemy\\'
 def lists(b):
     f = fres.F(b); q = lambda o: struct.unpack_from('<Q', b, o)[0]; X = {m.start() - 4 for m in re.finditer(b'XBIN4\x12', b)}; out = []; names = f.dic(q(0x40)); fs = q(0x38); n = len(X)
     st = b.find(b'FSKA', fs + 4) - fs if len(names) > 1 else 0x60                 # each animation has its own list among its user data

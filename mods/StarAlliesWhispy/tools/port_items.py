@@ -1,5 +1,5 @@
 """Star Allies' items that a befriended boss lets rain down: python port_items.py <SA romfs> <DX romfs> <out romfs>. One model per item, named as below; they have no animations. Output is game data: keep it on this PC."""
-import sys, os; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import fres, multi, port_scenery; from convert_whispy import pack
+import sys, os; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres, multi, port_scenery; from convert_whispy import pack
 S, D, O = sys.argv[1:4]; I = S + r'\gfx\Step\Item'; X = S + r'\gfx\DemoExt\Step\Item'
 W = {'StarYellow': I + r'\PointStar\TopYellowL', 'StarRed': I + r'\PointStar\TopRedL', 'Piece': I + r'\IllustPiece\Normal', 'Banana': I + r'\FoodFruit\Banana', 'Pumpkin': I + r'\FoodVegetable\Pumpkin', 'FruitCherry': I + r'\FoodFruit\Cherry',
      'WaterMelon': I + r'\FoodFruit\WaterMelon', 'Orange': X + r'\FoodFruit\Mikan', 'Melon': X + r'\FoodFruit\Melon', 'Heart': S + r'\gfx\Step\Effect\Kibidango\Kibidango', 'HeartMark': S + r'\gfx\Step\Effect\Kibidango\KibidangoIcon'}

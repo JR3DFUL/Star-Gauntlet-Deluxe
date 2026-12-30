@@ -1,5 +1,5 @@
-import sys,struct; sys.path.insert(0,r'C:\Games\StarAllies\tools'); import fres,mdl
-H=r'C:\Games\StarAllies\dump\romfs\gfx\Common\Hero\StickEnemy'; d=fres.load(H+r'\EnemyStick.bfres.cmp'); g=fres.F(d); q=g.q; names=g.dic(q(0x40)); s0=q(0x38)
+import sys,struct; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres,mdl
+H=__import__('places').SA + r'\gfx\Common\Hero\StickEnemy'; d=fres.load(H+r'\EnemyStick.bfres.cmp'); g=fres.F(d); q=g.q; names=g.dic(q(0x40)); s0=q(0x38)
 import multi; P=list(multi.parts(d)[1].values())[0]; print([(b,P.bones[P.parent[i]] if P.parent[i]>=0 else None,[ [round(x,2) for x in v] if isinstance(v,(list,tuple)) else v for v in P.srt(i)]) for i,b in enumerate(P.bones)])
 seen={}
 for i,n in enumerate(names):

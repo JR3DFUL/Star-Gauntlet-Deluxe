@@ -6,7 +6,7 @@ Models: one per weapon, named after it (AirBall, Apple, BurstFruit, BurstFruitVi
 Curves, geometry, pictures and shaders are copied unchanged. Input and output are game data: keep them on this PC."""
 import os
 import sys
-sys.path.insert(0, r'C:\Games\StarAllies\tools')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import struct
 
 import fres

@@ -5,9 +5,13 @@
    Object: +60 Translate, +72 CameraMoveRateH, +84 CameraMoveRateV; result: 12 floats, the last three are the place. */
 static ImportFn o_bgplace; static int bgplace_n;
 static int bg_is_ported(const f32 *t, const f32 *h, const f32 *v) {
-    static const f32 P[2][3] = {{17 - 90, 6.5f - 2, -33}, {-10 - 74, 6.5f - 1, -43}};      /* which.py: bgpos - at */
+    static const f32 P[][3] = {{17 - 90, 6.5f - 2, -33}, {-10 - 74, 6.5f - 1, -43}
+#ifdef BG_PLACE
+        , BG_PLACE
+#endif
+        };      /* which.py: bgpos - at */
     if (h[0] != 1 || h[1] != 0 || h[2] != 0 || v[0] != 0 || v[1] != 1 || v[2] != 0) return 0;
-    for (int i = 0; i < 2; i++) if (t[0] == P[i][0] && t[1] == P[i][1] && t[2] == P[i][2]) return 1;
+    for (int i = 0; i < (int)(sizeof P / sizeof *P); i++) if (t[0] == P[i][0] && t[1] == P[i][1] && t[2] == P[i][2]) return 1;
     return 0;
 }
 static void bg_place(Ctx *c, void *u) {

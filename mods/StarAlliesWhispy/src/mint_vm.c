@@ -61,7 +61,7 @@ int vm_load(const u8 *f, int size) {
             u32 o = rd(b, cl + 4 + 4 * c); Cls *k = vm_alloc(sizeof *k); k->name = txt(b, rd(b, o)); k->hash = rd(b, o + 4); k->flag = rd(b, o + 24); k->m = m; k->size = -1;
             u32 v = rd(b, o + 8), g = rd(b, o + 12); k->nvar = rd(b, v); k->var = vm_alloc(sizeof(Var) * (k->nvar + 1));
             for (int q = 0; q < k->nvar; q++) { u32 z = rd(b, v + 4 + 4 * q); Var *w = &k->var[q]; w->name = txt(b, rd(b, z)); w->hash = rd(b, z + 4); w->type = txt(b, rd(b, z + 8)); w->flag = rd(b, z + 12); w->c = k; w->off = -1; put(w->hash, K_VAR, w); }
-            for (u32 q = 0; q < rd(b, g); q++) { u32 z = rd(b, g + 4 + 4 * q); Fn *w = vm_alloc(sizeof *w); w->name = txt(b, rd(b, z)); w->hash = rd(b, z + 4); w->code = (const u32 *)(b + rd(b, z + 8)); w->c = k; put(w->hash, K_FN, w); put(hash2(k->name, after(w->name)), K_FN, w); }
+            k->nfn = rd(b, g); k->fns = vm_alloc(8 * (k->nfn + 1)); for (u32 q = 0; q < rd(b, g); q++) { u32 z = rd(b, g + 4 + 4 * q); Fn *w = vm_alloc(sizeof *w); k->fns[q] = w; w->name = txt(b, rd(b, z)); w->hash = rd(b, z + 4); w->code = (const u32 *)(b + rd(b, z + 8)); w->c = k; put(w->hash, K_FN, w); put(hash2(k->name, after(w->name)), K_FN, w); }
             put(k->hash, K_CLS, k);
         }
         n++; i += 32;
@@ -82,12 +82,13 @@ static Native *natlist[4096]; static int nnat;
 void vm_native(const char *name, NativeFn fn) { Native *n = vm_alloc(sizeof *n); n->name = name; n->hash = *name == '#' ? hexhash(name) : vm_hash(name); n->fn = fn; put(n->hash, K_NAT, n); if (nnat < 4096) natlist[nnat++] = n; }
 void vm_field(const char *name, int off) { Var *v = vm_alloc(sizeof *v); v->name = name; v->type = "int"; v->off = off; v->hash = *name == '#' ? hexhash(name) : vm_hash(name); put(v->hash, K_VAR, v); }
 NativeFn (*vm_guess)(const char *name);
+NativeFn vm_nat(const char *n) { Native *q = get(vm_hash(n), K_NAT); return q ? q->fn : 0; }
 static Native *miss[2048]; static int nmiss;
 int vm_missing(char *out, int cap) { int o = 0; for (int i = 0; i < nmiss; i++) { const char *s = miss[i]->name; char t[16]; char *e = put_i(t, miss[i]->calls); *e = 0; if (o + s_len(s) + 20 > cap) break; for (char *q = t; *q;) out[o++] = *q++; out[o++] = ' '; while (*s) out[o++] = *s++; out[o++] = '\n'; } out[o] = 0; return nmiss; }
 
-static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 4}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"Mint.FixedString", 160}, {0, 0}};
+static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 4}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"OColl.Polygon2", 80}, {"Mint.FixedString", 160}, {0, 0}};
 /* engine types the scripts hold by value; every other engine type is held as a pointer */
-static const char *VAL[] = {"Scn.Step.Chara.Desc", "Scn.Step.CharaUtil.AttackInfo", "Scn.Step.CharaUtil.DamageInfo", "Scn.Step.CharaUtil.HelperAITargetPtr", "Scn.Step.CharaUtil.MapCollResult", "Scn.Step.CharaUtil.RayCheckResult", "Scn.Step.Hero.AIOrderData", "Scn.Step.Item.Desc", "Scn.Step.OColl.HitBranchProxy", "Scn.Step.OColl.OwnerIdList", "Scn.Step.OColl.OwnerPtr", "Scn.Step.OColl.AttackBranchProxy", 0};
+static const char *VAL[] = {"Scn.Step.Chara.Desc", "Scn.Step.CharaUtil.AttackInfo", "Scn.Step.CharaUtil.DamageInfo", "Scn.Step.CharaUtil.HelperAITargetPtr", "Scn.Step.CharaUtil.MapCollResult", "Scn.Step.CharaUtil.RayCheckResult", "Scn.Step.Hero.AIOrderData", "Scn.Step.Item.Desc", "Scn.Step.OColl.HitBranchProxy", "Scn.Step.OColl.OwnerIdList", "Scn.Step.OColl.OwnerPtr", "Scn.Step.OColl.AttackBranchProxy", "Scn.Step.Gimmick.BasicObjSetDesc", "Scn.Step.MaproPos", 0};
 static int szof(Cls *c);
 static int size_var(const char *t) {
     char b[200]; int n = 0, k = 1; while (t[n] && t[n] != '[' && n < 199) { b[n] = t[n]; n++; } b[n] = 0;
@@ -101,14 +102,16 @@ static int szof(Cls *c) {
     if (c->size >= 0) return c->size; if (c->state == 1) return 8; c->state = 1;
     for (int i = 0; SZ[i].t; i++) if (s_eq(SZ[i].t, c->name)) return c->size = SZ[i].n;
     int o = 0; for (int i = 0; i < c->nvar; i++) { Var *v = &c->var[i]; int n = size_var(v->type); if (v->flag & 1) { v->store = vm_alloc(n < 8 ? 8 : n); continue; } int a = n >= 8 ? 8 : 4; o = (o + a - 1) & ~(a - 1); v->off = o; o += n; }
-    c->state = 2; return c->size = (o + 7) & ~7;
+    c->state = 2; if (!o && c->flag & 4) o = 8;      /* a kind whose inside only the engine knows (Scn.Step.Component): one pointer. With no room of its own whatever follows it lay on top of it */ return c->size = (o + 7) & ~7;
 }
+/* how a list keeps things of this type (the word that names it): the size of a structure, which is copied in and out, or 0 for a number or a reference */
+int vm_item(u32 h) { Cls *c = get(h, K_CLS); if (c && !(c->flag & 0x100 && !c->nvar)) return c->flag & 4 ? szof(c) : 0; const char *s = get(h, K_NAME); return s && size_var(s) > 8 ? size_var(s) : 0; }
 int vm_size(const char *t) { Cls *c = get(vm_hash(t), K_CLS); return c ? szof(c) : size_var(t); }
 Cls *vm_cls(const char *n) { return get(vm_hash(n), K_CLS); }
 Fn *vm_fn(const char *c, const char *s) { return get(hash2(c, s), K_FN); }
 static void init_cls(Cls *c) { if (c->flag & 0x10000) return; c->flag |= 0x10000; szof(c); Fn *f = get(hash2(c->name, "__Init()"), K_FN); if (f) vm_call(f, 0, 0); }
 
-static Var *var_of(Module *m, int x) { if (!m->lk[x]) { Var *v = get(m->xref[x], K_VAR); if (!v) { vm_logf("no variable %s in %s", nm(m->xref[x]), m->name); vm_errors++; static Var none; static u64 z[2]; none.store = z; none.off = 0; return &none; } if (v->c) { szof(v->c); if (v->flag & 1) init_cls(v->c); } m->link[x] = v; m->lk[x] = 1; } return m->link[x]; }
+static Var *var_of(Module *m, int x) { if (!m->lk[x]) { Var *v = get(m->xref[x], K_VAR); if (!v) { vm_logf("no variable %s in %s", nm(m->xref[x]), m->name); static Var none; /* a field of an engine structure nobody reads here (hints for the computer players) */ static u64 z[2]; none.store = z; none.off = 0; return &none; } if (v->c) { szof(v->c); if (v->flag & 1) init_cls(v->c); } m->link[x] = v; m->lk[x] = 1; } return m->link[x]; }
 static int size_of(Module *m, int x) { if (!m->lk[x]) { Cls *c = get(m->xref[x], K_CLS); int n = c ? szof(c) : 0; if (!c) { const char *s = get(m->xref[x], K_NAME); n = s ? size_var(s) : 128; } m->link[x] = (void *)(u64)n; m->lk[x] = 1; } return (int)(u64)m->link[x]; }
 /* whole classes that are no part of a fight between one hero and the boss: their calls do nothing and answer 0 */
 const char **vm_skip; static void skip0(Fiber *t, Reg *a) { a[0].u = 0; } static void skipv(Fiber *t, Reg *a) { }
@@ -188,6 +191,11 @@ int vm_run(Fiber *t) {
             Fn *g; if (!m->lk[v]) { g = get(m->xref[v], K_FN); if (!g) { f->pc = pc; vm_logf("wanted %s", nm(m->xref[v])); fault(t, "script function not loaded", q); return 0; } { Native *o = skipped(g); if (o) { m->link[v] = o; m->lk[v] = 2; pc--; break; } } init_cls(g->c); m->link[v] = g; m->lk[v] = 1; } g = m->link[v];
             f->pc = pc; if (t->depth >= 47) { fault(t, "calls too deep", q); return 0; }
             r = &r[z]; f = &t->fr[t->depth++]; *f = (Frame){g, g->code, r, t->sp}; pc = g->code; m = g->c->m; break; }
+        case 0x10: r[z] = r[x]; break;      /* from the holder of an engine object to the object: here both are the same pointer (Mint.ManagedRawptr.Generic) */
+        case 0x4d: {      /* a call through an interface: x holds which one, y = 2 * the place of the function in it + 1 when it returns something */
+            f->pc = pc; Cls *ic = get(r[x].w, K_CLS); void *o = r[z + (y & 1)].p; NEED(o) if (!ic || (int)(y >> 1) >= ic->nfn) { fault(t, "unknown interface", q); return 0; }
+            Cls *oc = *(Cls **)((u8 *)o - 16); Fn *g = in_pool(oc) ? get(hash2(oc->name, after(ic->fns[y >> 1]->name)), K_FN) : 0; if (!g) { vm_logf("wanted %s", ic->fns[y >> 1]->name); fault(t, "interface function not there", q); return 0; } init_cls(g->c);
+            if (t->depth >= 47) { fault(t, "calls too deep", q); return 0; } r = &r[z]; f = &t->fr[t->depth++]; *f = (Frame){g, g->code, r, t->sp}; pc = g->code; m = g->c->m; break; }
         case 0x4a: case 0x4b: case 0x4c: {
             Native *g = nat_of(m, v); g->calls++; f->pc = pc;
             if (op != 0x4a) { void *o = r[op == 0x4c ? z + 1 : z].p; if (BAD(o)) { vm_logf("nothing given to %s", g->name); fault(t, "empty object", q); return 0; } }

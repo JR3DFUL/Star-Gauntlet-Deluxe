@@ -1,7 +1,7 @@
 """Finds where Deluxe's live light set keeps each light of the room, by the values of Star Allies' zone "Default"."""
-import sys, struct, math; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import fres, cnd
-b = open(r'C:\Games\StarAllies\notes\lightset.bin', 'rb').read(); n = len(b) // 4; F = struct.unpack('<%df' % n, b)
-d = fres.load(r'C:\Games\StarAllies\dump\romfs\gfx\Step\Decoration\Grass\GrassLight\LightBoss.bfres.cmp'); s = cnd.read(d[d.find(b'XBIN'):], False)
+import sys, struct, math; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres, cnd
+b = open(__import__('places').GEN + '/lightset.bin', 'rb').read(); n = len(b) // 4; F = struct.unpack('<%df' % n, b)
+d = fres.load(__import__('places').SA + r'\gfx\Step\Decoration\Grass\GrassLight\LightBoss.bfres.cmp'); s = cnd.read(d[d.find(b'XBIN'):], False)
 def val(v):
     if v[1] == 'Color4': return [x / 255 for x in v[3]]
     if v[1] == 'Float': return struct.unpack('<f', v[3])[0]

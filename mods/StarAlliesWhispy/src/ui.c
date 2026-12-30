@@ -1,11 +1,6 @@
 /* on Deluxe's screen: (1) the countdown Star Allies shows while Kirby lies there and can still be helped up (Scn.Step.Info.ReviveCountDown): his own layout, drawn right after Deluxe's HUD;
    (2) player two's place on the HUD with the partner's own face and name.
    Both come from one archive made by tools/makeui.py from the user's own files. The layout belongs to the HUD of the room: it is made when the fight begins and goes when the HUD goes */
-#ifdef UI_TEST      /* test builds: straight from the work folder */
-#define UI_ARC "C:\\Games\\StarAllies\\work\\ui\\data\\ui.arc"
-#else
-#define UI_ARC "C:\\Games\\StarAllies\\notes\\ui.arc"
-#endif
 #ifndef UI_CAST
 #define UI_CAST 0      /* which line of ui_partner[] player two is */
 #endif
@@ -39,7 +34,7 @@ static void rcd_hide(Ctx *c) { if (!rcd.mIsShowRequested) return; rcd.mIsShowReq
 /* the constructor of GameStatusMint: Step/Body/ReviveCountdown, layout StepReviveCountdown, ShowHide at the end of "Show" */
 static void ui_begin(Ctx *c) {
     ui_rev = ui_pics = ui_hud = ui_panel = 0; ui_seen = ui_face = ui_grey = 0; ui_ncalc = ui_ndraw = 0; for (int i = 0; i < NU; i++) if (!uf[i]) return;
-    static u8 *file, *room[3]; static int len, turn; if (!file) file = slurp(UI_ARC, &len); if (!file) { api->log("star: no picture archive for the screen (%s)\n", UI_ARC); return; }
+    static u8 *file, *room[3]; static int len, turn; if (!file) file = mod_read("data\\ui.arc", &len); if (!file) return;
     u64 gs = peek(peek(peek(the_boss) + 232) + 208), hud = gs ? peek(gs + 10720) : 0, res = hud ? peek(hud + 936) : 0, repos = res ? peek(res + 8) : 0; if (!repos) { api->log("star: the HUD was not found\n"); return; }
     turn = (turn + 1) % 3; if (!room[turn]) room[turn] = VirtualAlloc(0, (u64)len + 0x2000, 0x3000, 4); u8 *b = (u8 *)((P(room[turn]) + 0xfff) & ~0xfffull); for (int i = 0; i < len; i++) b[i] = file[i];      /* the game writes into it: a fresh copy each time */
     static u64 mem[2]; mem[0] = (u64)len; mem[1] = P(b); u64 rev = ui_layout(c, repos, mem, "StepReviveCountdown"); ui_pics = ui_layout(c, repos, mem, "StarPartners"); ui_hud = hud;

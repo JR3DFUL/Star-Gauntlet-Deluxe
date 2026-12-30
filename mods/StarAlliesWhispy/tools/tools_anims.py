@@ -1,6 +1,6 @@
 """Lengths and loops of Star Allies animations, as lines of notes/anims.txt: python tools_anims.py <path under gfx> ... ; -check compares with notes/anims.txt"""
-import sys, struct; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import fres
-G = r'C:\Games\StarAllies\dump\romfs\gfx' + '\\'
+import sys, struct; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres
+G = __import__('places').SA + '\\gfx\\'
 def rows(p):
     d = fres.load(G + p.replace('/', '\\') + '.bfres.cmp'); f = fres.F(d); q = f.q; names = f.dic(q(0x40)); s = q(0x38); out = []
     for i, n in enumerate(names):
@@ -8,7 +8,7 @@ def rows(p):
     return out
 if __name__ == '__main__':
     if sys.argv[1] == '-check':
-        T = [l.rstrip('\r\n').split('\t') for l in open(r'C:\Games\StarAllies\notes\anims.txt')]; bad = 0; memo = {}
+        T = [l.rstrip('\r\n').split('\t') for l in open(__import__('places').GEN + '/anims.txt')]; bad = 0; memo = {}
         for p, n, l, k in T:
             try: r = memo.setdefault(p, {x[1]: x for x in rows(p)}) if p not in memo else memo[p]
             except Exception as e: memo[p] = r = {}; print('unreadable', p, e)

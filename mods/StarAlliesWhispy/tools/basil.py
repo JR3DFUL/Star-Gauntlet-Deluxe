@@ -4,7 +4,7 @@ import struct
 import sys
 
 U = struct.unpack_from
-ROOT = r'C:\Games\KirbyRedream\build\dump\romfs\basil'
+ROOT = __import__('places').DX + '\\basil'
 T = []
 for i in range(256):
     c = i

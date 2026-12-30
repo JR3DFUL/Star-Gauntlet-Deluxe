@@ -5,10 +5,16 @@ typedef struct { char *data; u32 len, rec; u64 user; u32 flags, loops; void *nex
 #pragma pack(push, 1)
 typedef struct { u16 tag, ch; u32 rate, bps; u16 align, bits, extra; } WaveFmt;
 #pragma pack(pop)
-#define SND "C:\\Games\\StarAllies\\"
-#ifndef WAVES
-#define WAVES SND "snd\\"
+/* Everything this mod reads while it runs lies in the folder "data" beside its own file (made by the setup program from the player's own games) */
+static int mod_file(char *to, int size, const char *rel) {
+    static char dir[400]; static volatile int state; if (!state) { static int at; void *k = LoadLibraryA("kernel32.dll"), *me = 0; int (*module)(u32, const void *, void **) = GetProcAddress(k, "GetModuleHandleExA"); u32 (*name)(void *, char *, u32) = GetProcAddress(k, "GetModuleFileNameA");
+        u32 n = module && name && module(6, &at, &me) ? name(me, dir, 390) : 0; if (n >= 390) n = 0; while (n && dir[n - 1] != '\\') n--; dir[n] = 0; state = 1; }
+    int q = 0; for (const char *p = dir; *p && q < size - 1;) to[q++] = *p++; for (const char *p = rel; *p && q < size - 1;) to[q++] = *p++; to[q] = 0; return dir[0] != 0; }
+static u8 *mod_read(const char *rel, int *n) { char p[500]; mod_file(p, 500, rel); u8 *b = slurp(p, n); if (!b) api->log("star: cannot read %s\n", p); return b; }
+#ifndef SOUND_LOOPS
+#define SOUND_LOOPS {1717, 1723, 1725, 0}
 #endif
+static int loops_(int id) { static const int L[] = SOUND_LOOPS; for (int i = 0; L[i]; i++) if (L[i] == id) return 1; return 0; }
 #define SFRAMES 480
 typedef struct { int id, frames; short *pcm; int asked; } Wave; static Wave waves[192]; static volatile int nwaves;
 typedef struct { volatile int on; Wave *w; int at, loop, owner; f32 g, fade; } Voice; static Voice voices[24];
@@ -23,9 +29,9 @@ static void block_in(int k) {
     mus.block = k; mus.n = n;
 }
 static int music_open(int id) {
-    char path[160]; int i = 0, n = music_len, vol = 0; const u8 *t = music_list; path[0] = 0;
-    while (i < n) { int v = 0; while (i < n && t[i] >= '0' && t[i] <= '9') v = v * 10 + t[i++] - '0'; i++; int w = 0; while (i < n && t[i] >= '0' && t[i] <= '9') w = w * 10 + t[i++] - '0'; i++; int s = i; while (i < n && t[i] != '\r' && t[i] != '\n') i++; if (v == id) { const char *a = SND "dump\\romfs\\snd\\"; int k = 0; while (a[k]) { path[k] = a[k]; k++; } for (int q = s; q < i && k < 158; q++) path[k++] = t[q]; path[k] = 0; vol = w; break; } while (i < n && (t[i] == '\r' || t[i] == '\n')) i++; }
-    if (!path[0]) return 0; int len; u8 *b = slurp(path, &len); if (!b) return 0; u8 *info = 0, *dat = 0; int ns = rd16(b + 16); for (int k = 0; k < ns; k++) { u32 ty = (u16)rd16(b + 20 + 12 * k), o = rdu32(b + 24 + 12 * k); if (ty == 0x4000) info = b + o + 8; if (ty == 0x4002) dat = b + o + 8; }
+    char path[500]; int i = 0, n = music_len, vol = 0; const u8 *t = music_list; path[0] = 0;
+    while (i < n) { int v = 0; while (i < n && t[i] >= '0' && t[i] <= '9') v = v * 10 + t[i++] - '0'; i++; int w = 0; while (i < n && t[i] >= '0' && t[i] <= '9') w = w * 10 + t[i++] - '0'; i++; int s = i; while (i < n && t[i] != '\r' && t[i] != '\n') i++; if (v == id) { char rel[120] = "data\\"; int k = 5; for (int q = s; q < i && k < 118; q++) rel[k++] = t[q]; rel[k] = 0; mod_file(path, 500, rel); vol = w; break; } while (i < n && (t[i] == '\r' || t[i] == '\n')) i++; }
+    if (!path[0]) return 0; int len; u8 *b = slurp(path, &len); if (!b) { api->log("star: no music %d\n", id); return 0; } u8 *info = 0, *dat = 0; int ns = rd16(b + 16); for (int k = 0; k < ns; k++) { u32 ty = (u16)rd16(b + 20 + 12 * k), o = rdu32(b + 24 + 12 * k); if (ty == 0x4000) info = b + o + 8; if (ty == 0x4002) dat = b + o + 8; }
     if (!info || !dat) return 0; u8 *s = info + rdu32(info + 4), *ct = info + rdu32(info + 20); if (s[0] != 2 || s[2] < 1 || s[2] > 2) { api->log("star: music %d is of another kind (%d, %d parts)\n", id, s[0], s[2]); return 0; }
     mus.b = b; mus.loop = s[1]; mus.ch = s[2]; mus.start = rdu32(s + 8); mus.end = rdu32(s + 12); mus.blocks = rdu32(s + 16); mus.bsize = rdu32(s + 20); mus.bsamp = rdu32(s + 24); mus.lpad = rdu32(s + 36); mus.data = dat + rdu32(s + 52);
     for (int c = 0; c < mus.ch; c++) { u8 *ci = ct + rdu32(ct + 4 + 8 * c + 4), *ad = ci + rdu32(ci + 4); for (int k = 0; k < 16; k++) mus.co[c][k] = rd16(ad + 2 * k); mus.y1[c] = rd16(ad + 34); mus.y2[c] = rd16(ad + 36); mus.l1[c] = rd16(ad + 40); mus.l2[c] = rd16(ad + 42); }
@@ -42,13 +48,13 @@ static void mix(short *o) {
     f32 want = top * .8f > 30000 ? 30000 / (top * .8f) : 1, from = lim; lim = want < lim ? want : lim + (want - lim) * .06f;
     for (int i = 0; i < SFRAMES; i++) for (int c = 0; c < 2; c++) { f32 g = want < from ? (i < 64 ? from + (lim - from) * i / 64 : lim) : from + (lim - from) * i / SFRAMES, v = (c ? R[i] : L[i]) * g * master * .8f; o[2 * i + c] = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
 }
-static void read_volume(void) { int n; u8 *b = slurp("C:\\Games\\KirbyRedream\\build\\config\\graphics.ini", &n); if (!b) return; for (int i = 0; i + 8 < n; i++) if ((!i || b[i - 1] == '\n') && !mcmp_(b + i, "volume", 6)) { int k = i + 6; while (k < n && (b[k] == ' ' || b[k] == '=')) k++; int v = 0, d = 0; while (k < n && b[k] >= '0' && b[k] <= '9') { v = v * 10 + b[k++] - '0'; d = 1; } master = d ? (v > 100 ? 100 : v) / 100.f : 1; } unslurp(b); }
+static void read_volume(void) { int n; char p[500]; mod_file(p, 500, "..\\..\\config\\graphics.ini"); u8 *b = slurp(p, &n); if (!b) return; for (int i = 0; i + 8 < n; i++) if ((!i || b[i - 1] == '\n') && !mcmp_(b + i, "volume", 6)) { int k = i + 6; while (k < n && (b[k] == ' ' || b[k] == '=')) k++; int v = 0, d = 0; while (k < n && b[k] >= '0' && b[k] <= '9') { v = v * 10 + b[k++] - '0'; d = 1; } master = d ? (v > 100 ? 100 : v) / 100.f : 1; } unslurp(b); }
 static u32 player(void *u) {
     int muted = GetEnvironmentVariableA("SSBU_AUDIO_MUTE", 0, 0) != 0; void *mm = muted ? 0 : LoadLibraryA("winmm.dll"); u32 (*op)(void **, u32, WaveFmt *, u64, u64, u32) = mm ? GetProcAddress(mm, "waveOutOpen") : 0; u32 (*pre)(void *, WaveHdr *, u32) = mm ? GetProcAddress(mm, "waveOutPrepareHeader") : 0; u32 (*wr)(void *, WaveHdr *, u32) = mm ? GetProcAddress(mm, "waveOutWrite") : 0;
     static short pcm[8][SFRAMES * 2]; static WaveHdr h[8]; void *dev = 0; WaveFmt f = {1, 2, 48000, 192000, 4, 16, 0}; if (op && op(&dev, 0xffffffff, &f, 0, 0, 0)) dev = 0; api->log("star: sound %s\n", muted ? "muted (test run)" : dev ? "on" : "has no device"); f32 peak = 0; int beat = 0;
     if (dev) for (int i = 0; i < 8; i++) { h[i].data = (char *)pcm[i]; h[i].len = sizeof pcm[i]; pre(dev, &h[i], sizeof h[i]); h[i].flags |= 1; }
     for (int i = 0;; i = (i + 1) & 7) {
-        if (beat++ % 200 == 0) read_volume(); for (int k = 0; k < nwaves; k++) if (waves[k].asked == 1) { waves[k].asked = 2; char p[64]; const char *a = WAVES; int q = 0, v = waves[k].id, t = 1; while (a[q]) { p[q] = a[q]; q++; } while (v / t > 9) t *= 10; while (t) { p[q++] = '0' + v / t % 10; t /= 10; } p[q++] = '.'; p[q++] = 'r'; p[q++] = 'a'; p[q++] = 'w'; p[q] = 0; int n = 0; short *b = (short *)slurp(p, &n); waves[k].frames = n / 4; waves[k].pcm = b; if (!b) api->log("star: no wave for sound %d\n", waves[k].id); }
+        if (beat++ % 200 == 0) read_volume(); for (int k = 0; k < nwaves; k++) if (waves[k].asked == 1) { waves[k].asked = 2; char p[500], r[40] = "data\\snd\\"; int q = 9, v = waves[k].id, t = 1; while (v / t > 9) t *= 10; while (t) { r[q++] = '0' + v / t % 10; t /= 10; } r[q++] = '.'; r[q++] = 'r'; r[q++] = 'a'; r[q++] = 'w'; r[q] = 0; mod_file(p, 500, r); int n = 0; short *b = (short *)slurp(p, &n); waves[k].frames = n / 4; waves[k].pcm = b; if (!b) api->log("star: no wave for sound %d\n", waves[k].id); }
         if (dev) while (!(h[i].flags & 1)) Sleep(1); else Sleep(10);
         if ((int)(GetTickCount() - (u32)last_tick) > 150) { for (int k = 0; k < SFRAMES * 2; k++) pcm[i][k] = 0; } else { mix(pcm[i]); for (int k = 0; k < SFRAMES * 2; k++) if (pcm[i][k] > peak) peak = pcm[i][k]; }
         if (beat % 1000 == 0 && peak > 0) { api->log("star: loudest in 10 s: %d %%\n", (int)(peak / 327.67f)); peak = 0; }
@@ -56,10 +62,10 @@ static u32 player(void *u) {
     }
     return 0;
 }
-static void sound_start(void) { static int once; if (once) return; once = 1; music_list = slurp(SND "snd\\music.txt", &music_len); CreateThread(0, 0, player, 0, 0, 0); }
+static void sound_start(void) { static int once; if (once) return; once = 1; music_list = mod_read("data\\music.txt", &music_len); CreateThread(0, 0, player, 0, 0, 0); }
 static void sound_play(int id, int owner, f32 g) {
     id &= 0xffffff; if (!id) return;      /* none: the voice of whom he throws up; Kirby has his own here */
     Wave *w = 0; for (int i = 0; i < nwaves; i++) if (waves[i].id == id) w = &waves[i]; if (!w) { if (nwaves >= 192) return; w = &waves[nwaves]; w->id = id; w->asked = 1; nwaves++; }
-    for (int i = 0; i < 24; i++) if (!voices[i].on) { voices[i].w = w; voices[i].at = 0; voices[i].loop = id == 1717 || id == 1723 || id == 1725; voices[i].owner = owner; voices[i].g = g; voices[i].fade = 1; voices[i].on = 1; return; }
+    for (int i = 0; i < 24; i++) if (!voices[i].on) { voices[i].w = w; voices[i].at = 0; voices[i].loop = loops_(id); voices[i].owner = owner; voices[i].g = g; voices[i].fade = 1; voices[i].on = 1; return; }
 }
 static void sound_stop(int owner, int loops_only) { for (int i = 0; i < 24; i++) if (voices[i].on && (owner < 0 || voices[i].owner == owner) && (!loops_only || voices[i].loop) && voices[i].fade == 1) voices[i].fade = .999f; }

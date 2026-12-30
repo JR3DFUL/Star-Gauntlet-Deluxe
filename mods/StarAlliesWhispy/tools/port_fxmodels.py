@@ -2,7 +2,7 @@
 (Leaf, Common_StonePiece01). Deluxe keeps its own edition of both (same number of points, same layout): its file is the frame, his points and indices go in unchanged.
 The leaf takes its pictures from the effect itself, so it shows his. Input and output are game data: keep them on this PC."""
 import os, struct, sys
-sys.path.insert(0, r'C:\Games\StarAllies\tools')
+sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 import fres, mdl
 from convert_whispy import pack
 E = r'gfx\Step\Effect\EffectPrimitives'; LAY = ('vc', 'sizes', 'strides', 'attrs', 'skin')

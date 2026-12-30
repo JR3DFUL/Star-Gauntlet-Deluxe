@@ -1,6 +1,6 @@
 # reads the effect files of both games (VFXB): sections, effect names, versions. Numbers and names only.
 import struct,sys
-sys.path.insert(0,r'C:\Games\StarAllies\tools')
+sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__)))
 def lz4(b,o=4):
     if b[:4]!=b'\x04\x22\x4d\x18':
         n,=struct.unpack_from('<I',b,0)

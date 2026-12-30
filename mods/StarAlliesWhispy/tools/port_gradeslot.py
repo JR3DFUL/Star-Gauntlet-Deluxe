@@ -1,7 +1,7 @@
 """port_gradeslot.py <Deluxe romfs> <mod romfs> <out romfs> : Star Allies' two colour tables under a name of their own.
 port_grading.py wrote them over Deluxe's "Log" (tables Log_1, Log_2). The game reads that file once, when it starts, so every other fight in a Log stage got Star Allies' colours too.
 Deluxe's file has tables that no entry names (TestLut1, TestLut2): the colours go there, "Log" stays Deluxe's, a new entry "StarAllies" names them, and the stage's own file (read with the stage) asks for it."""
-import sys, os, copy; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import cnd, fres, texs; from convert_whispy import pack
+import sys, os, copy; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import cnd, fres, texs; from convert_whispy import pack
 D, M, O = sys.argv[1:4]; rd = lambda r, p: open(r + p, 'rb').read()
 def out(p, b): os.makedirs(os.path.dirname(O + p), exist_ok=True); open(O + p, 'wb').write(b); print(p, len(b))
 G = '/gfx/Step/Rendering/ColorGrading.bfres.cmp'; C = '/cinemoparam/Step/Rendering/ColorGrading.cndbin'; L = '/cinemoparam/Step/Decoration/Log/LandProp.cndbin'

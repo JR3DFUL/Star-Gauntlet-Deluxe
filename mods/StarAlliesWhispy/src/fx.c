@@ -13,8 +13,8 @@ typedef struct { int id; const char *file, *set, *his; } FxRow; static const FxR
 #define NTAB0 (int)(sizeof fx_tab / sizeof *fx_tab)
 static const FxRow *fx_row(int t) { return t < NTAB0 ? (const FxRow *)&fx_tab[t] : &fx_own[t - NTAB0]; }
 static int fx_again(int t) { const FxRow *r = fx_row(t); for (int i = 0; i < t; i++) { const FxRow *q = fx_row(i); if (q->id == r->id && s_eq(q->file, r->file) && s_eq(q->set, r->set)) return 1; } return 0; }
-enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, X_POLY, X_POLYSLOT, NX };
-static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0, 0x744970, 0x744a80}; static ImportFn xf[NX];
+enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, X_POLY, X_POLYSLOT, X_PARAM, X_GAP, X_PSIZE, NX };
+static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0, 0x744970, 0x744a80, 0x7474bc, 0x747430, 0x743530}; static ImportFn xf[NX];
 static void fx_through(Ctx *c, void *u) { xf[(int)(u64)u](c); }
 /* ribbons (the heart's trail and its halo). Star Allies hands its shaders two corners per point, 80 bytes each; Deluxe one record of 48 bytes per point that its own shaders fetch themselves.
    Deluxe still lays out the 80 bytes for a shader that asks for them, so before such a ribbon is drawn its points are written as Star Allies writes them and handed over as corners. */
@@ -82,14 +82,16 @@ static int fx_match(int t, const FxReq *q) { if (t >= NTAB) return !q->set && po
 
 /* at the start of a fight: his files into slots nobody uses in this room, his sets onto numbers that belong to such slots */
 /* see ride_put */
-typedef struct { FxMove m; int obj; V3 off; f32 ax[9], sc; } Ride; static Ride ride[24];
+typedef struct { FxMove m; int obj, node, w, no; V3 off; f32 ax[9], sc; } Ride;
+#define NRIDE 48
+static Ride ride[NRIDE];
 static void ride_new(Ride *r) { m_set(r, 0, sizeof *r); u64 l = P(&r->m) + 8; r->m.self = P(&r->m); r->m.list[0] = r->m.list[1] = l; r->m.scale = (V3){1, 1, 1}; }
 static void fx_begin(Ctx *c) {
     int mine_ = -1; for (int g = 0; g < fx_nfile; g++) if (fx_file[g].slot >= 0) mine_ = g; int was = mine_ >= 0 ? fx_file[mine_].slot : -1; const char *wn = mine_ >= 0 ? fx_file[mine_].name : ""; u64 wm = fx_mgr;
     fx_ok = 0; fx_nfile = 0; fx_said = 0; nfx = 0; if (!NTAB || !fx_tab[0].id) { api->log("fx: no effect files yet\n"); return; }
     u64 box = AT(the_boss, 936, u64); if (!box) return; u64 rq = box + 120 + 32; fx_mgr = AT(rq, 0, u64); fx_layer = AT(rq, 56, u64); if (!fx_mgr) { api->log("fx: no manager\n"); return; } fx_box.mgr = fx_mgr;
     { int again = was >= 0 && wm == fx_mgr && was < fx_slots() && s_eq((char *)fx_slot(was) + 13, wn) && AT(fx_slot(was), 176, u64);      /* the same room once more: what still plays goes; in a new room the engine has thrown all of it away */
-      for (int i = 0; i < NHOLD; i++) { if (again && hold_[i].req) xcall(c, X_VANISH, 1, (u64[]){hold_[i].req}); hold_[i] = (Hold){0}; } if (!again) for (int i = 0; i < 24; i++) ride_new(&ride[i]); if (!again) for (int i = 0; i < NMOVE; i++) move_new(&fx_moves[i]); api->log("fx: manager %llx, %s\n", fx_mgr, again ? "same room again" : "new room"); }
+      for (int i = 0; i < NHOLD; i++) { if (again && hold_[i].req) xcall(c, X_VANISH, 1, (u64[]){hold_[i].req}); hold_[i] = (Hold){0}; } if (!again) for (int i = 0; i < NRIDE; i++) ride_new(&ride[i]); if (!again) for (int i = 0; i < NMOVE; i++) move_new(&fx_moves[i]); api->log("fx: manager %llx, %s\n", fx_mgr, again ? "same room again" : "new room"); }
     int ns = fx_slots(), nk = fx_kinds(), used = 0, loaded = 0; for (int i = 0; i < ns; i++) { u64 s = fx_slot(i); used += AT(s, 12, u8); loaded += AT(s, 176, u64) != 0; }
     api->log("fx: effect slots %d, named %d, loaded %d, numbers %d\n", ns, used, loaded, nk);
 #ifdef FX_DUMP
@@ -124,9 +126,12 @@ static int fx_count(Hold *h) { int n = 0; for (u64 q = AT(h->req, 16, u64); q !=
 /* a player's body (gear 0) or what he carries: its nodes are those his own script names (ModelDesc.setNodeName) */
 static Pic fpic[2]; static HX *fx_player(Obj *o, int *g) { for (int i = 1; i < 4; i++) if (hxs[i].on) { if (o == hxs[i].me) { *g = 0; return &hxs[i]; } if (o == &hxs[i].gear[1]) { *g = 1; return &hxs[i]; } } return 0; }
 static const char *fx_bone(Obj *o, int i) { int g; HX *h = fx_player(o, &g); if (h) { const char *n = g ? i >= 0 && i < 8 ? h->gnode[i] : 0 : i >= 0 && i < 20 ? h->node[i] : 0; return n && n[0] ? n : "TopL"; }
+#ifdef SA_BOSS
+    { const char *n = i >= 0 ? node_name((Node){o, i, 0}) : 0; if (n) return n; }
+#endif
     static const char *W[] = {"TopL", "ControlL_P", "RootJ", "C_BodyToLeg_P", "C_BodyRotJ", "C_Body1J", "C_Body2J", "C_MouthJ", "R_EyeRootJ", "R_EyeTopJ", "R_EyeBottomJ", "L_EyeRootJ", "L_EyeTopJ", "L_EyeBottomJ"}; return o == whispy && i >= 0 && i < 14 ? W[i] : has(o->type, "Waddledee") && i >= 0 && i < 2 ? i ? "RShoulderJ" : "RHaveL" : "TopL"; }
 /* the bone as the engine's own Model.SetNode looks it up: {model, number}; a name the model does not have means its root, as there */
-static Pic *gear_pic(Obj *by);
+static Pic *gear_pic(Obj *by, int no);
 static int fx_node_(Ctx *c, Pic *p, const char *bone, u64 *ref) { if (!p || !p->id || !p->model || p->bad || !AT(p->model, 104, u64)) return 0; ref[0] = xraw(c, X_NODE, p->model + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = p->model + 48; ref[1] = 0; return 2; }
 static int fx_node(Ctx *c, Obj *o, const char *bone, u64 *ref) { int i = (int)(o - pool_o), g; HX *h = fx_player(o, &g); u64 md = h && h == &hxs[1] ? fpic[g].model : 0; if (h) { if (!md || fpic[g].bad || !AT(md, 104, u64)) return 0; } else if (i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].model || pic[i].bad || !AT(pic[i].model, 104, u64)) return 0; if (!h) md = pic[i].model; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; }
 static V3 fx_place(const u64 *ref) { u64 m = peek(peek(ref[0] + 248) + 32) + 64 * ref[1] + 48; u64 xy = peek(m), z = peek(m + 8); f32 v[4]; m_cpy(v, &xy, 8); m_cpy(v + 2, &z, 8); return (V3){v[0] + OX, v[1] + OY, v[2]}; }
@@ -158,12 +163,14 @@ static void poly_log(void) { for (int k = 0; k < 24; k++) if (pl_[k].id) { int o
    A request's own direction, size and offset count within it */
 static int ride_free(Ride *r) { return !r->m.self || (!r->obj && r->m.list[0] == P(&r->m) + 8); }
 static void ride_put(Ride *r, Obj *o) {
-    V3 e[3]; sa_turned(o, e); f32 k = o->scale * o->scale_base * o->scale_model * o->scale_state * r->sc; V3 f = {r->off.x * k, r->off.y * k, r->off.z * k};
+    V3 e[3], at_ = {o->pos.x + o->view_off.x, o->pos.y + o->view_off.y, o->pos.z + o->view_off.z}; sa_turned(o, e); f32 k = o->scale * o->scale_base * o->scale_model * o->scale_state * r->sc;
+    M34 b; Gear *hg = r->w ? gear_nth(o, r->no) : 0; if (hg ? node_mtx((Node){&hg->o, -1, r->w}, &b) : r->node > 0 && node_mtx((Node){o, r->node, 0}, &b)) { f32 z = 0; for (int j = 0; j < 3; j++) { f32 l = sq(b.m[0][j] * b.m[0][j] + b.m[1][j] * b.m[1][j] + b.m[2][j] * b.m[2][j]), y = l > 1e-5f ? 1 / l : 0; e[j] = (V3){b.m[0][j] * y, b.m[1][j] * y, b.m[2][j] * y}; z = l; } k = z * r->sc; at_ = (V3){b.m[0][3], b.m[1][3], b.m[2][3]}; }      /* on one of its bones: it has a skeleton though nothing to see */
+    V3 f = {r->off.x * k, r->off.y * k, r->off.z * k};
     for (int i = 0; i < 3; i++) { f32 *a = r->ax + 3 * i; r->m.axis[3 * i] = a[0] * e[0].x + a[1] * e[1].x + a[2] * e[2].x; r->m.axis[3 * i + 1] = a[0] * e[0].y + a[1] * e[1].y + a[2] * e[2].y; r->m.axis[3 * i + 2] = a[0] * e[0].z + a[1] * e[1].z + a[2] * e[2].z; }
-    r->m.pos = (V3){o->pos.x + o->view_off.x - OX + f.x * e[0].x + f.y * e[1].x + f.z * e[2].x, o->pos.y + o->view_off.y - OY + f.x * e[0].y + f.y * e[1].y + f.z * e[2].y, o->pos.z + o->view_off.z + f.x * e[0].z + f.y * e[1].z + f.z * e[2].z}; r->m.scale = (V3){k, k, k}; }
-static Ride *ride_for(FxReq *q) { Obj *o = q->o; int i = (int)(o - pool_o); if (q->node == -2 || !o || i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].bad) return 0;
-    for (int k = 0; k < 24; k++) if (ride_free(&ride[k])) { Ride *r = &ride[k]; ride_new(r); r->obj = o->id; r->off = q->off; r->sc = 1; m_cpy(r->ax, q->turned ? q->axis : fx_straight, 36); ride_put(r, o); return r; } return 0; }
-static void rides(void) { for (int k = 0; k < 24; k++) { Ride *r = &ride[k]; if (!r->obj) continue; Obj *o = 0; for (int i = 0; i < 96 && !o; i++) if (pool_o[i].live && pool_o[i].id == r->obj) o = &pool_o[i]; if (o) ride_put(r, o); else r->obj = 0;      /* gone: what still fades out stays there */
+    r->m.pos = (V3){at_.x - OX + f.x * e[0].x + f.y * e[1].x + f.z * e[2].x, at_.y - OY + f.x * e[0].y + f.y * e[1].y + f.z * e[2].y, at_.z + f.x * e[0].z + f.y * e[1].z + f.z * e[2].z}; r->m.scale = (V3){k, k, k}; }
+static Ride *ride_for(FxReq *q) { Obj *o = q->o; int i = (int)(o - pool_o); if (q->node == -2 || !o || i < 0 || i >= 96 || pic[i].id != o->id) return 0; if (q->node <= -5) { Pic *g = nskel && q->name ? gear_pic(o, -5 - q->node) : 0; if (!g || !g->bad) return 0; } else if (!pic[i].bad) return 0;
+    for (int k = 0; k < NRIDE; k++) if (ride_free(&ride[k])) { Ride *r = &ride[k]; ride_new(r); r->obj = o->id; r->node = nskel && q->node > 0 ? q->node : 0; r->w = q->node <= -5 ? bone_w(q->name) : 0; r->no = q->node <= -5 ? -5 - q->node : 0; r->off = q->off; r->sc = 1; m_cpy(r->ax, q->turned ? q->axis : fx_straight, 36); ride_put(r, o); return r; } return 0; }
+static void rides(void) { for (int k = 0; k < NRIDE; k++) { Ride *r = &ride[k]; if (!r->obj) continue; Obj *o = 0; for (int i = 0; i < 96 && !o; i++) if (pool_o[i].live && pool_o[i].id == r->obj) o = &pool_o[i]; if (o) ride_put(r, o); else r->obj = 0;      /* gone: what still fades out stays there */
 #ifdef ALL_DUMP
         static int said; u64 x = r->m.list[1]; if (o && said < 200 && x != P(&r->m) + 8) { said++; api->log("ride: %d %s right %d at %d %d axis front %d %d %d left %d %d %d\n", frames_, o->type + 15, o->right, m_(o->pos.x), m_(o->pos.y), m_(r->m.axis[0]), m_(r->m.axis[1]), m_(r->m.axis[2]), m_(r->m.axis[6]), m_(r->m.axis[7]), m_(r->m.axis[8])); }
 #endif
@@ -179,7 +186,7 @@ static void fx_start(Ctx *c, FxReq *q) {
     for (int t = 0, kd; t < NTAB + NPOLY; t++) if ((kd = fx_match(t, q)) >= 0) {
         static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, 0, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
         const char *b = q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "TopL";
-        if (q->node != -2 && q->o && (on = q->node == -5 ? fx_node_(c, gear_pic(q->o), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)kd, P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
+        if (q->node != -2 && q->o && (on = q->node <= -5 ? fx_node_(c, gear_pic(q->o, -5 - q->node), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)kd, P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
         else if (q->tr) { FxMove *m = q->tr; on = 1; bp = (V3){m->pos.x + OX, m->pos.y + OY, m->pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(m), P(&o)}); }
         else if (rd || (rd = ride_for(q))) { on = 1; bp = q->o->pos; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(&rd->m), (o.off = (V3){0, 0, 0}, P(&o))}); RNOTE(h, q, rd); }
         else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)kd, P(&at), P(&o)}); TNOTE(h, q); }
@@ -215,7 +222,11 @@ static void fx_step(Ctx *c) {
         { static int said; if ((q->what == 2 || q->what == 3) && !fx_empty(h) && said++ < 200) api->log("fxend: %d holder %d of %s, %d effects %s\n", frames_, q->holder, q->by ? q->by->type + 15 : "-", fx_count(h), q->what == 3 ? "gone at once" : q->once ? "left where they are and let go" : "let go"); }
 #endif
         if (q->what == 2) { if (q->once) xcall(c, X_AWAY, 1, (u64[]){h->req}); xcall(c, X_RELEASE, 1, (u64[]){h->req}); }      /* a new animation: what the last one started is left where it is, then let go (sa 18cc3c); a new state only lets go (18cc14) */
+        else if (q->what == 11) xcall(c, X_AWAY, 1, (u64[]){h->req});
         else if (q->what == 3) xcall(c, X_VANISH, 1, (u64[]){h->req});
+        else if (q->what == 8) { static char key[64]; static f32 v[4]; cp(key, q->name, 64); m_cpy(v, q->col[0], 16); xcall(c, X_PARAM, 3, (u64[]){h->req, P(key), P(v)}); static int told; if (told++ < 6) api->log("fx: %d %s of an effect's model is %d %d %d %d\n", frames_, key, m_(v[0]), m_(v[1]), m_(v[2]), m_(v[3])); }
+        else if (q->what == 9) xcall(c, X_GAP, 2, (u64[]){h->req, fl(q->scale)});
+        else if (q->what == 10) { static struct { u64 req; char key[32]; } py; py.req = h->req; static V3 s; s = q->at; xcall(c, X_PSIZE, 2, (u64[]){P(&py), P(&s)}); }
         else if (q->what == 6 || q->what == 7) fx_tint(c, h, q->what - 6, q->col[q->what - 6]);
         else if (q->what == 5) { h->ratio = q->scale; xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)}); }
         else if (q->what == 4) { static struct { u64 req; char key[32]; } px; px.req = h->req; static V3 s; s = q->at; xcall(c, X_PSCALE, 2, (u64[]){P(&px), P(&s)}); } }

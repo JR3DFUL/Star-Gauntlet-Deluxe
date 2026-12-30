@@ -1,6 +1,6 @@
 # Star Allies' sound archive: which sound is what. Reads only.
 import struct
-P=r'C:\Games\StarAllies\dump\romfs\snd\Eclair.bfsar'
+P=__import__('places').SA + r'\snd\Eclair.bfsar'
 class Sar:
     def __init__(s,p=P):
         d=s.d=open(p,'rb').read(); n,=struct.unpack_from('<H',d,16); s.sec={}

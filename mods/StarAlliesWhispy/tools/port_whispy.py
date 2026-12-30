@@ -23,6 +23,7 @@ MATS = {'FaceParts': ('EyeMaskC', 0.01), 'FacePartsMain': ('EyeC', 0.01), 'LeafB
 # two of the same name both get the first one's shader (Yggy: the crown drawn with the face leaves' shader wrote not-a-number, which the depth blur and the bloom spread as black blocks)
 NEW = lambda m: MATS[m][2] if len(MATS[m]) > 2 else MATS[m][0]
 KEEP_SA = ('displayFace', 'depthComparisonFunction', 'stencilReadMask', 'stencilWriteMask')      # render settings of the face taken from Star Allies
+KEEP_ALL = ()      # render settings taken from Star Allies for every material (boss_models.py)
 PASS = (1, 1, 2, 1, 2, 1, 1, 2)                              # Deluxe pass -> Star Allies pass (1 geometry buffer, 2 depth)
 SEE_THROUGH = set()                                          # materials drawn see-through over the finished picture, by Star Allies' name
 SEEN = ('displayFace', 'renderPass', 'blendEnabled', 'colorBlendFunction', 'sourceColorBlendFactor', 'destinationColorBlendFactor', 'channelMask', 'renderOrder', 'depthWriteEnabled', 'depthComparisonFunction', 'stencilTestEnabled')
@@ -310,13 +311,14 @@ def port(dxd, sad):
         r = sbo + 96 * i; par, = U('<h', sad, r + 0x2a); pn = sa.bones[par] if par >= 0 else None; pn = ADJUST if pn == 'TopL' else pn
         names.append(n); recs.append((pn, U('<hh', sad, r + 0x2c), sad[r + 0x34:r + 0x60]))
         if i == 0: assert n == 'TopL'; names.append(ADJUST); recs.append(('TopL', (-1, -1), struct.pack('<I10f', 0x01001001, SCALE, SCALE, SCALE, 0, TURN, 0, 1, *SHIFT)))
+    bill = {n: sa.bones[z] for i, n in enumerate(sa.bones) for z in U('<H', sad, sbo + 96 * i + 0x30) if z < len(sa.bones)}      # whose turn to the camera a bone shares: without it the game stops at a bone that only follows another
     import geo
     kd = geo.skel(dx)
     for n, follow in HELPERS:
         t = (0, 0, 0) if follow else tuple(kd['W'][dx.bones.index(n)][r][3] for r in range(3)); names.append(n); recs.append((follow or 'TopL', (-1, -1), struct.pack('<I10f', 0x0f001001 if follow else 0x07001001, 1, 1, 1, 0, 0, 0, 1, *t)))
     at = {n: i for i, n in enumerate(names)}; assert len(at) == len(names); ks = room(0x40); P('<4sI', o, ks, b'FSKL', U('<I', dxd, dx.sk + 4)[0]); bo = room(96 * len(names))
     for i, (n, (pn, idx, body)) in enumerate(zip(names, recs)):
-        assert pn is None or at[pn] < i, n; ptr(bo + 96 * i, string(n)); P('<4hHH', o, bo + 96 * i + 0x28, i, at[pn] if pn else -1, *idx, 0xffff, 0); o[bo + 96 * i + 0x34:bo + 96 * i + 0x60] = body
+        assert pn is None or at[pn] < i, n; ptr(bo + 96 * i, string(n)); P('<4hHH', o, bo + 96 * i + 0x28, i, at[pn] if pn else -1, *idx, at[bill[n]] if n in bill else 0xffff, 0); o[bo + 96 * i + 0x34:bo + 96 * i + 0x60] = body
     old = U('<%dH' % (ns_ + nr_), sad, sq(sa.sk + 0x20)); ks_ = geo.skel(sa); inv = ks_['inv']
     for a, b_ in ((8, table(names)), (0x10, bo), (0x18, w.put(struct.pack('<%dH' % len(old), *(at[sa.bones[x]] for x in old)))), (0x20, w.put(sad[inv:inv + 48 * ns_]))): ptr(ks + a, b_)
     P('<HHH', o, ks + 0x38, len(names), ns_, nr_)
@@ -344,7 +346,7 @@ def port(dxd, sad):
         def info(d, st_, p, n): return {st_(a): (st_, d, b_, c & 0xffff, c >> 16 & 0xff) for a, b_, c in (U('<QQQ', d, p + 24 * z) for z in range(n))}
         di, si = info(dxd, ds, q(D + 0x10), U('<H', dxd, D + 0x9a)[0]), info(sad, ss, sq(S + 0x18), U('<H', sad, S + 0xa6)[0]); r = room(24 * len(di))
         for z, (k, val) in enumerate(di.items()):
-            st_, d, p, n, ty = si[k] if k in si and (k in SEEN if sm_ in SEE_THROUGH else sm_.startswith('Face') and k in KEEP_SA) else val; ptr(r + 24 * z, string(k)); P('<Q', o, r + 24 * z + 16, n | ty << 16)
+            st_, d, p, n, ty = si[k] if k in si and (k in SEEN if sm_ in SEE_THROUGH else (sm_.startswith('Face') and k in KEEP_SA or k in KEEP_ALL)) else val; ptr(r + 24 * z, string(k)); P('<Q', o, r + 24 * z + 16, n | ty << 16)
             ptr(r + 24 * z + 8, w.names([st_(U('<Q', d, p + 8 * y)[0]) for y in range(n)]) if ty == 2 else w.put(d[p:p + 4 * n]))
         ptr(m + 0x10, r); ptr(m + 0x18, table(list(di))); a8, d8 = sq(S + 0x28), q(D + 0x20); g = room(0x48); ptr(g, string(ds(q(d8)))); ptr(g + 8, string('TopL_' + nm))
         an, sn = sa.f.dic(sq(a8 + 0x18)), sa.f.dic(sq(a8 + 0x28)) if nt else []; ptr(g + 0x10, w.names([ss(sq(sq(a8 + 0x10) + 8 * z)) for z in range(len(an))])); ptr(g + 0x18, table(an))

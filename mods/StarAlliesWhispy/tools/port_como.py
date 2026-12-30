@@ -1,5 +1,5 @@
 """Star Allies' Como (the spider only Yggy drops, late in the fight), his thread when it has come loose, and his animations: python port_surface.py port_como.py <SA romfs> <DX romfs> <out romfs>"""
-import sys,os; sys.path.insert(0,r'C:\Games\StarAllies\tools'); import fres,port_whispy as p; from port_weapons import motions; from convert_whispy import pack
+import sys,os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres,port_whispy as p; from port_weapons import motions; from convert_whispy import pack
 S,D,O=sys.argv[1:4]; H=S+r'\gfx\Common\Hero\Como'; dx=D+r'\gfx\Step\Chara\WhispyWoods'; host=fres.load(dx+r'\Model.bfres.cmp'); mo=fres.load(dx+r'\Motion.bfres.cmp')
 def out(f,b): os.makedirs(os.path.dirname(O+f),exist_ok=True); open(O+f,'wb').write(pack(b)); print(f,len(b))
 p.SCALE=1.; p.TURN=0.; p.SHIFT=(0.,0.,0.); p.HELPERS=[]; p.SEE_THROUGH={'EyeC'}; p.MATS.update({'BodyC':('WhispyC',.9),'EyeC':('EyeC',.01),'ComoThreadC':('WhispyC',.9)})

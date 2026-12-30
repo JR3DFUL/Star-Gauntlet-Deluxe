@@ -7,7 +7,7 @@ static int gr_find(Obj *o, int *w, int *s) { for (int i = 0; i < 4; i++) for (in
 static int gr_held(int w) { int n = 0; for (int k = 0; k < NSLOT; k++) n += grab[w][k].o && grab[w][k].held && grab[w][k].o->live && grab[w][k].o->id == grab[w][k].id; return n; }
 #define CA(n) NAT("Scn.Step.CharaUtil.CaptureAttacker." n)
 CA("chkCapture(int,Scn.Step.Capture.SlotKind,int,int,const ref Hel.Geo.Aabb3)") {
-    int w = gr_who(a[1].p), s = a[2].i, yes = 0; Box3 b = *B3(6); if (w < 0) yes = boss_catch(O(1), b, a[2].i);
+    int w = gr_who(a[1].p), s = a[2].i, yes = 0; Box3 b = *B3(6); if (w < 0) yes = boss_catch(O(1), b, a[2].i, a[5].i);
     if (w >= 0 && s >= 0 && s < NSLOT && !(grab[w][s].o && grab[w][s].held)) for (int i = 0; i < 96 && !yes; i++) { Obj *t = &pool_o[i]; int x, y; if (t->team == 8 /* a boss */ || !t->live || t->dying || t->owner || t->hp <= 0 || !t->can_capture || (gr_find(t, &x, &y) && grab[x][y].held)) continue;
         V3 c = mid(t); f32 r = t->radius; if (b.lo.x > c.x + r || b.hi.x < c.x - r || b.lo.y > c.y + r || b.hi.y < c.y - r) continue;
         char cls[160]; cat(cls, t->type, ".CaptureReceive", 160); Fn *f = vm_fn(cls, "OnCaptured(Scn.Step.Chara.Obj)"); if (!f) f = vm_fn("Scn.Step.Chara.CaptureReceive", "OnCaptured(Scn.Step.Chara.Obj)"); if (!f) continue;
@@ -16,7 +16,7 @@ CA("chkCapture(int,Scn.Step.Capture.SlotKind,int,int,const ref Hel.Geo.Aabb3)") 
     RI(yes) }
 CA("isCapture()const") { int w = gr_who(a[1].p); int n = 0; if (w >= 0) n = gr_held(w); else for (int i = 0; i < 4; i++) n += heroes[i].captor == O(1); RI(n > 0) }
 CA("attackerCountMax()const") RI(gr_who(a[1].p) >= 0 ? NSLOT : 1)
-CA("setNextStateKind(int,int)") { int w = gr_who(a[0].p), s = a[1].i; if (w >= 0 && s >= 0 && s < NSLOT && grab[w][s].o) { grab[w][s].kind = a[2].i; grab[w][s].set = 1; grab[w][s].right = heroes[w].right; } }
+CA("setNextStateKind(int,int)") { int w = gr_who(a[0].p), s = a[1].i; if (w < 0) { int kk = a[2].i; EACH(O(0)) if (h->cap_ix == s) h->cap_next = kk, h->cap_nset = 1; return; } if (w >= 0 && s >= 0 && s < NSLOT && grab[w][s].o) { grab[w][s].kind = a[2].i; grab[w][s].set = 1; grab[w][s].right = heroes[w].right; } }
 CA("setConstraintOffset(int,const ref Hel.Vector3)") { int w = gr_who(a[0].p), s = a[1].i; if (w >= 0 && s >= 0 && s < NSLOT) grab[w][s].off = *V(2); }
 CA("resetConstraintOffset(int)") { int w = gr_who(a[0].p), s = a[1].i; if (w >= 0 && s >= 0 && s < NSLOT) grab[w][s].off = (V3){0, 0, 0}; }
 CA("setIsResistible(bool)") { if (gr_who(a[0].p) < 0) EACH(O(0)) h->cap_res = a[1].w != 0; }      /* the things of this fight do not struggle; whoever is in his mouth does while he chews */

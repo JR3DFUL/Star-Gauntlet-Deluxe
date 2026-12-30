@@ -18,10 +18,17 @@ static void light_go(int i, int trigger) {
 }
 /* "BgAmbient_Tgr01" */
 static void light_signal(const char *n) {
+#ifdef LIGHT_ANIMS      /* one animation for all six lights: 01 to the second set, 02 back to the room's own */
+    if (has(n, "LightAnim")) { int e = s_len(n), k = n[e - 1] - '0'; u64 s[2]; if (!zones || !light_sets(s)) return; lit = 1; api->log("star: %d light %s\n", frames_, n); for (int i = 0; i < 6; i++) { light_read(s[0], i, la[i].from); la[i].live = 1; la[i].f = 0; la[i].zone = k == 1; la[i].total = LIGHT_ANIMS; la[i].n = 0; } return; }
+#endif
     int g = n[0] == 'B' ? 0 : n[0] == 'L' ? 1 : 2, e = 0, d = 0; for (; n[e]; e++) if (n[e] == 'D') d = 1; if (e < 6) return;
     lit = 1; api->log("star: light %s\n", n); light_go(g * 2 + d, n[e - 1] - '0');
 }
-static void light_back(void) { if (!lit) return; lit = 0; for (int i = 0; i < 6; i++) light_go(i, 2); }
+static void light_back(void) { if (!lit) return; lit = 0;
+#ifdef LIGHT_ANIMS
+    light_signal("LightAnim02"); lit = 0; return;
+#endif
+    for (int i = 0; i < 6; i++) light_go(i, 2); }
 static void light_step(void) {
     u64 s[2]; if (!light_sets(s)) return;
     for (int i = 0; i < 6; i++) if (la[i].live) {
@@ -30,7 +37,7 @@ static void light_step(void) {
         if (la[i].f >= la[i].total) { la[i].live = 0; if (i == 3) { api->log("star: land light now %d %d %d\n", (int)(v[0] * v[3] * 1000), (int)(v[1] * v[3] * 1000), (int)(v[2] * v[3] * 1000)); } if (la[i].n) light_go(i, la[i].n); }
     }
 }
-static void light_start(void) { int n = 0; if (!zones) { zones = (f32 *)slurp("C:\\Games\\StarAllies\\fight\\light.bin", &n); if (n != 624) zones = 0; } lit = 0; for (int i = 0; i < 6; i++) la[i].live = 0; api->log("star: lights %d\n", zones != 0); }
+static void light_start(void) { int n = 0; if (!zones) { char p[500]; mod_file(p, 500, "data\\light.bin"); zones = (f32 *)slurp(p, &n); if (n != 624) zones = 0; } lit = 0; for (int i = 0; i < 6; i++) la[i].live = 0; api->log("star: lights %d\n", zones != 0); }
 /* Deluxe takes 80 % of the colour out of the sky light on the front of figures (settings +476 = 0.2, its default); Star Allies' lighting has no such step: 1 gives its result exactly (work/light/sh/gen.py).
    Changed only while the light block is filled during his fight, then put back. */
 static ImportFn orig_fill; static void fill_light(Ctx *c, void *u) {

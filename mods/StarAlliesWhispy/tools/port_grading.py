@@ -1,6 +1,6 @@
 """Star Allies' colour grading of the arena ("Grass_01": two colour tables, near and far) in place of the one Deluxe uses for the room ("Log").
 python port_grading.py <SA romfs> <DX romfs> <out romfs>"""
-import sys,os; sys.path.insert(0,r'C:\Games\StarAllies\tools'); import fres,cnd,texs; from convert_whispy import pack
+import sys,os; sys.path.insert(0,__import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres,cnd,texs; from convert_whispy import pack
 S,D,O=sys.argv[1:4]
 def out(p,b): os.makedirs(os.path.dirname(O+p),exist_ok=True); open(O+p,'wb').write(b); print(p,len(b))
 P=r'\gfx\Step\Rendering\ColorGrading.bfres.cmp'; a=fres.load(S+P); b=bytearray(fres.load(D+P)); T={t['name']:t for t in texs.tex(a)}; U={t['name']:t for t in texs.tex(bytes(b))}

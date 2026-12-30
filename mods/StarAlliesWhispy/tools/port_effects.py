@@ -4,7 +4,7 @@ What changes is only where things lie: emitter data and shader constants move to
 into the archive form Deluxe expects (the archive's head comes from KirbyFighter.ptcl, none of its shaders are used).
 Emitters whose movement ran in a compute shader (calculation type 2) run on the CPU path instead (type 0), same fields, same picture shader."""
 import sys, os, struct, math, re
-H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.join(H, '..', 'dev')]
+H = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, H)
 import fx, fxconv, bnsh, rlt, fxshape
 from fxops import op
 import lz4.frame
@@ -13,7 +13,8 @@ def pack(d):
     return struct.pack('<I', len(d)) + lz4.frame.compress(d, compression_level=9, block_size=lz4.frame.BLOCKSIZE_MAX1MB, block_linked=False, content_checksum=False, store_size=False)
 N = 0xffffffff; U = lambda d, f, o: struct.unpack_from('<' + f, d, o); P = struct.pack_into
 SHELL = r'ptcl\Step\Chara\KirbyFighter.ptcl.cmp'; BIG = r'ptcl\Step\Chara\Mahoroa.ptcl.cmp';       # BIG has room for 276 shaders
-SHAPES = r'ptcl\Step\Chara\KirbyCommon.ptcl.cmp'
+SHAPES = r'ptcl\Step\Chara\KirbyCommon.ptcl.cmp'; SHAPES_BIG = r'ptcl\Step\Chara\MasterCrown.ptcl.cmp'      # room for 8 shapes, for 19
+#
 BLOCKS = ('emitter_option', 'View', 'Dynamic', 'Static', 'Field', 'Reserved', 'Plugin')
 
 
@@ -60,8 +61,8 @@ def rename(b, V):
     for s, m in S:
         w = NAMES[m].encode(); k, = U(b, 'H', s); assert k == len(m) >= len(w) and b[s + 2:s + 2 + k] == m.encode(); b[s:s + 2 + k] = struct.pack('<H', len(w)) + w.ljust(k, b'\0')
     return n
-def archive(sa, shell):
-    """his shader container -> Deluxe archive: program i is his variation i"""
+def archive(sa, shell, keep=None):
+    """his shader container -> Deluxe archive: program i is his variation i, or keep[i] when only some of them are wanted"""
     b = bytearray(sa); log = {}; V = bnsh.variations(b); done = set()
     for v in V:
         for k in ('vs', 'fs'):
@@ -70,23 +71,23 @@ def archive(sa, shell):
             done.add(dt); patch(b, dt + 0x80, U(b, 'I', c + 0x6f8)[0] - 0x50, log)       # the size counts from the program header at +0x30
     log['names'] = rename(b, V)
     P('<I', b, 8, 0x2010c); q = U(shell, '24Q', 0x80); at = q[21]; assert shell[at:at + 4] == b'BNSH'
-    n = min(U(shell, 'H', 0x80 + 160 + 72)[0], (q[18] - q[17]) // 64); assert n >= len(V), 'the shell has room for %d shaders only' % n
+    keep = keep or list(range(len(V))); n = min(U(shell, 'H', 0x80 + 160 + 72)[0], (q[18] - q[17]) // 64); assert n >= len(keep), 'the shell has room for %d shaders only' % n
     o = bytearray(shell[:at]); va, = U(b, 'Q', 0x60 + 0x20)
     for i in range(n):
-        j = i if i < len(V) else 0; p = q[17] + 64 * i; P('<Q', o, p + 32, at + va + 64 * j); t, = U(o, 'Q', p + 16); T = [-1] * 42
+        j = keep[i] if i < len(keep) else keep[0]; p = q[17] + 64 * i; P('<Q', o, p + 32, at + va + 64 * j); t, = U(o, 'Q', p + 16); T = [-1] * 42
         for st, r in ((0, V[j]['rv']), (2, V[j]['rf'])):
             for (kind, nm), s in bnsh.bind(b, r).items():
                 if kind == 'cb':
                     m = next(k for k, x in enumerate(BLOCKS) if k and x in nm); T[6 * m + st] = s
         P('<42i', o, t, *T)
     o += b; o += bytes(-len(o) % 0x1000); rl, = U(shell, 'I', 0x18); S, E, _ = rlt.read(shell, rl); S[1][1:3] = [at, len(o) - at]
-    r = rlt.write(len(o), S, E); P('<II', o, 0x18, len(o), len(o) + len(r)); return bytes(o) + r, len(V), log
+    r = rlt.write(len(o), S, E); P('<II', o, 0x18, len(o), len(o) + len(r)); return bytes(o) + r, len(keep), log
 
 
 # ---------------------------------------------------------------- shapes
 def shapes(sa, dx):
     """his primitive shapes in Deluxe's model format: they take the place of the first ones of a Deluxe shape file"""
-    f, A = fxshape.models(sa); g, B = fxshape.models(dx); rl, = U(dx, 'I', 0x18); S, E, _ = rlt.read(dx, rl); L = []
+    f, A = fxshape.models(sa); g, B = fxshape.models(dx); assert len(A) <= len(B), 'more shapes (%d) than the container has room for (%d)' % (len(A), len(B)); rl, = U(dx, 'I', 0x18); S, E, _ = rlt.read(dx, rl); L = []
     for i, s in enumerate(S):
         for e in E[s[3]:s[3] + s[4]]: L += [(i, p) for p in rlt.places([e])]
     o = bytearray(dx[:S[0][2]]); new = []; bi = g.q(0xb0); pool0 = g.q(bi + 8); work0 = g.q(0xa8)
@@ -148,7 +149,7 @@ ANIM = {'FRND': (18,), 'FRN1': (7,), 'FMAG': (8,), 'FCOV': (8,), 'FSPN': (6, 43)
 SAME = ('EAA0', 'EAA1', 'EAC0', 'EAC1', 'EAER', 'EAES', 'EAET', 'EAGV', 'EAOV', 'EASL', 'EASS', 'EATR', 'EP01', 'FCLN', 'FCOL')
 # CADP names the small model a particle is drawn with; these have another place or name in Deluxe (Leaf.bfres is made by port_fxmodels.py)
 MODEL = {b'Step/Effect/EffectPrimitives/NW4F/Leaf/TopL.fmdb': b'Step/Effect/EffectPrimitives/NW4F/Leaf/Leaf01.fmdb', b'Common/ParticlePointLight/NW4F/TopL.fmdb': b'Step/Effect/Common/NW4F/ParticlePointLight/TopL.fmdb'}
-SIZE = {'FRND': 212, 'FRN1': 168, 'FMAG': 180, 'FCOV': 172, 'FSPN': 316, 'CADP': 1040, 'EP04': 76, 'EP02': 84}
+SIZE = {'FRND': 212, 'FRN1': 168, 'FMAG': 180, 'FCOV': 172, 'FSPN': 316, 'CADP': 1040, 'EP03': 108, 'EP04': 76, 'EP02': 84}
 def part(m, b):
     if m in SAME: return b
     w = [b[i:i + 4] for i in range(0, len(b), 4)]; z = bytes(4)
@@ -161,6 +162,7 @@ def part(m, b):
         w = w[:1] + [z, z] + w[1:]
     elif m == 'EP04': assert w[19] == z; w = w[:19]
     elif m == 'EP02': w = w[:11] + [z, z] + w[11:]                       # the ribbon: Deluxe knows two settings more, 0 in its own files
+    elif m == 'EP03': assert not any(map(any, w[27:])), 'EP03'; w = w[:27]      # the super ribbon: the same 27 settings, Star Allies' file has 6 more that are 0 in all of its files
     else: raise ValueError('no rule for the part ' + m)
     r = b''.join(w); r += bytes(max(0, SIZE[m] - len(r))); assert len(r) == SIZE[m], (m, len(r)); return r
 
@@ -178,11 +180,12 @@ def convert(d, romfs, names=None):
     T = {t[0]: t for t in fx.top(d)}; out = bytearray(d[:0x40]); out[8:16] = bytes.fromhex('00042d00fffe0c40'); info = []; load = lambda f: fx.vfx.load(os.path.join(romfs, f))
     want = [s for s in fx.sets(d) if not names or s[0] in names]; assert not names or len(want) == len(names), set(names) - {s[0] for s in want}
     esta = len(out); out += bytes(0x20)
+    places = []
     def emit(L):
         for i, (nm, e, S, C) in enumerate(L):
             p = len(out); a = p + 0x20 + (-(p + 0x20)) % 256; o = fxconv.conv(e, nm); P('<I', o, 0x9b4, N); calc = o[0x7f2]
             if calc == 2: o[0x7f2] = 0; P('<I', o, 0x9b8, N)
-            info.append((nm, calc, U(o, 'I', 0x9ac)[0], [s[0] for s in S])); out.extend(bytes(a - p)); out.extend(o); sub = len(out) - p if S else N
+            info.append((nm, calc, U(o, 'I', 0x9ac)[0], [s[0] for s in S])); places.append(a + 0x9ac); out.extend(bytes(a - p)); out.extend(o); sub = len(out) - p if S else N
             for j, (m, b) in enumerate(S):
                 b = part(m, b); out.extend(sec(m, 0x20 + len(b), N, 0x20 + len(b) if j < len(S) - 1 else N, N, 0x20, 0)); out.extend(b)
             size = len(out) - p; ch = size if C else N
@@ -202,7 +205,7 @@ def convert(d, romfs, names=None):
     out += sec('PRMA', 0, N, 0x20, N, N, 0) + sec('TRMA', 0, N, 0x20, N, N, 0)
     if T.get('G3PR', (0, 0, 0))[2] == 0: out += sec('G3PR', 0, N, 0x20, N, N, 1)         # no shapes, as Deluxe writes it
     else:
-        k = load(SHAPES); g = next(t for t in fx.top(k) if t[0] == 'G3PR'); fr = shapes(body('G3PR'), k[g[1] + g[3]:g[1] + g[3] + g[2]])
+        k = load(SHAPES if len(fxshape.models(body('G3PR'))[1]) <= 8 else SHAPES_BIG); g = next(t for t in fx.top(k) if t[0] == 'G3PR'); fr = shapes(body('G3PR'), k[g[1] + g[3]:g[1] + g[3] + g[2]])
         def ids(b, o):
             e = o + U(b, 'I', o + 20)[0]; R = []
             while True:
@@ -211,9 +214,22 @@ def convert(d, romfs, names=None):
         mine = ids(d, T['G3PR'][1] + 0x20); r = mine + [x for x in ids(k, g[1] + 0x20)[len(mine):] if x[:8] not in {y[:8] for y in mine}]; own = len(ids(k, g[1] + 0x20)); i = 0
         while len(r) < own: i += 1; r.append(struct.pack('<QI', 0x5A110000 + i, 8) + bytes(8))        # shapes nobody asks for keep an entry
         e = b''.join(x[:8] + struct.pack('<I', len(x) + 4 if j < len(r) - 1 else 0) + x[8:] for j, x in enumerate(r)); block('G3PR', sec('G3NT', len(e), N, 0x20 + len(e), N, 0x20, 0) + e, fr, 1)
-    k = load(SHELL if len(bnsh.variations(bytearray(body('GRSN')))) <= 125 else BIG); g = next(t for t in fx.top(k) if t[0] == 'GRSN'); arc, ns, log = archive(body('GRSN'), k[g[1] + g[3]:g[1] + g[3] + g[2]]); block('GRSN', b'', arc, 0, True)
+    nv = len(bnsh.variations(bytearray(body('GRSN')))); keep = None
+    if nv > 276:      # more pictures than Deluxe's largest container has room for: only those of the sets wanted, numbered anew
+        keep = sorted({U(out, 'I', p)[0] for p in places}); [P('<I', out, p, keep.index(U(out, 'I', p)[0])) for p in places]; assert keep[-1] < nv
+    k = load(SHELL if (len(keep) if keep else nv) <= 125 else BIG); g = next(t for t in fx.top(k) if t[0] == 'GRSN'); arc, ns, log = archive(body('GRSN'), k[g[1] + g[3]:g[1] + g[3] + g[2]], keep); block('GRSN', b'', arc, 0, True)
     P('<I', out, 0x1c, len(out)); return bytes(out), info, ns, log
 
+def groups(path, only=None, limit=270):
+    """the sets of a file, so many together as one converted file has room for"""
+    d = fx.vfx.load(path); R = [[]]; have = set()
+    def nums(L): return {U(e, 'I', 0x914)[0] for _, e, _, _ in L} | {x for *_, C in L for x in nums(C)}
+    for nm, q, dt, E in fx.sets(d):
+        if only and not re.search(only, nm): continue      # a pattern: only the sets whose name fits
+        s = nums(tree(d, q + U(d, 'I', q + 8)[0]))
+        if len(have | s) > limit: R.append([]); have = set()
+        have |= s; R[-1].append(nm)
+    return R
 
 if __name__ == '__main__':
     d = fx.vfx.load(sys.argv[1]); r, info, ns, log = convert(d, sys.argv[2], sys.argv[4:]); os.makedirs(os.path.dirname(sys.argv[3]), exist_ok=True); z = pack(r); open(sys.argv[3], 'wb').write(z)

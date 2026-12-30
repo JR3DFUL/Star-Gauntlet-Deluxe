@@ -1,6 +1,6 @@
 """port_casts.py <Deluxe model.bfres.cmp> [list] : Star Allies has no 'casts no shadow' mark on Whispy or his things; Deluxe's own Whispy has it on every part, and the
 converted materials took it over. Points the mark of every solid material (writes depth, is no outline) at the 0 of its 'IsOutline' entry. Nothing else changes."""
-import sys, struct; sys.path.insert(0, r'C:\Games\StarAllies\tools'); import fres, zstandard, lz4.frame; U = struct.unpack_from
+import sys, struct; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres, zstandard, lz4.frame; U = struct.unpack_from
 def run(p, only_list=False):
     raw = open(p, 'rb').read(); d = bytearray(fres.load(p)); f = fres.F(bytes(d)); mo = f.q(0x28); R = []
     for i in range(len(f.dic(f.q(0x30)))):

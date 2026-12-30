@@ -25,7 +25,12 @@ static void carried_ground(Ctx *c) {
 /* the stick enemy (his ability kind 13) carries Staff, which Deluxe does not have; the nearest it has is Spear, 16 */
 #define SPEAR 16
 #define WHIP 4      /* the spider (kind 15) carries Spider, which Deluxe does not have either: Whip also catches from afar and throws */
-static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : FIRE; if (kind == FIRE && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
+#ifdef BOSS_FOLK
+static const struct { const char *type; int ability; } boss_folk[] = BOSS_FOLK; static int folk_(Obj *o) { for (int i = 0; boss_folk[i].type; i++) if (has(o->type, boss_folk[i].type)) return boss_folk[i].ability; return 0; }
+#else
+#define folk_(o) 0
+#endif
+static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : folk_(o) ? folk_(o) : FIRE; if (kind == FIRE && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
     int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == kind) return 0; return kind; }
 static int ability_of(Obj *o) { u64 h = hero_(); return ability_in(o, h ? peek(h + 528) : 0); }      /* one is enough: the game mixes at random for three */
 static ImportFn orig_swallow; static u64 bot_mouth;

@@ -5,6 +5,7 @@ import sys
 
 import cnd
 from which import W
+from port_meshlights import is_light      # those become lights of the room file
 import fres
 import multi
 from convert_whispy import pack
@@ -15,13 +16,16 @@ def save(p, d):
     z = pack(d); os.makedirs(os.path.dirname(OUT + p), exist_ok=True); open(OUT + p, 'wb').write(z); print('  wrote', p, len(d), 'bytes,', len(z), 'packed')
 
 def land():
+    if not os.path.exists(G + '\\%sLand\\Land.bfres.cmp' % D):      # a room without ground pieces (the altar is one prop): the smallest piece there is, so that the file has its three models; no cell asks for them
+        f, M = multi.parts(fres.load(G + '\\%sLand\\Parts.bfres.cmp' % D)); m, i = min(((m, i) for k, m in M.items() if k in W.get('pose', M) for i in range(len(m.shapes)) if not is_light(m, i)), key=lambda s: s[0].shape(s[1])['vc'])
+        save(L + r'\Land\Land.bfres.cmp', build(fres.load(DX + L + r'\Land\Land.bfres.cmp'), [(p, [(p, None, *ONE), (p + '0000', p, 0x07001001, (1, 1, 1, 0, 0, 0, 1, 0, 0, 0))], [(m, i, p + '0000')]) for p in ('BLand', 'FLand', 'MLand')], ('MLand', 'LogGround02M'))); return
     f, M = multi.parts(fres.load(G + '\\%sLand\\Land.bfres.cmp' % D)); m = M['TopL']; tile = re.compile(r'Land\d{4}$'); shapes = []; used = {}
     def owner(i):
         while i >= 0 and not tile.match(m.bones[i]): assert not any(m.srt(i)[1][7:]) or not m.bones[i].startswith('_'), m.bones[i]; i = m.parent[i]
         return i
     for i, s in enumerate(m.shapes):
         x = m.shape(i); mat = m.mats[x['mat']]; b = x['bone']; t = owner(b)
-        if t < 0: continue
+        if t < 0 or is_light(m, i): continue
         if t != b and m.bones[b].startswith('Hsg'): continue                       # ladder rungs with a place of their own: not in this stage
         n = 'M' + m.bones[t]; used.setdefault(n, m.srt(t)[1][7:]); shapes.append((m, i, n))
     def bones(p, L): return [(p, None, *ONE)] + [(n, p, 0x07001001, (1, 1, 1, 0, 0, 0, 1) + tuple(v)) for n, v in L]
@@ -30,14 +34,22 @@ def land():
 
 def props():
     c = cnd.read(open(SA + '\\map\\Step\\Etc\\Arena\\%s.cndbin' % W['room'], 'rb').read(), False); names = sorted({v[3].split('/')[-1][:-5] for o in c['objects'] for v in o[3][0][1] if v[0] == 'FileName'})
-    f, M = multi.parts(fres.load(G + '\\%sLand\\Parts.bfres.cmp' % D)); T = [(n, [(n, None, *M[n].srt(0))], [(M[n], i, n) for i in range(len(M[n].shapes))]) for n in names]
+    f, M = multi.parts(fres.load(G + '\\%sLand\\Parts.bfres.cmp' % D)); T = []
+    for n in names:
+        m = M[n]
+        if len(m.bones) == 1: T.append((n, [(n, None, *m.srt(0))], [(m, i, n) for i in range(len(m.shapes)) if not is_light(m, i)])); continue
+        import boss_bones; w = W.get('pose', {}).get(n); at = boss_bones.pose(SA, 'Step/Decoration/%s/%sLand/Parts' % (D, D), n, *w) if w else {}
+        T.append((n, [(b, m.bones[m.parent[i]] if m.parent[i] >= 0 else None, m.srt(i)[0], at.get(b, m.srt(i)[1])) for i, b in enumerate(m.bones)], [(m, i, m.bones[m.shape(i)['bone']]) for i in range(len(m.shapes)) if not is_light(m, i)]))
     save(L + r'\Land\Parts.bfres.cmp', build(fres.load(DX + L + r'\Land\Land.bfres.cmp'), T, ('MLand', 'LogGround02M')))
 
 def background():
     d = fres.load(G + '\\%sBg\\%s.bfres.cmp' % (D, W['bg'])); f, B = multi.parts(d); b = next(iter(B.values())); f, M = multi.parts(fres.load(G + '\\%sBg\\Parts.bfres.cmp' % D)); bones, shapes = [('TopL', None, *b.srt(0))], []
+    other = [n for n in b.bones[1:] if not n.startswith(D + 'Bg')]
+    if other: print('  places in the background without a picture (left out):', len(other), other[:3])
     for i, n in enumerate(b.bones[1:], 1):
+        if n in other: continue
         k = re.sub(r'L\d+$', '', n)[len(D + 'Bg'):]; m = M[k]; bones += [('Sa' + n, b.bones[b.parent[i]], *b.srt(i)), (n + '_' + k, 'Sa' + n, *m.srt(0))]
-        shapes += [(m, j, n + '_' + k) for j in range(len(m.shapes))]
+        shapes += [(m, j, n + '_' + k) for j in range(len(m.shapes)) if not is_light(m, j)]
     save(L + r'\Bg\Bg.bfres.cmp', build(fres.load(DX + L + r'\Bg\Bg.bfres.cmp'), [('TopL', bones, shapes)], ('TopL', BGMAT)))
 
 if __name__ == '__main__':

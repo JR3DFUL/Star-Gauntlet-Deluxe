@@ -1,6 +1,6 @@
 /* What was still answered by a guess and is really something in Star Allies' engine. The number behind each is where its code stands in the program (sa_main) */
 /* all six turnings at once (1ac474, 1ac4bc, 1ac418): this port has four of them, the other two (rotVAfter, rotDAfter) belong to nobody here */
-#define ALL_ROTS(what) { Obj *o_ = O(0); Rot *q_[4] = {&o_->rh, &o_->rv, &o_->rd, &o_->rha}; for (int i = 0; i < 4; i++) { Rot *r = q_[i]; what; } }
+#define ALL_ROTS(what) { Obj *o_ = O(0); Rot *q_[6] = {&o_->rh, &o_->rv, &o_->rd, &o_->rha, &o_->rva, &o_->rda}; for (int i = 0; i < 6; i++) { Rot *r = q_[i]; what; } }
 NAT("Scn.Step.CharaUtil.ModelRotCtrlSet.resetRot()") ALL_ROTS(r->target = r->target0; r->cur = r->target * r->sign) NAT("Scn.Step.CharaUtil.ModelRotCtrlSet.resetRotTarget()") ALL_ROTS(r->target = r->target0)
 NAT("Scn.Step.CharaUtil.ModelRotCtrlSet.setIntoTarget()") ALL_ROTS(r->cur = r->target * r->sign)
 /* the picture's edge: by how much it has just put him back (1b3a98; for a hero through 22fe50). ReflectWall asks it which way he bounces */
@@ -38,14 +38,14 @@ NAT("Scn.Step.PostEffect.Dof.isValid()const") RI(sa_blur)      /* sa_host.c */
 #ifndef TEST_LOST
 #define TEST_LOST 0      /* test only: as if he had been lost to that often */
 #endif
-static int lost_to[2] = {TEST_LOST, TEST_LOST}; static int which_boss(Obj *o) { return o->retry_kind == 32; }
+static int lost_to[64] = {[0 ... 63] = TEST_LOST}; static int which_boss(Obj *o) { return o->retry_kind & 63; }
 static f32 handicap(const char *sig, Reg p, Reg q, Reg r, int whole) { Fn *f = vm_fn("Scn.Step.Chara.BossHandicapParam", sig); Reg v[4] = {{0}, p, q, r}; if (!f) { vm_logf("no handicap script %s", sig); return whole ? 0 : 1; } Reg x = vm_call(f, whole ? 2 : 4, v); return whole ? (f32)x.i : x.f; }
 static void handicap_set(Obj *o) {
     o->hp_full = o->hp_max; if (!o->retry_kind) return; Reg t = {0}, n = {0}, b = {0}; o->lost = W.mode_arena ? 0 : lost_to[which_boss(o)]; t.i = o->handicap; n.i = o->lost; b.w = W.mode_arena != 0;
-    f32 k = handicap("HpRate(Scn.Step.Chara.HandicapType,int,bool)", t, n, b, 0); o->wait_more = (int)handicap("WaitFrame(int)", n, b, b, 1); int was = o->hp; o->hp = o->hp_max = (int)((f32)o->hp * k); vm_logf("lost to him %d times: health %d of %d, waits %d longer", o->lost, o->hp, was, o->wait_more); }
+    f32 k = handicap("HpRate(Scn.Step.Chara.HandicapType,int,bool)", t, n, b, 0); o->wait_more = (int)handicap("WaitFrame(int)", n, b, b, 1); o->hp_rate = k; int was = o->hp; o->hp = o->hp_max = (int)((f32)o->hp * k); vm_logf("lost to him %d times: health %d of %d, waits %d longer", o->lost, o->hp, was, o->wait_more); }
 NAT(SD("setRetryCountKind(int)")) { O(0)->retry_kind = a[1].i; } NAT(SD("setHandicapType(int)")) { O(0)->handicap = a[1].i; }
 #define BH(n) NAT("Scn.Step.Chara.BossHandicapCtrl." n)
-BH("waitFrame()const") RI(O(1)->wait_more) BH("isRetryOnGame()const") RI(O(1)->lost > 0) BH("setIsRegisterRetryCountKind(bool)") { O(0)->no_count = !a[1].w; } BH("setDead()") { O(0)->no_count = 1; }
+BH("hpRate()const") RF(O(1)->hp_rate) BH("waitFrame()const") RI(O(1)->wait_more) BH("isRetryOnGame()const") RI(O(1)->lost > 0) BH("setIsRegisterRetryCountKind(bool)") { O(0)->no_count = !a[1].w; } BH("setDead()") { O(0)->no_count = 1; }
 static int stage_lost = TEST_LOST; static void lost_fight(void) { stage_lost++; for (int i = 0; i < 96; i++) { Obj *o = &pool_o[i]; if (o->live && o->retry_kind && !o->no_count && !W.mode_arena) { lost_to[which_boss(o)]++; vm_logf("the fight is lost, %d times now", lost_to[which_boss(o)]); } } }
-static void won_fight(void) { lost_to[0] = lost_to[1] = stage_lost = 0; }
+static void won_fight(void) { for (int i = 0; i < 64; i++) lost_to[i] = 0; stage_lost = 0; }
 NAT("Scn.Step.RetryCountUtil.GetStageRetryCount(Scn.Step.Component)") RI(W.mode_arena ? 0 : stage_lost)      /* 251394, counted by 1c1ec8 whoever the boss is, never in the arena (1c0f08) */

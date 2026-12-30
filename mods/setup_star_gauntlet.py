@@ -7,8 +7,9 @@ Everything is compiled and converted on this PC with the compiler that Kirby: Re
 - the bosses of Kirby's Dream Land need your own copy of that game (USA, Europe; .gb, or a .zip with it), named here or lying in the folder "games";
 - the bosses of Kirby's Dream Land 2 need your own copy of that one (USA, Europe), lying in the folder "games";
 - the bosses of Kirby's Adventure need your own copy of that one (NES, USA, Rev 1; .nes or .zip), lying in the folder "games";
-- the Star Allies bosses need files made from your own copy of Kirby Star Allies. This script cannot make those yet; if their mods are already there, they are used.
-Without either, the run has Deluxe's own Whispy Woods only.
+- the Star Allies bosses need your own unpacked copy of Kirby Star Allies (1.0.0 without an update; a folder with romfs and exefs), as games/StarAllies or named with
+  --star-allies FOLDER; it is remembered.
+Without any of them, the run has Deluxe's own bosses only.
 """
 import glob
 import json
@@ -26,6 +27,7 @@ sys.path[:0] = [os.path.join(REPO, 'scripts')]
 import build_location                                       # noqa: E402
 import setup_dream_land_2 as dl2                            # noqa: E402
 import setup_adventure as adv                               # noqa: E402
+import setup_star_allies as sa                              # noqa: E402
 
 DL_SIZE, DL_CRC = 262144, 0x40f25740
 DREAM, HUB, DOOR = (os.path.join(HERE, n) for n in ('DreamLand', 'StarGauntletHub', 'StarGauntletDoorTest'))
@@ -118,7 +120,7 @@ def main():
         out = args[k + 1]
         del args[k:k + 2]
     allies_files = None
-    if '--star-allies' in args:                                 # the files of the player's own copy of Kirby Star Allies (its romfs folder), only for the pictures of its bosses
+    if '--star-allies' in args:                                 # the files of the player's own copy of Kirby Star Allies (a folder with its romfs and exefs)
         k = args.index('--star-allies')
         allies_files = args[k + 1]
         del args[k:k + 2]
@@ -150,6 +152,18 @@ def main():
         fight2, world2, portraits2 = dl2.build(c, work, HERE)
     if rom3:
         fight3, portraits3 = adv.build(c, work, HERE)
+    seen = os.path.join(mods, 'StarGauntletHub', 'star_allies.txt')      # where they were the last time
+    if not allies_files and os.path.isfile(seen):
+        with open(seen, encoding='utf-8') as f:
+            allies_files = f.read().strip()
+    dump = sa.dump([allies_files], REPO)
+    if dump:
+        allies_files = os.path.join(dump, 'romfs')
+        print('  making the bosses of Kirby Star Allies (the first time about five minutes) ...', flush=True)
+        try:
+            made = sa.build(c, dump, work, sa.source(HERE))
+        except sa.Failed as e:
+            stop('the bosses of Kirby Star Allies could not be made.\n%s' % e)
     if rom or rom2 or rom3:                                             # what the pixel figures of the old games are drawn with
         romfs, table = os.path.join(work, 'dl_romfs'), os.path.join(work, 'dx_table2.bin')
         if not os.path.isfile(table):
@@ -171,10 +185,7 @@ def main():
     for n in ('start_hub.py', 'bosses.json'):
         put(os.path.join(HUB, n), d)
     # the pictures of the bosses of other games for the display before a fight
-    seen, more = os.path.join(d, 'star_allies.txt'), []
-    if not allies_files and os.path.isfile(seen):
-        with open(seen, encoding='utf-8') as f:
-            allies_files = f.read().strip()
+    more = []
     if allies_files and os.path.isfile(os.path.join(allies_files, 'lyt', 'Arena', 'Parts', 'Step.arc.cmp')):
         more += ['--star-allies', allies_files]
         with open(seen, 'w', encoding='utf-8') as f:
@@ -215,6 +226,8 @@ def main():
     if rom3:
         adv.install(mods, fight3, rom3)
         shutil.copytree(romfs, os.path.join(mods, 'StarGauntletHub', 'romfs'), dirs_exist_ok=True)
+    if dump:
+        sa.install(mods, made)
     allies = [n for n in ('StarAlliesWhispy', 'StarAlliesYggy') if os.path.isfile(os.path.join(mods, n, 'star_whispy.off'))]
     print('\nReady. Bosses in the run: Deluxe%s%s%s%s.' % (', Dream Land' if rom else '', ', Dream Land 2' if rom2 else '', ', Adventure' if rom3 else '', ', Star Allies' if allies else ''))
     for there, name in ((rom, 'Kirby\'s Dream Land'), (rom2, 'Kirby\'s Dream Land 2'), (rom3, 'Kirby\'s Adventure')):

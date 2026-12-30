@@ -1,6 +1,6 @@
 /* the picture of what an enemy holds (stick.c): it lies on the bone of the hand its script names, and moves by its own animations */
 static Pic staffpic[12]; static u32 gbone[12];
-static Pic *gear_pic(Obj *by) { Gear *g = gear_of(by); return g ? &staffpic[g - gears] : 0; }
+static Pic *gear_pic(Obj *by, int no) { Gear *g = gear_nth(by, no); return g ? &staffpic[g - gears] : 0; }
 static int gear_node(Obj *o, const char *name, V3 *out) { Gear *g = gear_is(o); if (!g) return 0; *out = g->by->pos; f32 m[16]; Pic *p = &staffpic[g - gears];
     if (p->id == o->id && s_eq(name, "EdgeL") && bone_at(p, 5, m)) *out = (V3){m[12] + OX, m[13] + OY, m[14]}; return 1; }      /* its bones: TopL AllL Stick1J Spear2BackJ Stick2FrontJ EdgeL HitPositionL StickM */
 static void gear_draw(Ctx *c) {
