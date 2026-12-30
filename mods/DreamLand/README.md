@@ -16,6 +16,8 @@ Never commit a `.gb` file or anything made from one.
 | Path | What it is |
 | --- | --- |
 | `src/` | the small Game Boy core (`gb.c`) and what the outside can see and do (`dl1.h`, `dl1.c`, `dl1_world.c`) |
-| `src_dx/` (to come) | pixel pictures as solid things in Deluxe's 3D scene, and a camera without perspective |
-| `src_mod/` (to come) | the original Kirby in Deluxe's world, Deluxe's ground, the sound player, the starter |
+| `src_dx/` | pixel pictures as solid things in Deluxe's 3D scene, and a camera without perspective |
+| `src_world/` | the original Whispy Woods fight played with Deluxe's Kirby (`host/`: the part of the Star Allies mod it shares) |
+| `src_mod/` | the original Kirby in Deluxe's world, Deluxe's ground, the sound player |
+| `start_dreamland_test.py` | the starter |
 | `tools/` | tests of the core without Deluxe |

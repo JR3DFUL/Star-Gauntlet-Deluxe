@@ -8,7 +8,7 @@ typedef struct { Obj *o; int kind; } Fx;
 typedef struct { Fiber *f; int live; f32 r, g, b, a, rate; } Hflash;      /* one of a hero's colourings */
 /* a hit, as Scn.Step.CharaUtil.DamageInfo holds it: at = collidedPos, from = attackCenter; root counts as OColl.Owner.rootId does here (0 to 95 the things, 96 to 99 the players) */
 typedef struct { int valid, elem, blow, stop, power, effect, atk, owner, root, frames; V3 at, from; f32 speed, angle, angle_r; } Dmg; _Static_assert(sizeof(Dmg) <= 128, "DamageInfo");
-typedef struct { Obj *o; int is_hit, n, active; Box3 box[8]; int power; f32 blow_speed; int blow_type, blow_frames, elem, effect; int serial, stop1, stop2, set; f32 angle, angle_r; int e_op; u32 e_mask, e_value; int break_lv; u32 team_only, team_not; /* bits of OColl.TeamNo: only these, never these */ } Branch;
+typedef struct { Obj *o; int is_hit, n, active; Box3 box[8]; int power; f32 blow_speed; int blow_type, blow_frames, elem, effect; int serial, stop1, stop2, set; f32 angle, angle_r; int e_op; u32 e_mask, e_value; int break_lv; u32 team_only, team_not; /* bits of OColl.TeamNo: only these, never these */ int resist; /* how hard it is to move: 6 for a boss */ } Branch;
 #define NSCRIPT 80
 struct Obj {
     int hero, live, dying; char type[96];             /* "Scn.Step.Chara.Whispywoods.AirBall" */

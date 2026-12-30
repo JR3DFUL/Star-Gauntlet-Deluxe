@@ -31,13 +31,14 @@ static void got_points(int i, int n, int kind) {
    His farewell gives the signal and waits for it. No player moves or is hurt meanwhile, and after 15 seconds it is over in any case */
 typedef struct { int k, n, kind[8]; } Dance; static Dance dn[4]; static int dance_t, dance_held;
 static int pick(int i, const char *fn, int no1, int no2) { Fn *f = vm_fn("Scn.Step.Hero.Common.AnimScriptClearDance", fn); int k = 10; for (int g = 0; f && g < 40; g++) { Reg r[2] = {{.u = 0}, {.p = &heroes[i]}}; k = vm_call(f, 2, r).i; if (k != no1 && k != no2) break; } return k; }
-static void dance_end(Ctx *c) { for (int i = 0; i < nhero; i++) if (dn[i].k) { u64 h = player_(i); dn[i].k = 0; hx_dance[i] = 0; if (h) { u64 m = peek(peek(h + 304) + 24); if (m && !own_(i)) call(c, F_ANIMRATE, 2, (u64[]){m + 4824, fl(1)}); controls(h, 1); safe_(c, h, 0); } } dance_t = dance_held = look_ask = 0; for (int i = 0; i < 4; i++) hx_look[i] = 0; }
+static void dance_stop(Ctx *c, int i) { if (!dn[i].k) return; u64 h = player_(i); dn[i].k = 0; hx_dance[i] = 0; if (h) { u64 m = peek(peek(h + 304) + 24); if (m && !own_(i)) call(c, F_ANIMRATE, 2, (u64[]){m + 4824, fl(1)}); controls(h, 1); safe_(c, h, 0); } }
+static void dance_end(Ctx *c) { for (int i = 0; i < nhero; i++) dance_stop(c, i); dance_t = dance_held = look_ask = 0; }
 /* the end of DanceAE. No script starts another animation after it: AnimScriptClearDance waits 50 frames and says it is done, StateClearDance holds the last picture and waits for a signal, and StateDemoWait, where
    every signal leads, starts nothing if the dance was his last script (73). What ends it is the dark heart: the first thing its AnimScriptEscape does is to give the players signal 4, and that is LookUpInterest:
-   LookUpStart once, then LookUp, turning after the heart at 0.05. A Star Allies friend runs that script itself (hero_host.c); Deluxe's players do what Deluxe's own script does (BossDemo.AnimScript.LookUp:
+   LookUpStart once, then LookUp, turning after the heart at 0.05. A Star Allies friend is in StateDemoWait and does all that by himself (demo.c), once his dance lets go of him; Deluxe's players do what Deluxe's own script does (BossDemo.AnimScript.LookUp:
    966 once, then 967 round and round; it does not turn them) */
 static void look_step(Ctx *c) {
-    if (!look_ask) return; for (int i = 0; i < nhero; i++) { Dance *d = &dn[i]; u64 h = player_(i); if (!d->k || !h) continue; if (own_(i)) { if (look_ask == 1) hx_dance[i] = 0, hx_look[i] = 1; continue; }
+    if (!look_ask) return; for (int i = 0; i < nhero; i++) { Dance *d = &dn[i]; u64 h = player_(i); if (!d->k || !h) continue; if (own_(i)) { if (look_ask == 1) hx_dance[i] = 0; continue; }
         u64 m = peek(peek(h + 304) + 24), an = m + 4824; if (!m) continue; int now = (int)call(c, F_ANIMNOW, 1, (u64[]){an});
         if (look_ask == 1) { call(c, F_ANIMRATE, 2, (u64[]){an, fl(1)}); call(c, F_ANIMBL, 3, (u64[]){an, 966, fl(4)}); api->log("star: %d player %d looks after the heart\n", frames_, i + 1); }
         else if (now != 967 && (now != 966 || fv(call(c, F_ANIMAT, 1, (u64[]){an})) >= (f32)(int)call(c, F_ANIMALL, 1, (u64[]){an}) - 1.5f)) call(c, F_ANIMBL, 3, (u64[]){an, 967, fl(2)}); }
@@ -84,7 +85,7 @@ static void gift_step(Ctx *c) {
 }
 static void gift_draw(Ctx *c) {
     for (int i = 0; i < 68; i++) { Pic *p = i < 60 ? &gpic[i] : i < 64 ? &hpic[i - 60] : &mpic[i - 64]; Obj *o = i < 60 ? &items[i].o : i < 64 ? &lifted[i - 60] : &marks[i - 64]; if (p->id && (!o->live || p->id != o->id)) drop(p); if (!o->live) continue; if (!p->id) { p->id = o->id; p->bad = !make(c, p, o); } if (!p->bad) draw(c, p, o); } }
-static void gift_reset(void) { items_reset(); for (int i = 0; i < 4; i++) dn[i].k = hx_dance[i] = hx_look[i] = 0; dance_t = dance_held = look_ask = 0; m_set(lifted, 0, sizeof lifted); m_set(marks, 0, sizeof marks); mark_ask(0); for (int i = 0; i < 4; i++) { mpic[i].id = 0; mpic[i].model = mpic[i].loc = 0; mpic[i].bad = 0; hold_n[i] = 0; hpic[i].id = 0; hpic[i].model = hpic[i].loc = 0; hpic[i].bad = 0; } for (int i = 0; i < 60; i++) { gpic[i].id = 0; gpic[i].model = gpic[i].loc = 0; gpic[i].bad = 0; } }
+static void gift_reset(void) { items_reset(); for (int i = 0; i < 4; i++) dn[i].k = hx_dance[i] = 0; dance_t = dance_held = look_ask = 0; m_set(lifted, 0, sizeof lifted); m_set(marks, 0, sizeof marks); mark_ask(0); for (int i = 0; i < 4; i++) { mpic[i].id = 0; mpic[i].model = mpic[i].loc = 0; mpic[i].bad = 0; hold_n[i] = 0; hpic[i].id = 0; hpic[i].model = hpic[i].loc = 0; hpic[i].bad = 0; } for (int i = 0; i < 60; i++) { gpic[i].id = 0; gpic[i].model = gpic[i].loc = 0; gpic[i].bad = 0; } }
 #ifndef TEST_HEART
 #define TEST_HEART 0
 #endif

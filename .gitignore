@@ -30,6 +30,7 @@ title.keys
 /mods/**/fx_anim.h
 /mods/**/fx_table.h
 /mods/**/fx_table_yggy.h
+/mods/**/fx_rows_ability.h
 /mods/**/hero_auto.h
 /mods/**/names.txt
 /mods/**/anims.txt

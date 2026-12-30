@@ -10,7 +10,7 @@ typedef struct { u16 tag, ch; u32 rate, bps; u16 align, bits, extra; } WaveFmt;
 #define WAVES SND "snd\\"
 #endif
 #define SFRAMES 480
-typedef struct { int id, frames; short *pcm; int asked; } Wave; static Wave waves[96]; static volatile int nwaves;
+typedef struct { int id, frames; short *pcm; int asked; } Wave; static Wave waves[192]; static volatile int nwaves;
 typedef struct { volatile int on; Wave *w; int at, loop, owner; f32 g, fade; } Voice; static Voice voices[24];
 static struct { u8 *b; u8 *data; int ch, loop, start, end, blocks, bsize, bsamp, lpad; short co[2][16], l1[2], l2[2]; int lps[2]; int block, at, n; short buf[2][16384]; int y1[2], y2[2]; } mus;
 static volatile int want_music = -1, now_music = -1, last_tick, quiet = 1, mus_cut; static volatile f32 master = 1, mus_gain, mus_fade = 1; static int mus_vol; static u8 *music_list; static int music_len;
@@ -59,7 +59,7 @@ static u32 player(void *u) {
 static void sound_start(void) { static int once; if (once) return; once = 1; music_list = slurp(SND "snd\\music.txt", &music_len); CreateThread(0, 0, player, 0, 0, 0); }
 static void sound_play(int id, int owner, f32 g) {
     id &= 0xffffff; if (!id) return;      /* none: the voice of whom he throws up; Kirby has his own here */
-    Wave *w = 0; for (int i = 0; i < nwaves; i++) if (waves[i].id == id) w = &waves[i]; if (!w) { if (nwaves >= 96) return; w = &waves[nwaves]; w->id = id; w->asked = 1; nwaves++; }
+    Wave *w = 0; for (int i = 0; i < nwaves; i++) if (waves[i].id == id) w = &waves[i]; if (!w) { if (nwaves >= 192) return; w = &waves[nwaves]; w->id = id; w->asked = 1; nwaves++; }
     for (int i = 0; i < 24; i++) if (!voices[i].on) { voices[i].w = w; voices[i].at = 0; voices[i].loop = id == 1717 || id == 1723 || id == 1725; voices[i].owner = owner; voices[i].g = g; voices[i].fade = 1; voices[i].on = 1; return; }
 }
 static void sound_stop(int owner, int loops_only) { for (int i = 0; i < 24; i++) if (voices[i].on && (owner < 0 || voices[i].owner == owner) && (!loops_only || voices[i].loop) && voices[i].fade == 1) voices[i].fade = .999f; }

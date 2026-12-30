@@ -9,7 +9,7 @@ int friend_want;
 static struct { u64 b; int x, y, seen; } pads[8]; static ImportFn orig_pads;
 static void pad_seen(u64 st, int id) { if (id < 0 || id > 7) return; pads[id].b = AT(st, 8, u64); pads[id].x = AT(st, 16, int); pads[id].y = AT(st, 20, int); pads[id].seen = 1; }
 #ifndef PAD2
-static void pads_(Ctx *c, void *u) { (void)u; u64 st = c->x[0]; int id = AT(c->x[1], 0, int); orig_pads(c); pad_seen(st, id); }
+static void pads_(Ctx *c, void *u) { (void)u; u64 st = c->x[0]; int id = AT(c->x[1], 0, int); orig_pads(c); pad_seen(st, id); run_pad(st, id); }
 #endif
 /* HIDConvDataInit, the usual layout: A jump, B attack, X help, Y put away, L R ZL ZR guard; the stick by its angle (60, 35 and 45 degrees to each side) */
 /* only for test runs (-DTEST_GRAB=1): he goes to the nearest thing he can grab, grabs it, throws it at the boss, walks into the vacuum, and helps player 1 up. Buttons only; the rest is his own scripts */
@@ -37,11 +37,13 @@ static int own_(int i) { return hxs[i].on; }
 /* before the scripts of this frame run */
 static void friend_in(Ctx *c) {
     u64 h = player_(1); if (!friend_want || nhero < 2 || !h) { hxs[1].on = 0; return; }
-    if (!hxs[1].on) { if (frames_ < 3) return; V3 p = heroes[1].pos; int r = heroes[1].right; heroes[1].hp_max = 0; hero_on(1, cast[friend_cast].type, 0); heroes[1].pos = p; heroes[1].right = r; heroes[1].vel = (V3){0, 0, 0}; heroes[1].center = (V3){0, .5f, 0}; if (heroes[1].hp_max <= 0) heroes[1].hp = heroes[1].hp_max = 45; /* else what his own setting says: Hero.SettingUtil.SetMaxHP */ heroes[1].live = 1; heroes[1].id = 2; hx_struck = friend_struck; hxs[1].gear[1].id = 1002; heroes[1].sub_slots = cast[friend_cast].sub_slots; friend_part = 0; safe_(c, h, 1); api->log("star: %d player 2 is Star Allies' %s, at %d %d, health %d\n", frames_, cast[friend_cast].title, m_(p.x), m_(p.y), heroes[1].hp_max); }
+    if (!hxs[1].on) { if (frames_ < 3) return; V3 p = heroes[1].pos; int r = heroes[1].right; heroes[1].hp_max = 0; hero_on(1, cast[friend_cast].type, 0); heroes[1].pos = p; heroes[1].right = r; heroes[1].vel = (V3){0, 0, 0}; heroes[1].center = (V3){0, .5f, 0}; if (heroes[1].hp_max <= 0) heroes[1].hp = heroes[1].hp_max = 45; /* else what his own setting says: Hero.SettingUtil.SetMaxHP */ heroes[1].live = 1; heroes[1].id = 2; hx_struck = friend_struck; hxs[1].gear[1].id = 1002; heroes[1].sub_slots = cast[friend_cast].sub_slots; friend_part = 0; safe_(c, h, 1);
+        api->log("star: %d player 2 is Star Allies' %s, at %d %d, health %d\n", frames_, cast[friend_cast].title, m_(p.x), m_(p.y), heroes[1].hp_max); }
 #ifdef TEST_HIGH      /* test: dropped from high up, to see him go down head first (Common.StatePlancha) */
     if (frames_ == 400) heroes[1].pos.y += TEST_HIGH, heroes[1].air = 1;
 #endif
-    controls(h, 0); u64 b = friend_buttons(1); if (TEST_GRAB && running) b = test_grab();
+    controls(h, 0); u64 b = friend_buttons(1); if (TEST_GRAB && running && frames_ >= TEST_GRAB) b = test_grab();      /* from that frame on */
+   
 #ifdef TEST_PINCH      /* test: he stands still but for a few steps, with little health, then with less, then with all of it; later player 1 is nearly out of it */
     { int at = frames_ - TEST_PINCH, m = heroes[1].hp_max; if (at >= 0 && at < 500) b = at % 200 >= 20 && at % 200 < 40 ? 2 | 1 << 17 | 1 << 21 : 0; if (at == 0) heroes[1].hp = m * 3 / 10; if (at == 200) heroes[1].hp = m / 10; if (at == 400) heroes[1].hp = m; u64 k = player_(0); if (at == 520 && k) AT(AT(k, 592, u64), 0, int) = 1; }
 #endif
@@ -49,6 +51,9 @@ static void friend_in(Ctx *c) {
 /* and after: the game's player goes along */
 static void friend_out(Ctx *c) {
     u64 h = player_(1); Obj *o = &heroes[1]; if (!hxs[1].on || !h) return; f32 *l = &AT(AT(h, 264, u64), 32, f32); l[0] = o->pos.x - OX; l[1] = o->pos.y - OY; l[2] = 0; u64 v = peek(h + 280); if (v) { AT(v, 8, u64) = 0; AT(v, 16, f32) = 0; }
+#ifdef TEST_FRAIL      /* test only: from this frame on the next hit takes everything */
+    if (frames_ >= TEST_FRAIL && o->hp > 4 && !down[1].on) o->hp = 4;
+#endif
     int *hp = &AT(AT(h, 592, u64), 0, int), max = hp[1], want = o->hp <= 0 ? 0 : (o->hp * max + o->hp_max - 1) / o->hp_max; if (*hp != want && !fallen_(h)) { int up = want > *hp; *hp = want; bar_(c, h, up); } call(c, F_KSHOW, 2, (u64[]){h, 0});
     static char was[128]; if (!s_eq(was, o->state)) { cp(was, o->state, 128); static int n; if (n++ < 300) api->log("star: %d friend: %s, %s, at %d %d, health %d\n", frames_, o->state + 14, o->anim_name, m_(o->pos.x), m_(o->pos.y), o->hp); } }
 /* what reaches him: every box of theirs against his body */

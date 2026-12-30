@@ -26,6 +26,10 @@ static ImportFn orig_dead; static int fight_lost;
 static int standing(void) { int n = 0; for (int i = 0; i < nhero; i++) { u64 h = player_(i); if (h && !down[i].on && !fallen_(h) && AT(AT(h, 592, u64), 0, int) > 0) n++; } return n; }
 static void dead_check(Ctx *c, void *u) { (void)u; idle++; u64 d = c->x[0], h = peek(d); int i = -1; if (here_() && !beaten && h) for (int k = 0; k < nhero; k++) if (known[k] == h) i = k;      /* the list from the last frame of the fight: the real one is gone once he is left */
     if (i == 0 && down[0].over && !fight_lost && whispy && whispy->hp > 0) { fight_lost = 1; lost_fight(); }      /* nobody helped player 1 up in time: that ends it too */
+    if (i >= 0 && own_(i)) AT(d, 10, u8) = 0;      /* Deluxe's own 'nobody dies now' (set for its hidden player by its own phase change, and left on): for a Star Allies hero his own script says so, see cannot_die */
+#ifdef PAD2
+    if (i >= 0 && !down[i].on && AT(AT(h, 592, u64), 0, int) <= 0) { static int n; if (n++ < 12) api->log("star: %d player %d has nothing left: flags %d %d, over %d, cannot %d, standing %d\n", frames_, i + 1, AT(d, 8, u8), AT(d, 10, u8), down[i].over, cannot_die(i), standing()); }
+#endif
     if (i < 0 || AT(d, 8, u8) || AT(d, 10, u8) || AT(AT(h, 592, u64), 0, int) > 0 || down[i].over) { orig_dead(c); return; }
     if (whispy && whispy->hp <= 0) { AT(AT(h, 592, u64), 0, int) = 1; return; }      /* nobody falls any more once he is beaten */
     if (cannot_die(i)) return;      /* nor while he is in his mouth or on the way out */

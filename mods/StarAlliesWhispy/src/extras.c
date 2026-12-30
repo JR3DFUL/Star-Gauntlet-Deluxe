@@ -46,6 +46,11 @@ static const signed char his_bone[14] = {0, 2, 3, 29, 4, 5, 6, 16, 25, 26, 24, 2
 #endif
 static void real_node(Obj *o, int index, const char *name, V3 *out) {
     if (friend_node(o, name, out) || gear_node(o, name, out)) return;
+    /* the dark heart: the script's first node is AnimL (Chara.DemoDarkStar.DemoDarkStar.NodeKind; the third bone of the model), which its animations move; the scene goes on when that is 15 beside the place it started from (AnimScriptEscape) */
+    if (index == 0 && has(o->type, "DemoDarkStar")) { for (int i = 0; i < 96; i++) if (pic[i].id == o->id && pic[i].model && !pic[i].bad) { u64 mt = peek(peek(pic[i].model + 48 + 248) + 32), got = 0; V3 p[3]; if (!mt) return;
+        for (int k = 0; k < 3; k++) if (!ReadProcessMemory((void *)-1, (void *)(mt + 64 * k + 48), &p[k], 12, &got) || got != 12) return;
+        static int n; if (o->age % 20 == 0 && n++ < 20) api->log("star: %d the dark heart is at %d %d, started from %d %d, %s frame %d\n", frames_, m_(p[2].x + OX), m_(p[2].y + OY), m_(o->pos.x), m_(o->pos.y), o->anim_name, (int)o->frame);
+        *out = (V3){p[2].x + OX, p[2].y + OY, p[2].z}; return; } return; }
     if (o != whispy) return; int b = index >= 0 && index < 14 ? his_bone[index] : -1; if (b < 0) return;
     for (int i = 0; i < 96; i++) if (pic[i].id == o->id && pic[i].model && !pic[i].bad) { u64 mt = peek(peek(pic[i].model + 48 + 248) + 32); if (!mt) return; V3 p; u64 got = 0;
         if (!ReadProcessMemory((void *)-1, (void *)(mt + 64 * b + 48), &p, 12, &got) || got != 12) return; p.x += OX; p.y += OY; f32 dx = p.x - o->pos.x, dy = p.y - o->pos.y;

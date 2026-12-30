@@ -28,7 +28,7 @@ Nothing in this folder comes out of a game file. You need your own dumps of both
 | File | Made by |
 | --- | --- |
 | `fx_anim.h` | `tools/anim_fx.py` |
-| `fx_table.h`, `fx_table_yggy.h` | `tools/fx_table_by_file.py` |
+| `fx_table.h`, `fx_table_yggy.h`, `fx_rows_ability.h` | `tools/fx_table_by_file.py` |
 | `hero_auto.h` | `tools/heroauto.py` |
 | `light.bin` | `tools/port_light.py` |
 | `aura_curve.h`, `blur_curve.h`, `fruit_curve.h` | no script in this folder yet; each file's first line or the include names the animation it is read from |
