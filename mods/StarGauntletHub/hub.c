@@ -569,10 +569,12 @@ static void on_cut(Ctx *c, void *u) { (void)u; if (pool_more && !file_place && c
     if (file_place && c->x[0] == FILE_NEXT) { u64 h = FILE_HEAP; if (PEEK(h + 80, u64) == FILE_SIZE && PEEK(h + 88, u64) == file_place && PEEK(h + 96, u64) == file_place && PEEK(h + 104, u64) == file_place + FILE_SIZE) { PEEK(h + 80, u64) += MORE_ROOM; PEEK(h + 104, u64) += MORE_ROOM; api->log("hub: room for files: %d MB\n", (int)(PEEK(h + 80, u64) >> 20)); } else api->log("hub: the heap of the files is not as expected\n"); file_place = 0; pool_more = 0; }
     orig_cut(c); }
 #include "room.c"      /* only the memory the game really uses */
+#include "compute_room.h"
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     int h1, h2, h3, h4;
     api = a;
     { char d[260]; if (GetEnvironmentVariableA("HUB_MODS", d, 260) - 1u >= 258u) { a->log("hub: start it with start_hub.py\n"); return; } put(mods_dir, 260, d, "", ""); }
+    a->log("hub: room for compute buffers: %s\n", compute_room(LoadLibraryA("kernel32.dll")));
     void *k = LoadLibraryA("kernel32.dll"); move_file = (int (*)(const char *, const char *, u32))GetProcAddress(k, "MoveFileExA"); set_env = (int (*)(const char *, const char *))GetProcAddress(k, "SetEnvironmentVariableA");
     { char d[8]; starter_friend = GetEnvironmentVariableA("SA_FRIEND", d, 8) > 0 && d[0] != '0'; }
 #ifdef BOT
