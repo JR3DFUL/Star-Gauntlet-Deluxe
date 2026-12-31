@@ -93,8 +93,9 @@ static Carrier striker_[4]; static Obj *struck_by_[4]; static int struck_at_[4];
 #define struck_by struck_by_[who]
 #define struck_at struck_at_[who]
 #define REACH 1e-6f
+static int idle_[4], wait_[4];      /* put back to 0 before every fight (fresh) */
 static void strikes(Ctx *c) {
-    static int idle_[4], wait_[4]; int wait = wait_[who]; if (frames_ < 5) { striker = (Carrier){0}; idle_[who] = wait_[who] = 0; return; } u64 h = hero_(); Obj *k = ME, *by = 0; if (!h || own_(who)) return; if (down[who].on || k->state[0]) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; } f32 x = k->pos.x, y = k->pos.y + .5f; int safe = (int)(peek(peek(h + 560) + 24) & 255);
+    int wait = wait_[who]; if (frames_ < 5) { striker = (Carrier){0}; idle_[who] = wait_[who] = 0; return; } u64 h = hero_(); Obj *k = ME, *by = 0; if (!h || own_(who)) return; if (down[who].on || k->state[0]) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; } f32 x = k->pos.x, y = k->pos.y + .5f; int safe = (int)(peek(peek(h + 560) + 24) & 255);
     for (int i = 0; i < 96 && !by; i++) { Obj *o = &pool_o[i]; if (!o->live || o->dying || car[i].pull) continue;      /* what he is swallowing does not hurt him */
         for (int b = 0; b < 9 && !by; b++) { Branch *t = b < 8 ? &o->atk[b] : &o->root; if (t->is_hit || !t->active || t->power <= 0 || t->power >= 999 || (b == 8 && o->sflag[0].on && !o->body_attacks)) continue;
             for (int q = 0; q < t->n && q < 8; q++) { f32 cx = o->pos.x + o->center.x, cy = o->pos.y + o->center.y, dx = x < cx + t->box[q].lo.x ? cx + t->box[q].lo.x - x : x > cx + t->box[q].hi.x ? x - cx - t->box[q].hi.x : 0, dy = y < cy + t->box[q].lo.y ? cy + t->box[q].lo.y - y : y > cy + t->box[q].hi.y ? y - cy - t->box[q].hi.y : 0; if (dx * dx + dy * dy < REACH) { by = o; break; } } } }

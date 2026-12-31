@@ -43,8 +43,10 @@ static void blow(int cut, int slot) {
     if (n) { if (!dl1_hit_slot(&dl, slot, n)) blow_sum[1]++; else blow_at = frames_, blow_n = n, blow_hp = left_(); } api->log("dl1: %d %s of %d (one hit is %d): %d hit%s for the original, %d of the next collected, his health %d\n", frames_, star ? "a star" : "a blow", cut, m_(one), n, n == 1 ? "" : "s", m_(dl_part), dv.boss_health); }
 /* whether the original took it: some of the time nothing can touch him (5:45B0) */
 static void blow_told(void) { if (!blow_n) return; int took = dl_events & (DL1_E_BOSS_HURT | DL1_E_BOSS_DEAD) || left_() != blow_hp; if (!took && frames_ - blow_at < 5) return; blow_sum[took ? 0 : 1]++; blow_sum[2] += took ? blow_n : 0; api->log("dl1: %d that blow of %d %s, health %d -> %d; so far %d took, %d did nothing, %d hits\n", frames_, blow_n, took ? "took" : "does nothing in the original now", blow_hp, left_(), blow_sum[0], blow_sum[1], blow_sum[2]); blow_n = 0; }
+/* Deluxe's boss is armoured while he waits (the_boss +984: +20, +28; every blow becomes 0), and that goes on for up to four seconds after his bar is up. The original takes blows as soon as its fight runs; what it lets through then is its own matter (blow) */
+static void bare(void) { u64 b = dv.fight == DL1_F_RUN ? AT(the_boss, 984, u64) : 0; if (b) AT(b, 20, u8) = 0, AT(b, 28, u8) = 0; }
 static void health(Ctx *c) {
-    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_; struck_ = 0; for (who = 0; who < nhero; who++) { int m = mouth_now(), was = mouth_was_[who]; if (m < was && !ability_now()) { spat = frames_; static int n; if (n++ < 100) api->log("dl1: %d the mouth of player %d is empty again (%d)\n", frames_, who + 1, was); } mouth_was_[who] = m; } who = 0;
+    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; bare(); read_off(); int cut = struck_; struck_ = 0; for (who = 0; who < nhero; who++) { int m = mouth_now(), was = mouth_was_[who]; if (m < was && !ability_now()) { spat = frames_; static int n; if (n++ < 100) api->log("dl1: %d the mouth of player %d is empty again (%d)\n", frames_, who + 1, was); } mouth_was_[who] = m; } who = 0;
     blow(cut, dl_boss ? dl_boss_at : 0); }
 
 /* ---- Kirby */

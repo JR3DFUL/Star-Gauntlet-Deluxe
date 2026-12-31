@@ -42,8 +42,10 @@ static void blow(int cut, int slot) {
     if (n) { dl2_hit_points(&dl, slot, n); blow_at = frames_; blow_n = n; blow_hp = dv.boss_health; } api->log("dl2: %d %s of %d: %d points of the original's, his health %d; %d %d from Kirby\n", frames_, star ? "a star" : "a blow", cut, n, dv.boss_health, m_(whispy->pos.x - heroes[0].pos.x), m_(whispy->pos.y - heroes[0].pos.y)); }
 /* whether the original took it: while its boss reels from the last one, and in some of his moves, nothing does anything to him (+60, bits 1 and 4) */
 static void blow_told(void) { if (!blow_n) return; int took = dl_events & (DL2_E_BOSS_HURT | DL2_E_BOSS_DEAD | DL2_E_PHASE); if (!took && frames_ - blow_at < 5) return; blow_sum[took ? 0 : 1]++; blow_sum[2] += took ? blow_n : 0; api->log("dl2: %d that blow of %d %s, health %d -> %d; so far %d took, %d did nothing, %d points\n", frames_, blow_n, took ? "took" : "does nothing in the original now", blow_hp, dv.boss_health, blow_sum[0], blow_sum[1], blow_sum[2]); blow_n = 0; }
+/* Deluxe's boss is armoured while he waits (the_boss +984: +20, +28; every blow becomes 0), and that goes on for up to four seconds after his bar is up. The original takes blows as soon as its fight runs; what it lets through then is its own matter (blow) */
+static void bare(void) { u64 b = dv.fight == DL2_F_RUN ? AT(the_boss, 984, u64) : 0; if (b) AT(b, 20, u8) = 0, AT(b, 28, u8) = 0; }
 static void health(Ctx *c) {
-    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_; struck_ = 0; for (who = 0; who < nhero; who++) { int m = mouth_now(), was = mouth_was_[who]; if (m < was && !ability_now()) { spat = frames_; static int n; if (n++ < 100) api->log("dl2: %d the mouth of player %d is empty again (%d)\n", frames_, who + 1, was); } mouth_was_[who] = m; } who = 0;
+    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; bare(); read_off(); int cut = struck_; struck_ = 0; for (who = 0; who < nhero; who++) { int m = mouth_now(), was = mouth_was_[who]; if (m < was && !ability_now()) { spat = frames_; static int n; if (n++ < 100) api->log("dl2: %d the mouth of player %d is empty again (%d)\n", frames_, who + 1, was); } mouth_was_[who] = m; } who = 0;
     blow(cut, dl_boss_at); }
 
 /* ---- Kirby */

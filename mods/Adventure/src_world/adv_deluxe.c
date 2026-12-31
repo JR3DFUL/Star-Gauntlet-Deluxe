@@ -39,8 +39,10 @@ static void blow(int cut, int slot) {
     if (dl_boss == ADV_ORB) { static int last; points = 1; if (frames_ >= last && frames_ - last < ROD_GAP) can = 0; else if (can) last = frames_; }      /* the Orb has no pause of its own: there every shot takes 1 and the next can follow after 20 frames */
     if (can) can = adv_hit_points(&dl, at, points);
     static int n; if (n++ < 400) api->log("adv: %d %s of %d, ability %d: %d points for the original, %s, his health %d of %d\n", frames_, star ? "a star" : "a blow", cut, a, points, can ? "taken" : "lost", dv.boss_health, dv.boss_health_max); }
+/* Deluxe's boss is armoured while he waits (the_boss +984: +20, +28; every blow becomes 0), and that goes on for up to four seconds after his bar is up. The original takes blows as soon as its fight runs; what it lets through then is its own matter (blow) */
+static void bare(void) { u64 b = dv.fight == ADV_F_RUN ? AT(the_boss, 984, u64) : 0; if (b) AT(b, 20, u8) = 0, AT(b, 28, u8) = 0; }
 static void health(Ctx *c) {
-    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_, m = mouth_now(); struck_ = 0; if (m < mouth_was && !ability_now()) spat = frames_; mouth_was = m; blow(cut, 0); }
+    u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; bare(); read_off(); int cut = struck_, m = mouth_now(); struck_ = 0; if (m < mouth_was && !ability_now()) spat = frames_; mouth_was = m; blow(cut, 0); }
 
 /* ---- Kirby */
 static f32 *place_of(u64 h) { return &AT(AT(h, 264, u64), 32, f32); }
@@ -260,7 +262,7 @@ static void fresh(void) {      /* before every fight, the first and all others *
 #ifdef TEST_ROUND
     if (round_due) { round_due = 0; round_ = (dl_boss + 1) % ADV_BOSSES; ready = load(); }
 #endif
-    boss_home = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = parked = lost_told = spat = mouth_was = held_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) known[i] = won_air[i] = lost_air[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
+    boss_home = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = parked = lost_told = spat = mouth_was = held_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) known[i] = won_air[i] = lost_air[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0, idle_[i] = wait_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
 static void wait_begin(Ctx *c, void *u) {
     struck_ = 0; the_gauge = 0; gauge_was = 1; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); fresh(); u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static void wait_step(Ctx *c, void *u) { (void)u; if (!running && ready) begin(c); orig_wait(c); }
