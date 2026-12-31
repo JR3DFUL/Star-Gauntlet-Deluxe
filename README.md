@@ -1,110 +1,121 @@
-# Kirby: Redream
+<h1 align="center">Star Gauntlet Deluxe</h1>
 
-A native PC port of *Kirby's Return to Dream Land Deluxe* (Nintendo Switch). The game's own code is translated to C and compiled
-for your PC, so no emulator runs underneath.
+<p align="center">
+  A boss rush for Windows with the bosses and Kirbys of several games, built from your own copies.
+</p>
 
-**Nothing of the game is in this repository or in the downloads.** You build it on your own PC from your own copy of the game,
-dumped from your own Switch, with your own console keys. Not affiliated with or endorsed by Nintendo or HAL Laboratory.
+<p align="center">
+  <a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+  <img alt="Platforms" src="https://img.shields.io/badge/platforms-Windows-ff8fba">
+  <img alt="Status: in testing" src="https://img.shields.io/badge/status-in%20testing-yellow">
+</p>
 
-## What you need
+<p align="center">More than 120 fights from five games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
 
-- Windows 10 or 11, 64-bit, with about 15 GB free on the drive you install to.
-- A GPU with Vulkan 1.3. Developed and tested on an NVIDIA RTX 3060. AMD and Intel GPUs have not been tested yet.
-- **The base game** (`.nsp`, `.nsz` or `.xci`, title id `01006B601380E000`, version 1.0.0). Updates are not supported yet.
-- Your console's **`prod.keys`**, dumped with Lockpick_RCM. The installer finds it in `%USERPROFILE%\.switch` or in an emulator's
-  key folder. Key values are never copied or shown.
+> [!IMPORTANT]
+> Star Gauntlet Deluxe does not include any game. You need a legal dump of **Kirby's Return to Dream
+> Land Deluxe** from a copy you own, and your own console keys. The other games are optional. Star
+> Gauntlet Deluxe is an unofficial fan project and is not affiliated with or endorsed by Nintendo or
+> HAL Laboratory. Kirby is a trademark of Nintendo and HAL Laboratory.
 
-## Install
+## Download
 
-1. Download **`Kirby-Redream-PC-Setup.exe`** from the [latest release](https://github.com/josiahg2502-glitch/Kirby-Redream/releases/latest)
-   and run it. It unpacks the project, to `C:\Games\KirbyRedream` unless you choose another folder, and starts the installer.
-2. The installer looks for your game files and keys by itself. Choose anything it missed, then press **Install**.
-3. Start the game from the **Kirby Redream** shortcut on your desktop.
+There is no release yet. Star Gauntlet Deluxe is built on
+[Kirby: Redream](https://github.com/josiahg2502-glitch/Kirby-Redream), the native PC port of Return to Dream Land
+Deluxe: install that first, then download
+[Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/feat/startup-name.zip).
 
-The first install compiles the game and every shader for your PC. That takes about half an hour on a fast PC, and it only happens
-once. A new graphics driver compiles the shaders again when the game starts, in a few minutes.
+The [documentation](docs/README.md) has pages for players ([install](docs/player/install.md),
+[controls](docs/player/controls.md), [bosses](docs/player/bosses.md), [characters](docs/player/characters.md),
+[settings](docs/player/settings.md), [saves](docs/player/saves.md)) and for [modders](docs/MODS.md).
 
-## Star Gauntlet
+## Getting started
 
-This fork adds a boss rush made of bosses from several games. It is unfinished and in testing. It needs *Kirby's Return to Dream Land Deluxe* installed as above.
+Put your copies of the optional games into a folder named `games`, open `Setup Star Gauntlet.bat`, then
+`Play Star Gauntlet.bat`. Choose a file, and the game begins inside Magolor's ship.
 
-1. Install the game as described above.
-2. Download this fork (green **Code** button, **Download ZIP**, unpack it) and, if you have them, put your own copies of *Kirby's Dream Land*,
-   *Kirby's Dream Land 2* (USA, Europe; `.gb` or `.zip`) and *Kirby's Adventure* (NES, USA, Rev 1; `.nes` or `.zip`)
-   into a folder named `games` in it.
-3. Double-click **`Setup Star Gauntlet.bat`**. It compiles the mods on your PC and takes about two minutes the first time.
-4. Double-click **`Play Star Gauntlet.bat`**. After you choose a file, the game begins inside Magolor's ship.
-
-- **The ship's exit door** starts the run, with a rest room between two fights. At first that is Deluxe's own True Arena line-up with the bosses of the other games mixed in, in random order.
-- **Talk to Magolor** to choose the run on his screen: presets (each game's normal list, hard list or both, or all games), single bosses in a tab for each game, and the order (chronological, original
-  lists, sequence, random, grouped random). His Settings tab has the colors and a wider picture for the Dream Land fights, Deluxe's outlines, the Magolor helper, and what the names of bosses and characters show.
-  A preset you have changed is called *Custom*. The menu works with the controller, the keyboard and the mouse (left click chooses, right click goes back, a click on the page number turns the page). Your choices are kept.
-- **The mask clerk** in the ship is the character select. *Kirby ★ Dream Land (1992)* (the green mask), *Kirby ★ Adventure (1993)* (blue) and *Kirby ★ Dream Land 2 (1995)* (yellow) are the original Kirbys of those games. The one you pick plays at once, in the ship and in the fights of every game.
-- **Rick, Kine and Coo**: when player one is *Kirby ★ Dream Land 2 (1995)*, one of the three waits in the rest room, picked at random. Touch him and he comes along into the next fights, with his own health. X sends him away again (L or R in Star Allies fights).
-- Star Gauntlet has a save of its own (`build\userdata_doortest`), a copy of yours if you have one. Your real save is not touched, and the normal
-  shortcut still plays the normal game.
-
-| Bosses from | Needs | In the run after the setup |
+| Game | Needed | Adds |
 | --- | --- | --- |
-| Return to Dream Land Deluxe (all 21 fights of The True Arena) | nothing more | yes |
-| Dream Land (Whispy Woods, Poppy Bros. Sr., Lololo, Lololo & Lalala, Kabula, Kracko Jr., Kracko, King Dedede) | your copy of the game | yes |
-| Dream Land 2 (Whispy Woods, Nruff & Nelly, Sweet Stuff, Ice Dragon, Mr. Shine & Mr. Bright, Kracko, King Dedede, Dark Matter, Efreeti, Jumper Shoot, Master Green, Blocky, Mr. Frosty, Waiu, Captain Stitch) | your copy of the game | yes |
-| Adventure (Poppy Bros. Sr., Mr. Frosty, Whispy Woods, Grand Wheelie, five fights with the Meta-Knights, Mr. Tick-Tock, Paint Roller, Bugzzy, Bonkers, Mr. Shine & Mr. Bright, Rolling Turtle, Kracko, Fire Lion, Heavy Mole, Meta Knight, King Dedede, Nightmare's Power Orb, Nightmare Wizard; each also as in the Extra Game) | your copy of the game | yes |
-| Star Allies (Whispy Woods, King Dedede, Meta Knight, Pon & Con, Francisca, Flamberge, Zan Partizanne, Yggy Woods, Kracko, the EX forms of the three sisters, Hyness, Morpho Knight) | your own game file (`.nsp` or `.xci`), version 1.0.0 | yes |
+| Return to Dream Land Deluxe | Yes | 34 fights |
+| Dream Land | Optional | 16 fights, Kirby (1992) |
+| Adventure | Optional | 44 fights, Kirby (1993) |
+| Dream Land 2 | Optional | 15 fights, Kirby (1995) |
+| Star Allies | Optional | 14 fights |
 
-The first setup with Star Allies unpacks your game file (about 3 GB more in the `build` folder) and takes about ten minutes longer. It needs your own `prod.keys`: the ones the installer of Kirby: Redream found, or a copy in `games`. An unpacked copy (a folder with `romfs` and `exefs`) works too, as `games/StarAllies`.
+[Install](docs/player/install.md#supported-games) has the supported versions, with their sizes and checksums.
 
-For testing: `Play Star Gauntlet.bat --list` lists all bosses, `--boss kracko` puts one of them behind the door, `--extra` adds the harder Extra Game versions of Dream Land's bosses, `--only poppy,kracko,landia-ex` makes a run of just these.
+## Controls
 
-## Settings
+On a keyboard, walk with the arrow keys or WASD. A is Enter, B is Backspace, X is X, Y is Y, and + is =. On a controller,
+the buttons are those of the Switch game. F1, or Home on a controller, opens PC Settings.
 
-Press **F1**, the **Home** button, or hold **- and +** together for a second to open PC Settings. It works with a controller. On the
-game's menus, the map and the pause menu, **-** opens it too, and a small prompt shows where.
+[Controls](docs/player/controls.md) lists all buttons and how to change them.
 
-| Setting | What it does |
-|---|---|
-| Screen, Window size | Window, borderless or full screen |
-| Resolution | 540p to 4K (810p is the console's 3D), whatever your window size |
-| Widescreen | Fits the screen, up to 32:9. The 3D shows more at the sides, while the HUD and menus keep their shape |
-| Frame rate, Vsync | 60 or 30 fps. Even pacing comes from locking to your monitor when it runs at a multiple of 60 Hz |
-| Renderer | Vulkan (the default) or OpenGL |
-| Save now | Saves your progress with the game's own save, whenever you want |
-| Fast-forward | Speed while you hold Tab or press both sticks: 2x, 3x or 4x |
-| Faster menus, loading | Runs the game 4x as fast while it opens files and 3x for a moment after a menu press |
-| Controls | Rebind any button for any controller or the keyboard |
-| Updates | Shows whether a new version is out, and installs it |
-| Quit to desktop | Closes the game |
+## Features
 
-Some settings take effect at the next start, and those are marked with `*`. All of them are also in `config\graphics.ini`, each with
-an explanation.
+- **Boss rush:** leave the ship by its exit door to start the run. There is a rest room with healing and abilities
+  between two fights.
+- **Bosses as they are:** the bosses of the older games are run by their own game's program, and those of Star Allies
+  by its own scripts, in their own arenas.
+- **Magolor's screen:** talk to Magolor to choose the run. It has presets for each game (normal, hard, both) and
+  for all games, every boss in a tab of its game, and the order: chronological, original lists, sequence, random or
+  grouped random. It shows only the games you have set up.
+- **Characters:** the mask clerk in the ship changes who you play. Kirby (1992), Kirby (1993) and Kirby (1995) move and fight as in
+  their own games, in the fights of every game.
+- **Animal friends:** Rick, Kine or Coo waits in the rest rooms for Kirby (1995) and comes along into the fights.
+- **Looks:** colors and widescreen for the Dream Land fights, Deluxe's outlines, and how bosses and characters are
+  named, in Magolor's Settings tab.
+- **Graphics:** resolutions up to 4K, widescreen up to 32:9, 60 or 30 fps, borderless and full screen.
+- **General:** fast-forward, faster loading, save at any time, button remapping for controllers and keyboard.
+- **Mods:** put them in the `mods` folder ([making one](docs/MODS.md)).
 
-## Mods
+Some settings need a restart.
 
-Put mods in the `mods` folder of your install. File mods (`romfs`) work as they do on an emulator, and code mods are DLLs that can
-hook any function of the game. See [docs/MODS.md](docs/MODS.md).
+## Co-op (experimental)
 
-## Steam Deck
+Up to four players on one computer, joining as in Return to Dream Land Deluxe. The fights of Star Allies have been
+tested with two to four players, the others less. It is experimental and has known bugs.
 
-There is no native Linux or Steam Deck build for now, and running through Proton has not been tested. It may work, because the
-renderer is Vulkan and the game uses the whole screen on small displays: build the game on a Windows PC, copy the install folder
-over, and add `work\kirby_redream.exe` to Steam as a non-Steam game.
+## Saves
 
-## Known issues
+Star Gauntlet Deluxe has a save of its own, a copy of yours if you have one. Your real save is not touched.
+[Saves](docs/player/saves.md) has its location and backups.
 
-- **Save now is not a save state.** It uses the game's own save, so you come back where the game normally puts you, not at your exact
-  spot in a stage. [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) says what stands in the way.
-- **The game has not been played from start to finish.** Stage 1-1, three copy abilities and the Whispy Woods boss were played with
-  scripted input, and an automated check opened 107 rooms across every level and boss and took pictures of each one.
-- **Magolor's Epilogue has not been tested as a mode**, because it unlocks after the story. 12 of its 39 rooms crashed when opened
-  with Kirby outside the mode, which may not happen in the mode itself.
-- PC Settings is a page of its own in the game's style, not an entry in the game's pause menu.
-- Faster menus only cover file loading and the moment after a menu press. Other animations run at normal speed.
-- Cutscene movies stay 16:9 on an ultrawide screen, with bars at the sides.
+## Compatibility
 
-## For developers
+Tested on Windows 11 with NVIDIA RTX graphics cards. AMD and Intel cards have not been tested. The game needs about
+2 GB of memory. Most fights have been tested by scripted input, and not all of them have been played by hand. Reports from other hardware
+are welcome. Known gaps are listed in [Status](docs/status.md).
 
-[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) is the development log: how the port works, what was found and how to reproduce it.
+## Building from source
+
+No game files are in this repository, and everything is built on your PC from your own copies. There is nothing to build by
+hand: `Setup Star Gauntlet.bat` compiles the mods with the compiler that Kirby: Redream brings along. The same from a
+command line:
+
+```powershell
+git clone https://github.com/JR3DFUL/Star-Gauntlet-Deluxe
+cd Star-Gauntlet-Deluxe
+git switch feat/startup-name
+.\"Setup Star Gauntlet.bat"
+.\"Play Star Gauntlet.bat"
+```
+
+[Development](docs/DEVELOPMENT.md) describes how the port of Return to Dream Land Deluxe works.
+
+## Contributing
+
+This project exists to bring the bosses and Kirbys of many games together, and open them up for the larger Kirby
+fanbase to enjoy and build on. Pull requests are welcome. Do not add ROMs, game files, keys, saves, extracted assets or
+anything generated from a game.
+
+Claude (ew) was used as a tool to bring the project to where it is today, but contributions from
+people passionate about these games are always welcome, and will always be valued over those from AI.
+
+Do not report Star Gauntlet Deluxe issues to Kirby: Redream. Star Gauntlet Deluxe is a fork of it and is not
+affiliated with any other Kirby recompilation or decompilation efforts.
 
 ## License
 
-GPL-3.0, see [LICENSE](LICENSE). Based on TomodachiLife-recomp and ssbu-recomp.
+Star Gauntlet Deluxe is licensed under the [GPL-3.0](LICENSE), like Kirby: Redream, which is based on
+TomodachiLife-recomp and ssbu-recomp.
