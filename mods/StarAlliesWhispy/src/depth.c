@@ -9,7 +9,7 @@ static void dof_make(Ctx *c) {
 }
 static void dof_draw(Ctx *c) {
     u64 r = c->x[19], cmd = c->x[1], pic = c->x[2]; if (!running || !dof || !sa_blur || c->x[30] != G + 0xb1ce14) return; u64 deep = AT(r, 16, u64), dof_cam = AT(AT(AT(r, 0, u64), 88, u64), 12264, u64); if (!deep || !pic || !dof_cam) return;      /* the room's drawing: +8 the picture, +16 the depths (as its own shade effect reads them) */
-    f32 *m = &AT(dof, 11752, f32), *p = &AT(dof_cam, 0, f32), dx = AT(dof_cam, 264, f32) - (W.cam_target.x - OX), dy = AT(dof_cam, 268, f32) - (W.cam_target.y - OY), dz = AT(dof_cam, 272, f32), far = m_root(dx * dx + dy * dy + dz * dz);
+    f32 *m = &AT(dof, 11752, f32), *p = &AT(dof_cam, 0, f32), far = cam_far();      /* the eye of view_ (star_whispy.c) */
     for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) m[4 * i + j] = p[4 * j + i];
     /* the blur counts what lies ahead of the camera as negative (measured: a range of 0 to -1 blurs everything, 0 to 1 nothing) */
     AT(dof, 11816, f32) = -(far - 5 + 22); AT(dof, 11820, f32) = -(far - 5 + 22 + 300); AT(dof, 11824, f32) = 1; if (dof_log++ % 600 == 0) api->log("depth: blur from %d on, camera %d away, near %d far %d\n", m_(far + 17), m_(far), m_(AT(dof_cam, 224, f32)), m_(AT(dof_cam, 228, f32)));

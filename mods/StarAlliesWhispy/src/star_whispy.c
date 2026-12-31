@@ -462,7 +462,7 @@ static void stage_(Ctx *c, int on, int cut) {
 static void staging(Ctx *c) { if (!staged || mid_scene || has(whispy->state, "StateAppear")) return;
     staged = 0; demo_off(); u64 demo = demo_ctrl(), im = AT(AT(the_boss, 0, u64), 232, u64); if (demo) call(c, F_DEMO_END, 1, (u64[]){demo}); call(c, F_HUD_IN, 1, (u64[]){AT(im, 208, u64)}); api->log("star: %d Kirby may move\n", frames_); }
 /* Info.BossPanel.startAnimOut and startAnimIn: his bar goes for a scene in the middle of the fight and comes back after it (Info.BossPanel.disappear and appear here) */
-static int panel_want, panel_up, panel_gone; static void bar_away(Ctx *c) { u64 a = peek(peek(the_boss) + 232); if (a) a = peek(a + 208); static u64 arg[1], self[18], top[1]; arg[0] = a ? peek(a + 10800) : 0; if (!arg[0] || !panel_up || panel_gone) return; self[17] = P(arg); top[0] = P(self); call(c, F_BAR_AWAY, 1, (u64[]){P(top)}); panel_gone = 1; api->log("star: %d his bar goes for a scene\n", frames_); }
+static int panel_want, panel_up, panel_gone; static void bar_away(Ctx *c) { u64 a = peek(peek(the_boss) + 232); if (a) a = peek(a + 208); u64 bar = a ? peek(a + 10800) : 0; if (!bar || !panel_up || panel_gone) return; call(c, F_BAR_AWAY, 1, (u64[]){bar}); /* the bar itself: call() makes the block of arguments */ panel_gone = 1; api->log("star: %d his bar goes for a scene\n", frames_); }
 static void hear(Ctx *c) {
     static u32 state; last_tick = GetTickCount();
     for (int i = 0; i < 24; i++) if (voices[i].on && voices[i].owner > 0) { f32 g = 1; for (int k = 0; k < 96; k++) if (pool_o[k].live && pool_o[k].id == voices[i].owner) g = 1 - pool_o[k].se_less; voices[i].g = g; }
@@ -566,15 +566,26 @@ static void hold(void) {
 #endif
         static int n; if (AT(lock, 1556, int) && n++ < 5) api->log("star: %d Deluxe's own shake %d left out\n", frames_, AT(lock, 1556, int)); AT(lock, 1556, u64) = 0; }
 }
+#define S0(c) (*(f32 *)((u8 *)(c) + 256))
 /* which way the camera looks (Camera.Filter.setCamFront, setCamUp). Everything that is drawn in a room asks adcd74(out, the room's camera) for the view, four columns of three: here it gets the view from the
    same distance to the same point, seen from the other side */
+#define CAM_OPEN 20.f      /* no fight here opens it further */
+/* The view is Star Allies' own, in every fight: the eye stands half the height of the view by the tangent of half the opening away from the point it looks at (184f90: cam_far), 20 degrees where no filter opens it
+   further (180ff0). Nothing of it comes from Deluxe's camera, which keeps its eye about 40 away, narrows its opening instead, and has limits to both: with it the ship's fight against Void Termina stood several times too near.
+   Whoever draws asks add538(the room's camera) for the opening in degrees and adcd74(out, the room's camera) for the view, four columns of three */
+static f32 own_fov = 20; static int ours(u64 k) { return running && here_() && the_boss && CAM_OPEN > 1 && W.cam_height > .1f && AT(k, 16, u64) == camera_(); }
+static ImportFn orig_fov; static void fov_(Ctx *c, void *u) { (void)u; u64 k = c->x[0]; orig_fov(c); if (ours(k)) own_fov = S0(c), S0(c) = CAM_OPEN; }
 static ImportFn orig_view; static void view_(Ctx *c, void *u) {
-    (void)u; f32 *m = (f32 *)c->x[0]; u64 k = c->x[1]; orig_view(c); V3 f = W.cam_front, up = W.cam_up; f32 n = sq(SQ3(f)); if (!running || !here_() || !the_boss || n < .01f || (f.x == 0 && f.y == 0 && up.x == 0 && up.z == 0) || AT(k, 16, u64) != camera_()) return;
+    (void)u; f32 *m = (f32 *)c->x[0]; u64 k = c->x[1]; orig_view(c); if (!ours(k)) return;
     if (ab(m[0] - 1) > .001f || ab(m[4] - 1) > .001f || ab(m[8] - 1) > .001f) return;      /* a camera that looks another way already */
-    V3 to = {-m[9], -m[10], W.cam_target.z}; f32 far = -m[11] - to.z; V3 z = {-f.x / n, -f.y / n, -f.z / n}, x = {up.y * z.z - up.z * z.y, up.z * z.x - up.x * z.z, up.x * z.y - up.y * z.x}; f32 l = sq(SQ3(x)); if (l < .0001f) return; x = (V3){x.x / l, x.y / l, x.z / l};
+    V3 f = W.cam_front, up = W.cam_up, was = {-m[9], -m[10], -m[11]}; f32 n = sq(SQ3(f)); if (n < .01f) f = (V3){0, 0, -1}, n = 1; if (up.x == 0 && up.y == 0 && up.z == 0) up = (V3){0, 1, 0};
+    V3 to = {W.cam_target.x + W.quake.x - OX, W.cam_target.y + W.quake.y - OY, W.cam_target.z}; u64 lock = AT(AT(AT(the_boss, 0, u64), 144, u64), 24, u64);
+    if (AT(lock, 1556, int)) { f32 qx = was.x - to.x, qy = was.y - to.y; if (ab(qx) < 2 && ab(qy) < 2) to.x += qx, to.y += qy; }      /* a shake Kirby's abilities ask Deluxe for */
+    f32 far = cam_far(); V3 z = {-f.x / n, -f.y / n, -f.z / n}, x = {up.y * z.z - up.z * z.y, up.z * z.x - up.x * z.z, up.x * z.y - up.y * z.x}; f32 l = sq(SQ3(x)); if (l < .0001f) return; x = (V3){x.x / l, x.y / l, x.z / l};
     V3 y = {z.y * x.z - z.z * x.y, z.z * x.x - z.x * x.z, z.x * x.y - z.y * x.x}, e = {to.x + z.x * far, to.y + z.y * far, to.z + z.z * far}, *ax[3] = {&x, &y, &z};
-    static int told; if (told++ % 600 == 0) api->log("star: %d the camera turns: to %d %d %d, from %d %d %d, looks %d %d %d, up %d %d %d\n", frames_, m_(to.x), m_(to.y), m_(to.z), m_(e.x), m_(e.y), m_(e.z), m_(f.x), m_(f.y), m_(f.z), m_(up.x), m_(up.y), m_(up.z));
+    static int told, step; if (frames_ != step && (frames_ < step || frames_ - step >= 60) && told++ < 2000) { step = frames_; V3 s = eye_(); api->log("cam: %d high %d opens %d eye %d %d %d far %d; the script's eye %d %d %d; Deluxe's %d %d %d opens %d\n", frames_, m_(W.cam_height), m_(CAM_OPEN), m_(e.x), m_(e.y), m_(e.z), m_(far), m_(s.x - OX), m_(s.y - OY), m_(s.z), m_(was.x), m_(was.y), m_(was.z), m_(own_fov)); }
     for (int i = 0; i < 3; i++) { V3 a = *ax[i]; m[i] = a.x; m[i + 3] = a.y; m[i + 6] = a.z; m[i + 9] = -(a.x * e.x + a.y * e.y + a.z * e.z); } }
+#include "eye.c"
 /* Deluxe's Whispy locks the camera to his own room a second into the fight: not here */
 static ImportFn orig_lock; static int beaten; static void no_lock(Ctx *c, void *u) { (void)u; if (here_() && !beaten && the_boss && c->x[0] == AT(AT(AT(the_boss, 0, u64), 144, u64), 24, u64)) { static int n; if (n++ < 3) api->log("star: %d Deluxe's own camera bounds left out\n", frames_); return; } orig_lock(c); }
 #ifdef START_LOG     /* test only: what the camera and the clock do around the start of the fight */
@@ -733,7 +744,6 @@ static void mouth(Ctx *c) {
 /* his health. The game takes every hit off its own counter {now, max, least, ...}, and Star Allies' script decides what follows; what the counter and the bar show is his script's health.
    The counter never stops a hit short (its least value is far below nothing), and right after each hit, when the game tells the bar (0xf9873c), the hit is read off and the counter put right again */
 static ImportFn orig_gauge; static int struck_; static u64 the_gauge; static f32 gauge_was;
-#define S0(c) (*(f32 *)((u8 *)(c) + 256))
 #define HP_ boss_hp(whispy)      /* of all who share the bar */
 static f32 share_(void) { return !whispy || HP_ <= 0 ? 0 : (f32)HP_ / boss_hp_max(whispy); }
 static void read_off(void) { u32 *h = AT(the_boss, 1032, u32 *); int now = (int)h[0]; if (now != last_hp) { if (now < last_hp && HP_ > 0) struck_ += last_hp - now; h[0] = last_hp; } }
@@ -889,6 +899,8 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
 #endif
 #ifndef NO_HIDE
     if (!a->hook(G + 0xadcd74, view_, 0, &orig_view)) a->log("star: the camera's view was not found\n");
+    if (!a->hook(G + 0xadd538, fov_, 0, &orig_fov)) a->log("star: the camera's opening was not found\n");
+    place_hook();
     if (!a->hook(G + 0xada9b4, no_lock, 0, &orig_lock)) a->log("star: the camera's lock was not found\n");
     if (!a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show)) a->log("star: drawing of enemies not found\n");
 #endif
