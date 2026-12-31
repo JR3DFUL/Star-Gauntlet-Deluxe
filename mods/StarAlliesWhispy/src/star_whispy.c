@@ -899,19 +899,27 @@ static void wait_begin(Ctx *c, void *u) {
     u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static ImportFn orig_model; static void t_model(Ctx *c, void *u) { orig_model(c); }
 u64 model_of(Ctx *c, u64 cm) { u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; argb[1] = 0; argb[2] = cm; fakef.args = argb + 2; c->x[0] = (u64)&fakep; orig_model(c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return argb[1]; }
+static int begun_;      /* the fight of this room has begun: see players_first() */
 static void wait_step(Ctx *c, void *u) {
-    (void)u; start_log("wait"); if (!running && ready) { u64 gm = model_of(c, AT(AT(the_boss, 888, u64), 16, u64)); dx_model = gm; callback = 0; api->log("star: his Deluxe picture %d, shown through %d\n", gm != 0, callback != 0); begin(c); }
+    (void)u; start_log("wait"); if (!running && ready) { u64 gm = model_of(c, AT(AT(the_boss, 888, u64), 16, u64)); dx_model = gm; callback = 0; api->log("star: his Deluxe picture %d, shown through %d\n", gm != 0, callback != 0); begin(c); begun_ = 1; }
     orig_wait(c);
 }
 static const u32 dx_move[] = {0x7992d0, 0x79934c, 0x7993c8, 0x799444, 0x7994b4, 0x799524, 0x799594, 0x7995e8, 0x798eb8}; static ImportFn dx_orig[9];
 static void no_move(Ctx *c, void *u) { static int n; if (n++ < 3) api->log("star: a Deluxe attack left out\n"); }
 /* the end of the boss and of his room. While the room is being taken down the answers that only compare (no_crash, no_spin, no_trail, no_sweep) stay as they are; afterwards nothing of the fight is left */
+/* A room's step (10255ac): first Deluxe's players step (b39b78) and are held inside the bounds of its camera (b05efc, the player's part at +784), then its boss, and only there does the fight begin and set its own bounds (hold).
+   So whoever had arrived a step earlier was still held inside those of the room's file: in King Dedede's room they end at 38, the players stand on 47 and fell down two halls; at Pon & Con they end at 18, the players stand at 21.
+   Deluxe has a switch for it (+16 of that part, used by many of its players' moves): it is off for the players' step until the fight has begun; walls and ground stay */
+static ImportFn orig_players; static void players_first(Ctx *c, void *u) { (void)u; u64 part[4] = {0}, comp = begun_ ? 0 : peek(c->x[0]), list = comp && (int)peek(peek(comp) + 1684) == 401 ? peek(comp + 384) : 0;      /* the room of every fight; the rest rooms have others */
+    for (int i = 0, n = list ? (int)peek(list + 312) : 0; i < n && i < 4; i++) { u64 h = peek(list + 320 + 8 * i), q = h ? peek(h + 784) : 0; if (q && (peek(q + 16) & 255) == 1) part[i] = q, AT(q, 16, u8) = 0; }
+    orig_players(c);
+    for (int i = 0; i < 4; i++) if (part[i]) AT(part[i], 16, u8) = 1; }
 static ImportFn orig_boss_end, orig_room_end;
 static void boss_end(Ctx *c, void *u) { (void)u; if (the_boss && c->x[0] == the_boss) { boss_gone = 1; api->log("star: %d Deluxe takes the boss away, his room is %s\n", frames_, room_gone ? "going too" : "still there"); } orig_boss_end(c); }
 static void room_end(Ctx *c, void *u) {
     (void)u; u64 r = c->x[0]; if (!the_boss || !home_ || r != home_) { orig_room_end(c); return; }
     if (opened) { u64 a = peek(r + 280); for (int k = 0; k < 2; k++) if (room_[k] && (!a || peek(a + 16 + 8 * k) != room_[k])) { room_[k] = 0; api->log("star: room list %d is not there any more\n", k); } walls(0); }      /* put back while it is still the room's: the next fight's start would write into memory that is somebody else's */
-    room_gone = 1; orig_room_end(c);
+    room_gone = 1; begun_ = 0; orig_room_end(c);
     running = 0; room_over = 1; the_boss = home_ = boss_home = the_gauge = dx_model = room_music = his_ability = 0; for (int i = 0; i < 4; i++) known[i] = 0, run_at[i] = 0, striker_[i] = (Carrier){0}; for (int i = 0; i < 96; i++) car[i] = (Carrier){0};
 #ifdef REAL_LAND
     for (int i = 0; i < 16; i++) ld_[i].g = 0; ld_man = 0;
@@ -941,6 +949,7 @@ __declspec(dllexport) void mod_hooks(const KirbyModApi *a) {
     if (!a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show)) a->log("star: drawing of enemies not found\n");
 #endif
     if (!a->hook(G + 0x99330c, boss_end, 0, &orig_boss_end) || !a->hook(G + 0xb0cc14, room_end, 0, &orig_room_end)) a->log("star: the end of the room was not found\n");
+    if (!a->hook(G + 0xb39b78, players_first, 0, &orig_players)) a->log("star: the players' step was not found\n");
     if (!a->hook(G + 0xe721e0, dead_check, 0, &orig_dead)) a->log("star: how a player falls was not found\n"); fx_hooks();
 #ifdef SA_BOSS
     body_hooks();
