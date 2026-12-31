@@ -25,7 +25,7 @@ rejected.
 | Kirby's Dream Land 2 | Optional | USA, Europe | `.gb`, or a `.zip` that contains it | 524,288 bytes | `8dc07c35` |
 | Kirby Star Allies | Optional | 1.0.0, without an update | `.nsp` or `.xci`, or a folder with `romfs` and `exefs` as `games/StarAllies` | | |
 
-The two Switch games also need the **`prod.keys`** of your own console, dumped with Lockpick_RCM. The installer finds the file
+The two Switch games also need the **`prod.keys`** of your own console. The installer finds the file
 in `%USERPROFILE%\.switch` or in an emulator's key folder. Key values are never copied or shown.
 
 ## Install Kirby: Redream
@@ -39,9 +39,9 @@ once. A new graphics driver compiles the shaders again at the next start, in a f
 
 ## Set up Star Gauntlet Deluxe
 
-1. Download [Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/feat/startup-name.zip) and extract all files.
+1. Download [Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/main.zip) and extract all files.
 2. Optional: make a folder named `games` in it, and put your copies of the optional games there.
-3. Open `Setup Star Gauntlet.bat`. It takes about two minutes the first time, and about ten minutes longer with Star Allies.
+3. Open `Setup Star Gauntlet.bat`. If Kirby: Redream is not in `C:\Games\KirbyRedream`, it asks for the folder. It takes about two minutes the first time, and about ten minutes longer with Star Allies.
 4. Open `Play Star Gauntlet.bat`.
 
 To add a game later, put it into `games` and open `Setup Star Gauntlet.bat` again. The normal shortcut of Kirby: Redream still

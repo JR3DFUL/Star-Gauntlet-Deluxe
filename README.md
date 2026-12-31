@@ -23,7 +23,7 @@
 There is no release yet. Star Gauntlet Deluxe is built on
 [Kirby: Redream](https://github.com/josiahg2502-glitch/Kirby-Redream), the native PC port of Return to Dream Land
 Deluxe: install that first, then download
-[Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/feat/startup-name.zip).
+[Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/main.zip).
 
 The [documentation](docs/README.md) has pages for players ([install](docs/player/install.md),
 [controls](docs/player/controls.md), [bosses](docs/player/bosses.md), [characters](docs/player/characters.md),
@@ -96,7 +96,6 @@ command line:
 ```powershell
 git clone https://github.com/JR3DFUL/Star-Gauntlet-Deluxe
 cd Star-Gauntlet-Deluxe
-git switch feat/startup-name
 .\"Setup Star Gauntlet.bat"
 .\"Play Star Gauntlet.bat"
 ```
