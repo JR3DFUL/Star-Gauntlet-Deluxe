@@ -181,15 +181,15 @@ class Maker:
             surface(n)
         self.tool('port_items.py', S, D, o, boss=b)
         self.tool('port_joe.py', S, D, o, boss=b)
-        for n in ('port_hero.py', 'port_fxmodels.py', 'port_stage.py') + (('port_como.py', 'port_stick.py', 'port_gordo.py') if b == 'yggy' else ('port_folk.py',)):
+        for n in ('port_hero.py', 'port_fxmodels.py', 'port_stage.py') + (('port_como.py', 'port_stick.py', 'port_gordo.py') if b == 'yggy' else ()) + ('port_folk.py',):
             surface(n)
         self.tool('port_brain.py', D, o, boss=b)
         self.tool('port_room_sa.py', S, D, o, boss=b)
         self.tool('port_polyfx.py', S, D, o, boss=b)
-        shadows = ['WhispyWoods', 'StarWaddledee', 'StarParasol'] + (['StarComo', 'StarComoThread', 'StarStick', 'StarStickGear', 'StarGordo'] if b == 'yggy' else ['StarBurningleo', 'StarBladeknight', 'StarChilly', 'StarSword'])
+        shadows = ['WhispyWoods', 'StarWaddledee', 'StarParasol'] + (['StarComo', 'StarComoThread', 'StarStick', 'StarStickGear', 'StarGordo', 'StarBurningleo', 'StarWaterEnemy'] if b == 'yggy' else ['StarBurningleo', 'StarBladeknight', 'StarChilly', 'StarSword'])
         for m in [os.path.join(C, n) for n in shadows] + [o + r'\gfx\Step\Weapon\Whispy\Breath']:
             self.tool('port_casts.py', m + r'\Model.bfres.cmp', boss=b)
-        for n in ('Waddledee', 'Knucklejoe') + (('Burningleo', 'Chilly') if b == 'whispy' else ()):
+        for n in ('Waddledee', 'Knucklejoe') + (('Burningleo', 'Chilly') if b == 'whispy' else ('Burningleo', 'WaterEnemy')):
             self.tool('port_faces.py', S, C + r'\Star%s\Motion.bfres.cmp' % n, n, 'EyeC', boss=b)
         self.finish_room(b, o)
         self.tool('port_grading.py', S, D, o, boss=b)

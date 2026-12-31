@@ -15,7 +15,7 @@ This page lists partial and planned features, and known issues.
 | --- | --- |
 | Void Termina and Void Termina EX (Star Allies) | In testing |
 | Dream Land 3, with its bosses and Kirby (1997) | In testing |
-| Kirby 64 | Not started |
+| Kirby 64 | Started |
 | One window to choose your games, install and play | Not started |
 
 ## Known issues
@@ -23,7 +23,6 @@ This page lists partial and planned features, and known issues.
 | Issue | Where |
 | --- | --- |
 | Large parts of the picture are black. | Francisca EX (Star Allies) |
-| Two of the enemies he drops in the second half of the fight, Burning Leo and the water enemy, cannot be seen. | Yggy Woods (Star Allies) |
 | Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
 | The game can close by itself in the second half of the fight. A fix is in place for one build of Kirby: Redream only. | Mr. Dooter and Mr. Dooter EX |
 

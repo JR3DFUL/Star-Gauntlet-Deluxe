@@ -143,6 +143,8 @@ static int make(Ctx *c, Pic *p, Obj *o) {
 #ifndef YGGY
         {"Chara.GearModel", "Step/Chara/StarSword/Model", "Step/Chara/StarSword/Motion", "SwordFolk"}, {"Burningleo.Burningleo", "Step/Chara/StarBurningleo/Model", "Step/Chara/StarBurningleo/Motion", "LeoFolk"},
         {"Bladeknight.Bladeknight", "Step/Chara/StarBladeknight/Model", "Step/Chara/StarBladeknight/Motion", "KnightFolk"}, {"Chilly.Chilly", "Step/Chara/StarChilly/Model", "Step/Chara/StarChilly/Motion", "ChillyFolk"},
+#else
+        {"Burningleo.Burningleo", "Step/Chara/StarBurningleo/Model", "Step/Chara/StarBurningleo/Motion", "LeoFolk"}, {"WaterEnemy.WaterEnemy", "Step/Chara/StarWaterEnemy/Model", "Step/Chara/StarWaterEnemy/Motion", "WaterFolk"},
 #endif
         {"Chara.GearModel", "Step/Chara/StarStickGear/Model", "Step/Chara/StarStickGear/Motion", "StaffFolk"}, {"Como.Como", "Step/Chara/StarComo/Model", "Step/Chara/StarComo/Motion", "ComoFolk"}, {"Como.Thread", "Step/Chara/StarComoThread/Model", "Step/Chara/StarComo/Motion", "ThreadFolk"}, {"StickEnemy", "Step/Chara/StarStick/Model", "Step/Chara/StarStick/Motion", "StickFolk"}};
     for (int k = 0; k < (int)(sizeof FOLK / sizeof *FOLK) && !dee; k++) if (has(o->type, FOLK[k].type)) dee = 1, fm = FOLK[k].m, fa = FOLK[k].a, fn = FOLK[k].n;
@@ -464,7 +466,7 @@ static void t_bgm(Ctx *c, void *u) {
 /* the long entrance of the story, StateAppear.onStart and onEnd, call for call:
    Hero.DemoUtil.DemoStart (DemoManager.startDemoMode) with DemoCtrl.setInterestPos(his place) = Hero.BossDemoCtrl.startBossDemoModeNormal(x, y) here: the players stand, turned to him; DemoEnd = endBossDemoMode;
    Info.CinemaScope.start / end / endNoAnim = CinemaScope.startShow(0) / startHide / hide; Info.GameStatus.startAnimOut / startAnimIn = InfoGameStatus.disappear / appear. The arena's StateAppearShort has none of it */
-static int staged; static u64 demo_ctrl(void) { u64 h = hero_(), m = h ? peek(peek(h) + 384) : 0; return m ? m + 648 : 0; }
+static void facing(u64 h, Obj *g); static int staged; static u64 demo_ctrl(void) { u64 h = hero_(), m = h ? peek(peek(h) + 384) : 0; return m ? m + 648 : 0; }
 static u64 bits(f32 v) { union { f32 f; u32 u; } q = {.f = v}; return q.u; }
 static void stage_(Ctx *c, int on, int cut) {
     u64 comp = AT(the_boss, 0, u64), bars = AT(comp, 488, u64), im = AT(comp, 232, u64), hud = im ? AT(im, 208, u64) : 0, demo = demo_ctrl(); if (!bars || !hud) return;
@@ -561,7 +563,9 @@ static void light_dump(void) {
 
 /* ---- the fight */
 static void hero_in(void) {
-    u64 h = hero_(); ME->live = h != 0; if (!h) return; if (own_(who)) { lost = 0; return; } f32 *l = &AT(AT(h, 264, u64), 32, f32); Obj *o = ME; V3 was = o->pos; o->hero = 1; o->id = who + 1; o->pos = (V3){l[0] + OX, l[1] + OY, o->state[0] ? l[2] : 0}; o->vel = (V3){o->pos.x - was.x, o->pos.y - was.y, 0}; o->center = (V3){0, .5f, 0}; o->radius = .5f; { int now = AT(AT(h, 592, u64), 0, int); static int n; lost = frames_ > 5 && now < o->hp ? o->hp - now : 0; if (lost && n++ < 40) api->log("star: %d Kirby hurt for %d, %d left, at %d %d\n", frames_, o->hp - now, now, m_(o->pos.x), m_(o->pos.y)); o->hp = now; } o->hp_max = AT(AT(h, 592, u64), 4, int); { u64 a = peek(peek(h + 304) + 24), q = a ? peek(a + 5784) : 0; if (q && !hxg[who].on) o->right = AT(q, 0, u8) != 0; }      /* which way he faces: see facing() */ o->air = o->pos.y > ground_of(o->pos.y) + .1f; o->age++;
+    u64 h = hero_(); ME->live = h != 0; if (!h) return; if (own_(who)) { lost = 0; return; } f32 *l = &AT(AT(h, 264, u64), 32, f32); Obj *o = ME;
+    if (mid_scene && o->placed && !o->state[0] && !o->captor && !hxg[who].on && !down[who].on) { o->placed = 0; l[0] = o->pos.x - OX; l[1] = o->pos.y - OY; u64 v = peek(h + 280); if (v) { AT(v, 8, u64) = 0; AT(v, 16, f32) = 0; } u64 a = peek(peek(h + 304) + 24); if (a) facing(h, o); api->log("star: %d the scene puts player %d at %d %d, facing %s\n", frames_, who + 1, m_(o->pos.x), m_(o->pos.y), o->right ? "right" : "left"); }      /* Dedede's change: the players stand 5 and more away from him, turned to him */
+    V3 was = o->pos; o->hero = 1; o->id = who + 1; o->pos = (V3){l[0] + OX, l[1] + OY, o->state[0] ? l[2] : 0}; o->vel = (V3){o->pos.x - was.x, o->pos.y - was.y, 0}; o->center = (V3){0, .5f, 0}; o->radius = .5f; { int now = AT(AT(h, 592, u64), 0, int); static int n; lost = frames_ > 5 && now < o->hp ? o->hp - now : 0; if (lost && n++ < 40) api->log("star: %d Kirby hurt for %d, %d left, at %d %d\n", frames_, o->hp - now, now, m_(o->pos.x), m_(o->pos.y)); o->hp = now; } o->hp_max = AT(AT(h, 592, u64), 4, int); { u64 a = peek(peek(h + 304) + 24), q = a ? peek(a + 5784) : 0; if (q && !hxg[who].on) o->right = AT(q, 0, u8) != 0; }      /* which way he faces: see facing() */ o->air = o->pos.y > ground_of(o->pos.y) + .1f; o->age++;
 }
 /* where a lost player flies back to (Deluxe's StateSpaceJump). The host's first state chooses a fixed place (ab6320: 2 in the list of the players at +2068; with 0 or 1 whoever is outside dies, e72440) and names none, so it was 0/0,
    under the floors. Star Allies brings a lost hero to the leader (Scn.Step.Hero.Common.StateSpaceJump: InitiativeManager.takerNoHighest), and no boss of it asks for another place: so the place is where player one is; if he is
@@ -677,8 +681,13 @@ static void ahead(Ctx *c) {
     static const char *const f[] = {"Step/Effect/EffectPrimitives/Leaf", "Step/Effect/EffectPrimitives/Common_StonePiece01", "Step/Weapon/StarGlow/Model", "Step/Weapon/Zankibble/Cutter", "Step/Weapon/Whispy/Breath/Model", "Step/Weapon/Whispy/Breath/Motion",
         "Step/Chara/StarGordo/Model", "Step/Chara/StarGordo/Motion", "Step/Chara/StarParasol/Model", "Step/Chara/StarParasol/Motion", "Step/Chara/StarItems/Model"};
     for (int i = 0; i < 11; i++) if ((i < 8 || (i < 10 ? friend_want : story_want))) { if (!file_of(c, the_boss, f[i])) api->log("star: not read ahead: %s\n", f[i]); }
-#if !defined(SA_BOSS) && !defined(YGGY)
-    static const char *const folk[] = {"StarBurningleo", "StarBladeknight", "StarChilly", "StarSword"}; for (int i = 0; i < 8; i++) { char p[64]; cat(p, "Step/Chara/", folk[i / 2], 64); cat(p, p, i % 2 ? "/Motion" : "/Model", 64); if (!file_of(c, the_boss, p)) api->log("star: not read ahead: %s\n", p); }
+#ifndef SA_BOSS
+#ifdef YGGY
+    static const char *const folk[] = {"StarBurningleo", "StarWaterEnemy"};
+#else
+    static const char *const folk[] = {"StarBurningleo", "StarBladeknight", "StarChilly", "StarSword"};
+#endif
+    for (int i = 0; i < 2 * (int)(sizeof folk / sizeof *folk); i++) { char p[64]; cat(p, "Step/Chara/", folk[i / 2], 64); cat(p, p, i % 2 ? "/Motion" : "/Model", 64); if (!file_of(c, the_boss, p)) api->log("star: not read ahead: %s\n", p); }
 #endif
     Sleep(540); }
 /* and one model a frame, put aside for whoever needs it first */

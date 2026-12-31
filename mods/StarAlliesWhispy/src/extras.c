@@ -25,7 +25,9 @@ static void carried_ground(Ctx *c) {
 /* the stick enemy (his ability kind 13) carries Staff, which Deluxe does not have; the nearest it has is Spear, 16 */
 #define SPEAR 16
 #define WHIP 4      /* the spider (kind 15) carries Spider, which Deluxe does not have either: Whip also catches from afar and throws */
-#if !defined(SA_BOSS) && !defined(YGGY)
+#if defined(YGGY)
+#define BOSS_FOLK {{"Burningleo.Burningleo", 5}, {"WaterEnemy.WaterEnemy", 12}, {0, 0}}      /* what he drops when he is angry: their ability kinds 23 and 6 are Fire and Water in Deluxe too */
+#elif !defined(SA_BOSS)
 #define BOSS_FOLK {{"Burningleo.Burningleo", 5}, {"Bladeknight.Bladeknight", 1}, {"Chilly.Chilly", 18}, {0, 0}}      /* the enemies he drops: their ability kinds 23, 17 and 3 are Fire, Sword and Ice in Deluxe too */
 #endif
 #ifdef BOSS_FOLK

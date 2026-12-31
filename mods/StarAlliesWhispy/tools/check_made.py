@@ -14,7 +14,7 @@ NEVER = {
  'kracko': {'EnemyCommon.Parasol': 'only the Waddle Doos of other variations come with it, he sends variation 4'},
  'yggy': {**{k: "only Whispy's forms of the fight (variations 1 and 2) drop it" for k in ('Bladeknight.Bladeknight', 'Chilly.Chilly')}, 'EnemyCommon.Parasol': 'only the Waddle Dees of variations 6 to 8 come with it, he drops variation 12'}}
 # known gaps of the present version: told at every build, but they do not stop it
-NOT_YET = {'yggy': ('Burningleo.Burningleo', 'WaterEnemy.WaterEnemy')}
+NOT_YET = {}
 
 def enum(cls):
     """names of an enumeration's values, from the script file"""
