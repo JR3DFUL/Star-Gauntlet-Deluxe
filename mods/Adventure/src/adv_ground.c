@@ -72,7 +72,13 @@ static void start_floor(void *u,s32 x,s32 y,AdvGround *q){ (void)u; (void)x; if(
 void adv_world(Adv *d,AdvSolid f,void *user){ d->solid=f; d->suser=user; }
 static void world_room(Adv *d){ NES *g=&d->n; int i; for(i=0;i<40;i++) W(0x676D+i)=0x38; W(0x67EE)=0x38; W(0x67EF)=0x20; W(0x67ED)=0xFF; for(i=0;i<0xA5;i++) W(0x67F6+i)=0; R(0x51E)=0; W(0x78D1)=0;
   R(0x5C0)=R(0x5C1)=0; R(0x5C2)=0; R(0x5C3)=0x38; R(0x5C4)=R(0x5C5)=0; R(0x5C6)=0; R(0x5C7)=0x20; R(0x5C8)=0x10; R(0x5C9)=0; R(0x5CA)=0; R(0x5CB)=0x37; R(0x5CC)=0x1C; R(0x5CD)=0; }
+/* his action 0 (21:8CE8), a door: script 14:A5AE; puffed up he lets the air out, with a full mouth he spits; at A5F3 he goes in: there it ends, and he stands as at the start of a new room: 05E1 = 0 (14:A0D5; else he takes off again), his form 05E0 by the table there (A14D), and the branch 14:A0A3 to the script in which that form stands */
+static void his_action(Adv *d,int bank,u16 a){ NES *g=&d->n; W(0x6031)=(u8)bank; ncall(g,-1,-1,0xCCA7,a&255,1,a>>8); }
+static void door_step(Adv *d){ NES *g=&d->n; int s,p; if(!d->leave) return; s=W(0x614D)&31; p=W(0x63A0+s)<<8|W(0x6380+s); if((W(0x63C0+s)==0x14&&p>=0xA5F3&&p<0xA61D)||++d->leave>90){ int f=g->prg[0x14*0x2000+0x14D+(R(0x5E0)&15)]; R(0x5E1)=0; R(0x5E0)=(u8)f; if(!f) R(0x5E3)=0xFF; his_action(d,0x14,0xA0A3); d->leave=0; } }
+int adv_world_door(Adv *d){ NES *g=&d->n; if(!d->world||d->fight!=ADV_F_RUN||(R(0x597)&0x80)) return 0; if(d->leave) return 1; d->leave=1; his_action(d,0x14,0xA5AE); return 1; }
+static u8 world_before(Adv *d,u8 b);
 void adv_world_put(Adv *d,s32 x,s32 y){ NES *g=&d->n; int i; if(!d->world) return;
+  while(d->leave&&d->fight==ADV_F_RUN){ world_before(d,0); frame(d,0); door_step(d); } d->leave=0;
   if(d->over||d->fight!=ADV_F_RUN){ adv_retry(d); d->give=d->give_wait=0; d->last_mouth=0; d->gone=d->spat=d->holds=0; }
   for(i=0;i<ADV_MAXOFFER;i++){ aoffer_free(g,&d->of[i]); av_zero(&d->of[i],sizeof(AdvOffer)); }
   for(i=6;i<ADV_SLOTS;i++) if(!(W(0x6128+i)&0x80)) ncall(g,-1,-1,0xD655,0,i,0);
@@ -88,7 +94,7 @@ void adv_world_shift(Adv *d,s32 x,s32 y){ NES *g=&d->n; int lx,ly; if(!d->world|
   lx=(W(0x6075)|W(0x6087)<<8)+(int)x; ly=(W(0x6099)|W(0x60AB)<<8)+(int)y;
   W(0x6075)=R(0x83)=(u8)lx; W(0x6087)=R(0x95)=(u8)(lx>>8); W(0x6099)=R(0xB9)=(u8)ly; W(0x60AB)=R(0xCB)=(u8)(ly>>8); if(y>0&&(W(0x6117)&0x80)) W(0x6105)=W(0x6117)=0; }
 int adv_world_hurt(Adv *d,int points,int from_right){ NES *g=&d->n; if(!d->world||points<1||d->hurt||R(0x5F9)||(R(0x597)&0x80)||d->fight!=ADV_F_RUN) return 0; d->hurt=points>48?48:points; d->hurt_right=from_right; return 1; }
-void adv_world_health(Adv *d,int n){ NES *g=&d->n; if(!d->world||(R(0x597)&0x80)) return; if(n<1) n=1; if(n>48) n=48; R(0x597)=(u8)(n-1); }
+void adv_world_health(Adv *d,int n){ NES *g=&d->n; if(!d->world||(R(0x597)&0x80)) return; if(n<1){ R(0x597)=0; R(0x5F9)=0; d->hurt=48; return; } if(n>48) n=48; R(0x597)=(u8)(n-1); }
 int adv_give(Adv *d,int power){ if(!d->world||power<0||power>=ADV_POWERS) return 0; if(d->give!=power+1){ d->give=power+1; d->give_wait=0; } return 1; }
 int adv_world_offer(Adv *d,int id,s32 x,s32 y,s32 hw,s32 hh,int power){ int i,f=-1; AdvOffer *o; if(!d->world) return -1;
   for(i=0;i<ADV_MAXOFFER;i++){ if(d->of[i].used&&d->of[i].id==id) break; if(!d->of[i].used&&f<0) f=i; }
@@ -108,7 +114,7 @@ static u8 world_before(Adv *d,u8 b){ NES *g=&d->n; int i; for(i=0;i<64;i++) d->g
   if(d->give){ int k=d->give-1; if(R(0x5E3)==k){ d->give=0; d->give_wait=0; }
     else if(d->give_wait) d->give_wait--; }
   return b; }
-static void world_after(Adv *d){ NES *g=&d->n; int i,full=R(0x5E0)==1;
+static void world_after(Adv *d){ NES *g=&d->n; int i,full; door_step(d); full=R(0x5E0)==1;
   if(d->ev&ADV_E_SHOT) for(i=6;i<9;i++) if(!(W(0x6128+i)&0x80)&&W(0x6200+i)<4&&W(0x61CA+i)>=ADV_STAR&&d->last_mouth){ d->ev|=ADV_E_STAR; d->spat=10; } if(d->spat) d->spat--;
   if(full&&!d->last_mouth) d->ev|=ADV_E_INHALE; if(d->last_mouth&&!full) d->gone=6; if(d->gone&&!--d->gone&&!d->spat) d->ev|=ADV_E_SWALLOWED; d->last_mouth=(u8)full;
   { int now=0,thrown=0; for(i=6;i<9;i++) if(!(W(0x6128+i)&0x80)){ if(W(0x6200+i)==11) now=1; if(W(0x6200+i)==9) thrown=1; } if(now&&!d->holds) d->ev|=ADV_E_INHALE; if(d->holds&&!now) d->ev|=thrown?ADV_E_STAR:ADV_E_SWALLOWED; d->holds=now; }      /* thrown, or slammed down with him */

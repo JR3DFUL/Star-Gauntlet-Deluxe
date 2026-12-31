@@ -125,9 +125,14 @@ static int make(Ctx *c, Pic *p, Obj *o) {
 #endif
     char file[96], name[32]; int own = o == whispy; cp(p->pre, own ? "SA_" : tail(o->model_path), 32); if (!own) cat(p->pre, p->pre, "_", 32);
     int star_item = has(o->type, "Scn.Step.Item.") || has(o->type, "Kibidango"); int dee = 0; const char *fm = 0, *fa = 0, *fn = 0; for (int k = 0; k < NCAST; k++) { if (s_eq(o->type, cast[k].type)) dee = 1, fm = cast[k].model, fa = cast[k].motion, fn = cast[k].pool; else if (cast[k].gear && has(o->type, cast[k].gear)) dee = 1, fm = cast[k].gear_model, fa = cast[k].gear_motion, fn = cast[k].gear_pool; }
-    /* what comes from Yggy's fight, by type */
-    static const struct { const char *type, *m, *a, *n; } FOLK[] = {{"Chara.GearModel", "Step/Chara/StarStickGear/Model", "Step/Chara/StarStickGear/Motion", "StaffFolk"}, {"Como.Como", "Step/Chara/StarComo/Model", "Step/Chara/StarComo/Motion", "ComoFolk"}, {"Como.Thread", "Step/Chara/StarComoThread/Model", "Step/Chara/StarComo/Motion", "ThreadFolk"}, {"StickEnemy", "Step/Chara/StarStick/Model", "Step/Chara/StarStick/Motion", "StickFolk"}};
-    for (int k = 0; k < 4 && !dee; k++) if (has(o->type, FOLK[k].type)) dee = 1, fm = FOLK[k].m, fa = FOLK[k].a, fn = FOLK[k].n;
+    /* the enemies Whispy and Yggy drop and what they hold, by type */
+    static const struct { const char *type, *m, *a, *n; } FOLK[] = {
+#ifndef YGGY
+        {"Chara.GearModel", "Step/Chara/StarSword/Model", "Step/Chara/StarSword/Motion", "SwordFolk"}, {"Burningleo.Burningleo", "Step/Chara/StarBurningleo/Model", "Step/Chara/StarBurningleo/Motion", "LeoFolk"},
+        {"Bladeknight.Bladeknight", "Step/Chara/StarBladeknight/Model", "Step/Chara/StarBladeknight/Motion", "KnightFolk"}, {"Chilly.Chilly", "Step/Chara/StarChilly/Model", "Step/Chara/StarChilly/Motion", "ChillyFolk"},
+#endif
+        {"Chara.GearModel", "Step/Chara/StarStickGear/Model", "Step/Chara/StarStickGear/Motion", "StaffFolk"}, {"Como.Como", "Step/Chara/StarComo/Model", "Step/Chara/StarComo/Motion", "ComoFolk"}, {"Como.Thread", "Step/Chara/StarComoThread/Model", "Step/Chara/StarComo/Motion", "ThreadFolk"}, {"StickEnemy", "Step/Chara/StarStick/Model", "Step/Chara/StarStick/Motion", "StickFolk"}};
+    for (int k = 0; k < (int)(sizeof FOLK / sizeof *FOLK) && !dee; k++) if (has(o->type, FOLK[k].type)) dee = 1, fm = FOLK[k].m, fa = FOLK[k].a, fn = FOLK[k].n;
     if (!dee && has(o->type, "Waddledee")) dee = 1, fm = cast[0].model, fa = cast[0].motion, fn = cast[0].pool; if (!dee && has(o->type, "Gordo")) dee = 1, fm = "Step/Chara/StarGordo/Model", fa = "Step/Chara/StarGordo/Motion", fn = "GordoFolk"; if (dee) cp(p->pre, "SA_", 32); if (own || dee) { cp(file, dee ? fm : "Step/Chara/WhispyWoods/Model", 96); cp(name, "TopL", 32); } else { cp(file, star_item ? "Step/Chara/StarItems/Model" : "Step/Weapon/Whispy/Breath/Model", 96); cp(name, tail(o->model_path), 32); if (has(o->entry, "Vine")) cat(name, name, "Vine", 32); }
     for (int i = 0; i < nspare; i++) if (!spare[i].busy && s_eq(spare[i].name, dee ? fn : name)) { spare[i].busy = 1; p->loc = spare[i].loc; p->model = spare[i].model; p->anim = spare[i].anim; goto got; }
     if (nspare >= NSPARE) return 0; if (o->hero) o->anim_mem = 0; u64 f = file_of(c, the_boss, file); if (!f) { api->log("star: file not loaded: %s\n", file); return 0; }
@@ -640,6 +645,9 @@ static void ahead(Ctx *c) {
     static const char *const f[] = {"Step/Effect/EffectPrimitives/Leaf", "Step/Effect/EffectPrimitives/Common_StonePiece01", "Step/Weapon/StarGlow/Model", "Step/Weapon/Zankibble/Cutter", "Step/Weapon/Whispy/Breath/Model", "Step/Weapon/Whispy/Breath/Motion",
         "Step/Chara/StarGordo/Model", "Step/Chara/StarGordo/Motion", "Step/Chara/StarParasol/Model", "Step/Chara/StarParasol/Motion", "Step/Chara/StarItems/Model"};
     for (int i = 0; i < 11; i++) if ((i < 8 || (i < 10 ? friend_want : story_want))) { if (!file_of(c, the_boss, f[i])) api->log("star: not read ahead: %s\n", f[i]); }
+#if !defined(SA_BOSS) && !defined(YGGY)
+    static const char *const folk[] = {"StarBurningleo", "StarBladeknight", "StarChilly", "StarSword"}; for (int i = 0; i < 8; i++) { char p[64]; cat(p, "Step/Chara/", folk[i / 2], 64); cat(p, p, i % 2 ? "/Motion" : "/Model", 64); if (!file_of(c, the_boss, p)) api->log("star: not read ahead: %s\n", p); }
+#endif
     Sleep(540); }
 /* and one model a frame, put aside for whoever needs it first */
 static Pic warm_pic, warm_of[12]; static int nwarm; static void warm(Ctx *c) {

@@ -25,12 +25,15 @@ static void carried_ground(Ctx *c) {
 /* the stick enemy (his ability kind 13) carries Staff, which Deluxe does not have; the nearest it has is Spear, 16 */
 #define SPEAR 16
 #define WHIP 4      /* the spider (kind 15) carries Spider, which Deluxe does not have either: Whip also catches from afar and throws */
+#if !defined(SA_BOSS) && !defined(YGGY)
+#define BOSS_FOLK {{"Burningleo.Burningleo", 5}, {"Bladeknight.Bladeknight", 1}, {"Chilly.Chilly", 18}, {0, 0}}      /* the enemies he drops: their ability kinds 23, 17 and 3 are Fire, Sword and Ice in Deluxe too */
+#endif
 #ifdef BOSS_FOLK
 static const struct { const char *type; int ability; } boss_folk[] = BOSS_FOLK; static int folk_(Obj *o) { for (int i = 0; boss_folk[i].type; i++) if (has(o->type, boss_folk[i].type)) return boss_folk[i].ability; return 0; }
 #else
 #define folk_(o) 0
 #endif
-static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : folk_(o) ? folk_(o) : FIRE; if (kind == FIRE && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
+static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : folk_(o) ? folk_(o) : FIRE; if (kind == FIRE && !folk_(o) && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
     int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == kind) return 0; return kind; }
 static int ability_of(Obj *o) { u64 h = hero_(); return ability_in(o, h ? peek(h + 528) : 0); }      /* one is enough: the game mixes at random for three */
 static ImportFn orig_swallow; static u64 bot_mouth;
@@ -49,8 +52,13 @@ static const signed char his_bone[14] = {0, 2, 3, 33, 4, 5, 6, 16, 27, 28, 26, 2
 #else
 static const signed char his_bone[14] = {0, 2, 3, 29, 4, 5, 6, 16, 25, 26, 24, 21, 22, 20};
 #endif
+#ifndef SA_BOSS
+static int leo_node(Obj *o, const char *name, V3 *out);      /* gear.c */
+#else
+#define leo_node(o, n, p) 0
+#endif
 static void real_node(Obj *o, int index, const char *name, V3 *out) {
-    if (friend_node(o, name, out) || gear_node(o, name, out)) return;
+    if (friend_node(o, name, out) || gear_node(o, name, out) || leo_node(o, name, out)) return;
     /* the dark heart: the script's first node is AnimL (Chara.DemoDarkStar.DemoDarkStar.NodeKind; the third bone of the model), which its animations move; the scene goes on when that is 15 beside the place it started from (AnimScriptEscape) */
     if (index == 0 && has(o->type, "DemoDarkStar")) { for (int i = 0; i < 96; i++) if (pic[i].id == o->id && pic[i].model && !pic[i].bad) { u64 mt = peek(peek(pic[i].model + 48 + 248) + 32), got = 0; V3 p[3]; if (!mt) return;
         for (int k = 0; k < 3; k++) if (!ReadProcessMemory((void *)-1, (void *)(mt + 64 * k + 48), &p[k], 12, &got) || got != 12) return;

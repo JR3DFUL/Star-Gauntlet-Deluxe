@@ -3,7 +3,15 @@ static Pic staffpic[12]; static u32 gbone[12];
 static Pic *gear_pic(Obj *by, int no) { Gear *g = gear_nth(by, no); return g ? &staffpic[g - gears] : 0; }
 static int gear_node(Obj *o, const char *name, V3 *out) { Gear *g = gear_is(o); if (!g) return 0; *out = g->by->pos; f32 m[16]; Pic *p = &staffpic[g - gears];
     if (p->id == o->id && s_eq(name, "EdgeL") && bone_at(p, 5, m)) *out = (V3){m[12] + OX, m[13] + OY, m[14]}; return 1; }      /* its bones: TopL AllL Stick1J Spear2BackJ Stick2FrontJ EdgeL HitPositionL StickM */
+#ifndef SA_BOSS
+/* Burning Leo spits from his mouth: where that bone of his picture is now */
+static u32 leo_mouth = ~0u; static int leo_node(Obj *o, const char *name, V3 *out) { if (!has(o->type, "Burningleo.Burningleo") || !s_eq(name, "MouthL")) return 0; f32 m[16]; int k = (int)(o - pool_o); if (leo_mouth != ~0u && k >= 0 && k < 96 && pic[k].id == o->id && !pic[k].bad && bone_at(&pic[k], (int)leo_mouth, m)) *out = (V3){m[12] + OX, m[13] + OY, m[14]}; return 1; }
+static void leo_look(Ctx *c) { if (leo_mouth != ~0u) return; for (int k = 0; k < 96; k++) if (pool_o[k].live && pic[k].id == pool_o[k].id && !pic[k].bad && has(pool_o[k].type, "Burningleo.Burningleo")) { u64 ref[2] = {0}; if (fx_node(c, &pool_o[k], "MouthL", ref) == 1) leo_mouth = (u32)ref[1], api->log("star: %d his mouth is bone %d\n", frames_, leo_mouth); return; } }
+#else
+#define leo_look(c)
+#endif
 static void gear_draw(Ctx *c) {
+    leo_look(c);
     for (int i = 0; i < 12; i++) { Gear *g = &gears[i]; Obj *o = &g->o; Pic *p = &staffpic[i]; int on = gear_on(g); if (p->id && (!on || p->id != o->id)) drop(p); if (!on) continue; int k = (int)(g->by - pool_o); if (k < 0 || k > 95 || pic[k].id != g->by->id || pic[k].bad) continue;
         if (!p->id) { u64 ref[2] = {0}; int f = fx_node(c, g->by, g->hand, ref); gbone[i] = (u32)ref[1]; p->id = o->id; p->bad = !make(c, p, o); static int n; if (n++ < 12) api->log("star: %d %s holds a %s on bone %s (%d, %s)%s\n", frames_, g->by->type + 15, tail(o->model_path), g->hand, gbone[i], f == 1 ? "found" : "NOT FOUND", p->bad ? ", NO PICTURE" : ""); }
         if (p->bad) continue; f32 m[16]; if (bone_at(&pic[k], (int)gbone[i], m)) {

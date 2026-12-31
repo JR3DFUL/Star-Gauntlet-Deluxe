@@ -46,7 +46,7 @@ static void give_work(Dl1 *d,GB *g){ u8 r[8]; int i,s; for(i=0;i<8;i++) r[i]=g->
   for(i=0;i<8;i++) g->r[i]=r[i]; }
 
 static const u16 kWatch[]={0x2CD4,0x2F15,0x1D3F,0x1E96,0x1EB4,0x23AF,0x4423,0x4585,0x435A,0x432C,0x4336,0x43BF,0x0483,0x0510,0x0599,0x0648,
-  /* world */ 0x01F2,0x4000,0x417C,0x09DE,0x0DD1,0x0ECE,0x0EE0,0x2E20,0x47E4,0x025C};
+  /* world */ 0x01F2,0x4000,0x417C,0x09DE,0x0DD1,0x0ECE,0x0EE0,0x2E20,0x47E4,0x025C,0x0566,0x0618};
 static int kind_of(const Dl1 *d,const Dl1Latch *l,int s);
 static int boot(Dl1 *d,const u8 *rom,u32 size,int extra);
 #include "dl1_world.c"
@@ -122,7 +122,7 @@ static int whispy(Dl1 *d,const u8 *rom,u32 size,int extra){
 }
 int dl1_retry(Dl1 *d){
   int i; if(!d->ok) return 0; dl_copy(&d->gb,&d->ready,sizeof(GB));
-  d->fight=d->world?DL1_F_RUN:DL1_F_INTRO; d->over=0; d->drop=0; d->stand=1; d->hurt=0; dl_zero(d->of,sizeof d->of); d->dance=0; d->fresh=1; d->cur=d->cur0; d->moved=0; d->hits=0; d->give=d->item=0; d->last_power=-1; d->last_blast[0]=d->last_blast[1]=d->last_shout=0; d->ev=0; d->nsfx=d->nmusic=0; for(i=0;i<16;i++){ d->take[i]=0; d->newobj[i]=0; d->rec[i]=d->rec0[i]; d->serial[i]++; }
+  d->leave=0; d->fight=d->world?DL1_F_RUN:DL1_F_INTRO; d->over=0; d->drop=0; d->stand=1; d->hurt=0; dl_zero(d->of,sizeof d->of); d->dance=0; d->fresh=1; d->cur=d->cur0; d->moved=0; d->hits=0; d->give=d->item=0; d->last_power=-1; d->last_blast[0]=d->last_blast[1]=d->last_shout=0; d->ev=0; d->nsfx=d->nmusic=0; for(i=0;i<16;i++){ d->take[i]=0; d->newobj[i]=0; d->rec[i]=d->rec0[i]; d->serial[i]++; }
   d->last_health=6; d->last_boss=0; d->bar_max=d->bar_last=d->bar_still=d->won_for=d->hit_at=0; return 1;
 }
 int dl1_audio(Dl1 *d,s16 *out,int max){ return gb_audio(&d->gb,out,max); }

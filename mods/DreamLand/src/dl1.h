@@ -147,7 +147,7 @@ typedef struct Dl1 {
   int nsfx, nmusic; u8 sfx[4], music[4]; u8 last_health, last_boss, last_ground, last_mouth, last_inh;
   u8 cell[DL1_ROOM_CH][DL1_ROOM_CW]; Dl1View *v;
   int outside; s32 ox, oy; int hits, hit_at; u8 take[16];
-  int world; s32 orgx, orgy; Dl1Solid solid; void *suser; int drop, stand, put, idle; s32 dropy, lastx; int hurt, hurt_right; Dl1GCache gc[64]; Dl1Offer of[DL1_MAXOFFER];
+  int leave /* the door action of the original runs, since so many steps */; int world; s32 orgx, orgy; Dl1Solid solid; void *suser; int drop, stand, put, idle; s32 dropy, lastx; int hurt, hurt_right; Dl1GCache gc[64]; Dl1Offer of[DL1_MAXOFFER];
   int give /* power + 1 asked for */, give_wait, item /* slot of the item on its way to him */, last_power; u8 last_blast[2], last_shout;
 } Dl1;
 
@@ -206,6 +206,7 @@ int  dl1_take(Dl1 *d, int slot, int how);
    (so 1/3 steps are walked, 1/2 steps (8) are walls); his speed on slopes is that of flat ground; standing on a slope he does not slide. On full blocks nothing of this acts. */
 int  dl1_start_world(Dl1 *d, const u8 *rom, u32 size);               /* about 0.1 s; 0 = not the known ROM */
 void dl1_world(Dl1 *d, Dl1Solid f, void *user);
+int dl1_world_door(Dl1 *d);                                             /* he goes through a door: the original's own door action, up to where he only goes in: puffed up he breathes out, with a full mouth he spits it out; then he stands. Whatever else he does ends too, as there. 0 = not now (no health). As long as d->leave is not 0 it runs (no buttons); a dl1_world_put before that brings it to its end first */
 void dl1_world_shift(Dl1 *d, s32 x, s32 y);                          /* pixels, y down: he is somewhere else and goes on with what he does */
 void dl1_world_put(Dl1 *d, s32 x, s32 y);                            /* x = his middle, y = his feet, world 1/256 pixel. Speeds 0; he keeps a full mouth and his health, unless he is dead: then everything starts anew */
 /* damage through the original's own hurt routine in the next dl1_step: knock back, 90 frames invulnerable. from_right: the blow came from his right. Returns 0 while he cannot be hurt. */

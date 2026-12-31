@@ -91,6 +91,8 @@ static int world_pc(Dl1 *d,GB *g,u16 pc){
   case 0x0ECE: d->stand=1; return 0;                                                  /* its down move ends on the ground / in the air */
   case 0x0EE0: d->stand=0; return 0;
   case 0x0DD1: d->drop=1; d->stand=0; d->dropy=KFEET; return 0;                                   /* he drops through a platform */
+  case 0x0566: if(d->leave){ W(0xD082)=W(0xD083)=0; HR(0xFF8C)=HR(0xFF93)=0; HR(0xFF8D)=0x40; HR(0xFF92)&=0x20; g->pc=0x05E0; } return 1;      /* the door action: from here on the original loads the new room; what it does with him there (0584, 05CE, 05E0 ..) it does here too, without the room */
+  case 0x0618: if(d->leave){ int i; for(i=0;i<DL1_MAXOFFER;i++){ if(d->of[i].slot) W(0xD160+d->of[i].slot)=0; dl_zero(&d->of[i],sizeof(Dl1Offer)); } HR(0xFF94)&=(u8)~0x88;      /* what was on its way into his mouth stays behind */ d->stand=d->put=1; d->leave=0; g->pc=0x0201; } return 1;
   case 0x0483: g->r[7]=0xFF; g->pc=0x050F; return 1;                                  /* no doors */
   case 0x2E20: { int s=g->r[1]; s32 x,y; if(W(0xD1A0+s)&1) return 1; x=(s32)(s16)(W(0xD0A1+3*s)|W(0xD0A2+3*s)<<8)-8+d->orgx; y=(s32)(s16)(W(0xD0D1+3*s)|W(0xD0D2+3*s)<<8)-(s>=13?16:8)+d->orgy;
       g->r[7]=(u8)ground_at(d,x,y); g->pc=0x2E29; return 1; }                         /* the ground test of shots and other objects, at the exact pixel */
@@ -101,13 +103,17 @@ static int world_pc(Dl1 *d,GB *g,u16 pc){
   return 0;
 }
 /* on to the point behind the wait for VBlank in the original's loop (01F7): the last picture is out, the next one not yet drawn */
+static void world_before(Dl1 *d);
 static int loop_head(GB *g){ u64 end=g->cycles+300000; while(g->pc!=0x0201){ if(g->cycles>=end) return 0; gb_step(g); } return 1; }
 static void start_floor(void *u,s32 x,s32 y,Dl1Ground *q){ if(y>=0){ q->solid=1; q->top_l=q->top_r=16; } }
 void dl1_world(Dl1 *d,Dl1Solid f,void *user){ d->solid=f; d->suser=user; }
 /* he is moved by x to the right, y down (pixels), and keeps what he does. Far: the whole room has moved, and everything of his goes along */
 void dl1_world_shift(Dl1 *d,s32 x,s32 y){ GB *g=&d->gb; int r=(int)(x&15); if(!d->world||d->fight!=DL1_F_RUN) return; if(x>23||x<-23) d->orgx+=x-r; else r=(int)x;
   if(y>23||y<-23) d->orgy+=y; else shift(d,g,0,(int)y,0); if(r){ shift(d,g,r,0,0); shift(d,g,-r,0,1); } }
+/* 0:0510 after its sound: FF8E bit 7 (flying) or 3 (mouth full) -> 385B / 380A and up to 19 rounds of its own small loop, in which he hangs where he is */
+int dl1_world_door(Dl1 *d){ GB *g=&d->gb; if(!d->world||d->fight!=DL1_F_RUN||!W(0xD086)) return 0; if(d->leave) return 1; if(!loop_head(g)) return 0; d->leave=1; g->pc=0x0515; return 1; }
 void dl1_world_put(Dl1 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) return;
+  for(i=0;i<90&&d->leave;i++){ world_before(d); gb_frame(g,0); }
   if(d->over||d->fight!=DL1_F_RUN) dl1_retry(d); else loop_head(g);
   for(i=0;i<DL1_MAXOFFER;i++){ if(d->of[i].slot) W(0xD160+d->of[i].slot)=0; dl_zero(&d->of[i],sizeof(Dl1Offer)); }
   for(i=1;i<16;i++) W(0xD160+i)=0; HR(0xFF94)&=(u8)~0x88; if(HR(0xFF8E)&0x10) HR(0xFF8E)&=(u8)~0x14; W(0xD3F6)=W(0xD3F7)=0;

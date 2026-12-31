@@ -97,7 +97,7 @@ typedef struct Adv {
   u8 watch[0x2000]; int ok, boss, extra, lead, left, held, blind /* 1: adv_step gives no picture, only the fight's numbers and events (four times as fast) */, fight, over, main, slot, won_for, max, still, last, room;
   AdvLatch page[2], shown, work; AdvLatch ready_page[2]; /* as they were at the start of the fight */ u8 s68, s69; u16 serial[ADV_SLOTS]; u8 fresh; u8 known[ADV_SLOTS]; u16 knownser[ADV_SLOTS];
   u32 frame, ev; int nsfx, nmusic; u8 sfx[4], music[4]; int last_ability; u32 bghash; s32 lkx, lky;
-  int outside, oleft; s32 ox, oy; int hits[ADV_SLOTS]; u8 hitage[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
+  int leave /* the door action of the original runs, since so many steps */; int outside, oleft; s32 ox, oy; int hits[ADV_SLOTS]; u8 hitage[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
   int world; s32 orgx, orgy, gorgx, gorgy /* the same for the ground: only another one while he rides */; int riding; AdvSolid solid; void *suser; int probe, pdx, pdy; s32 px, py; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru, holds /* Back Drop, Throw: he has it in his arms */; u8 last_mouth, burst[ADV_SLOTS]; AdvGCache gc[64]; AdvOffer of[ADV_MAXOFFER];
 } Adv;
 
@@ -130,9 +130,10 @@ int  adv_start_world(Adv *d, const u8 *ines, u32 size);
 void adv_world(Adv *d, AdvSolid f, void *user);
 void adv_world_put(Adv *d, s32 x, s32 y);                            /* x = his middle, y = his feet. Speeds 0; he keeps mouth, ability and health, unless he is dead: then everything starts anew */
 void adv_world_ride(Adv *d, s32 x, s32 y);                           /* every step while Deluxe carries him on something: his feet are there, he stands. adv_world_put ends it */
+int adv_world_door(Adv *d);                                             /* he goes through a door: the original's own door action, up to where he only goes in: puffed up he breathes out, with a full mouth he spits it out; then he stands. Whatever else he does ends too, as there. 0 = not now (no health). As long as d->leave is not 0 it runs (no buttons); a adv_world_put before that brings it to its end first */
 void adv_world_shift(Adv *d, s32 x, s32 y);                          /* moves him by whole pixels and leaves everything else as it is: something that is not in the ground (the edge of the picture) holds him back */
 int  adv_world_hurt(Adv *d, int points, int from_right);             /* points: 48 = all, 8 = one bar, through the original's own routine, in the next step. 0 while he cannot be hurt */
-void adv_world_health(Adv *d, int points);                           /* 1..48 */
+void adv_world_health(Adv *d, int points);                           /* 0..48; 0 = he dies */
 int  adv_give(Adv *d, int power);                                    /* he gets this ability (0..24) by swallowing it */
 /* a thing he may inhale, every frame anew: its middle, its half size, what it gives (-1 nothing). Returns 0 = free, 1 = on its way into his mouth, 2 = in it, -1 = no place */
 int  adv_world_offer(Adv *d, int id, s32 x, s32 y, s32 hw, s32 hh, int power);

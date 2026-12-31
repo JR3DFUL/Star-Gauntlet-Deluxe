@@ -29,7 +29,7 @@ SCRIPTS = ('App', 'Default', 'Step')
 MADE = ('hero_auto.h', 'aura_curve.h', 'blur_curve.h', 'fruit_curve.h', 'fx_anim.h', 'fx_table.h', 'fx_table_yggy.h', 'fx_rows_ability.h')     # never in the repo
 # the animations whose lengths the scripts ask for, in every fight (path under gfx, name of a material animation or none)
 ANIMS = ['Step/Enemy/Whispywoods/' + n for n in ('Motion', 'Weapon/AirBall', 'Weapon/Apple', 'Weapon/BurstFruit', 'Weapon/BurstFruitBig', 'Weapon/Cherry', 'Weapon/CherryGold', 'Weapon/DarkAirBall', 'Weapon/DarkStar', 'Weapon/Tear')] + \
-        ['Common/Hero/' + n for n in ('Waddledee/Motion', 'Waddledee/Parasol', 'Knucklejoe/Motion', 'Kirby/Normal/Motion', 'Kirby/Parasol/Parasol')]
+        ['Common/Hero/' + n for n in ('Waddledee/Motion', 'Waddledee/Parasol', 'Knucklejoe/Motion', 'Kirby/Normal/Motion', 'Kirby/Parasol/Parasol', 'BurningLeo/Motion', 'Bladeknight/Motion', 'Chilly/Motion')]
 ANIMS_MAT = [('Step/Enemy/Whispywoods/Motion', 'DarkAuraDisappear'), ('Common/Hero/Knucklejoe/Motion', 'FaceSubWink_tp'), ('Common/Hero/Waddledee/Motion', 'FaceSubWink_tp')]
 
 
@@ -181,15 +181,15 @@ class Maker:
             surface(n)
         self.tool('port_items.py', S, D, o, boss=b)
         self.tool('port_joe.py', S, D, o, boss=b)
-        for n in ('port_hero.py', 'port_fxmodels.py', 'port_stage.py') + (('port_como.py', 'port_stick.py', 'port_gordo.py') if b == 'yggy' else ()):
+        for n in ('port_hero.py', 'port_fxmodels.py', 'port_stage.py') + (('port_como.py', 'port_stick.py', 'port_gordo.py') if b == 'yggy' else ('port_folk.py',)):
             surface(n)
         self.tool('port_brain.py', D, o, boss=b)
         self.tool('port_room_sa.py', S, D, o, boss=b)
         self.tool('port_polyfx.py', S, D, o, boss=b)
-        shadows = ['WhispyWoods', 'StarWaddledee', 'StarParasol'] + (['StarComo', 'StarComoThread', 'StarStick', 'StarStickGear', 'StarGordo'] if b == 'yggy' else [])
+        shadows = ['WhispyWoods', 'StarWaddledee', 'StarParasol'] + (['StarComo', 'StarComoThread', 'StarStick', 'StarStickGear', 'StarGordo'] if b == 'yggy' else ['StarBurningleo', 'StarBladeknight', 'StarChilly', 'StarSword'])
         for m in [os.path.join(C, n) for n in shadows] + [o + r'\gfx\Step\Weapon\Whispy\Breath']:
             self.tool('port_casts.py', m + r'\Model.bfres.cmp', boss=b)
-        for n in ('Waddledee', 'Knucklejoe'):
+        for n in ('Waddledee', 'Knucklejoe') + (('Burningleo', 'Chilly') if b == 'whispy' else ()):
             self.tool('port_faces.py', S, C + r'\Star%s\Motion.bfres.cmp' % n, n, 'EyeC', boss=b)
         self.finish_room(b, o)
         self.tool('port_grading.py', S, D, o, boss=b)
@@ -353,6 +353,9 @@ def build(c, sa, work, src, bosses=BOSSES, say=print):
         made[b], missing = m.folder(b, m.fight(b))
         if missing:
             say('  %s: no sound for the numbers %s' % (b, missing))
+        # whatever the scripts of this fight can make has to have its picture in the finished folder: else the setup stops here with the names
+        for line in m.tool('check_made.py', b, made[b], m.S, m.code, boss=b).splitlines()[1:]:
+            say(line)
     return made
 
 

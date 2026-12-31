@@ -95,7 +95,14 @@ static void set16(GB *g,u16 a,int v){ if(a<0xC000){ S(a)=(u8)v; S(a+1)=(u8)(v>>8
 /* he is moved by x to the right, y down (pixels), and keeps what he does. Far: the whole room has moved, and everything of his goes along */
 void dl2_world_shift(Dl2 *d,s32 x,s32 y){ GB *g=&d->gb; if(!d->world||d->fight!=DL2_F_RUN) return; if(x>23||x<-23){ d->orgx+=x&~15; x&=15; } if(y>23||y<-23){ d->orgy+=y&~15; y&=15; }
   set16(g,0xA004,(S(0xA004)|S(0xA005)<<8)+(int)x); set16(g,0xA007,(S(0xA007)|S(0xA008)<<8)+(int)y); }
+/* one of his scripts, by the original's own call */
+static void his_script(Dl2 *d,int bank,u16 a){ GB *g=&d->gb; u8 r[8]; int k; for(k=0;k<8;k++) r[k]=g->r[k]; g->r[4]=0xA0; g->r[3]=(u8)bank; g->r[0]=(u8)(a>>8); g->r[1]=(u8)a; call(g,HR(0xFFA4),0x0849); for(k=0;k<8;k++) g->r[k]=r[k]; }
+/* his door script 8:6282: 6345 lets the air out, 6318 spits; at 629A he goes in: there it ends, and he goes on as at the start of a new room (1:4047: by his form A051 to the script in which it stands) */
+static void door_step(Dl2 *d){ GB *g=&d->gb; int p; if(!d->leave) return; p=S(0xA01A)<<8|S(0xA01B); if(((S(0xA019)&0x1F)==8&&p>=0x629A&&p<0x62DB)||++d->leave>90){ his_script(d,1,0x4047); d->leave=0; } }
+int dl2_world_door(Dl2 *d){ GB *g=&d->gb; if(!d->world||d->fight!=DL2_F_RUN||!S(0xA04C)) return 0; if(d->leave) return 1; d->leave=1; his_script(d,8,0x6282); return 1; }
+static void world_before(Dl2 *d);
 void dl2_world_put(Dl2 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) return;
+  while(d->leave&&d->fight==DL2_F_RUN){ world_before(d); gb_frame(g,0); door_step(d); } d->leave=0;
   if(d->over||d->fight!=DL2_F_RUN) dl2_retry(d);
   for(i=0;i<DL2_MAXOFFER;i++){ offer_free(g,&d->of[i]); dl_zero(&d->of[i],sizeof(Dl2Offer)); }
   x>>=8; y=(y>>8)-7; set16(g,0xA004,RM+(int)(x&15)); set16(g,0xA007,RM+(int)(y&15));      /* the blocks' edges stay where they are: the original asks his own numbers on which half of a block he stands */
@@ -117,7 +124,7 @@ int dl2_world_shots(const Dl2 *d,Dl2Hazard *h,int max){ const Dl2Latch *l=&d->sh
   return k; }
 /* each dl2_step: before and after the frame */
 static void world_before(Dl2 *d){ int i; for(i=0;i<64;i++) d->gc[i].ok=0; }
-static void world_after(Dl2 *d){ GB *g=&d->gb; int i,full=S(0xA051)==1||(S(0xA051)==3&&S(0xA05B)==0xFF);
+static void world_after(Dl2 *d){ GB *g=&d->gb; int i,full; door_step(d); full=S(0xA051)==1||(S(0xA051)==3&&S(0xA05B)==0xFF);
   for(i=5;i<8;i++) if(d->newobj[i+11]&&(S(((0xA0+i)<<8)+0x5A)-1u<2||S(((0xA0+i)<<8)+0x5A)==6)){ d->ev|=DL2_E_STAR; d->spat=10; } if(d->spat) d->spat--;
   if(full&&!d->last_mouth) d->ev|=DL2_E_INHALE; if(d->last_mouth&&!full) d->gone=8; if(d->gone&&!--d->gone&&!d->spat) d->ev|=DL2_E_SWALLOWED; d->last_mouth=(u8)full; if(d->thru&&(!--d->thru||(s16)(S(0xA007)|S(0xA008)<<8)>d->thruy+17||(d->thru<34&&S(0xA04D)))) d->thru=0;      /* his mouth is empty and no star has come out: swallowed */
   for(i=0;i<DL2_MAXOFFER;i++){ Dl2Offer *o=&d->of[i]; u16 p=(u16)(o->page<<8); if(!o->used) continue;

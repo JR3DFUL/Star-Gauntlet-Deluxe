@@ -6,7 +6,7 @@ H = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [H, os.path.dirna
 import fres, anim_fx
 from bosses import BOSS
 def main(boss, S, D, rec, old, out, table, anims):
-    b = BOSS[boss]; rows = [eval('(' + l.strip()[1:-2] + ')') for l in open(old, encoding='utf8') if l.strip().startswith('{') and 'StarAllies/Whispy' not in l]; rows = [r for r in rows if len(r) == 4]; have = {r[0] for r in rows}
+    b = BOSS[boss]; rows = [eval('(' + l.strip()[1:-2] + ')') for l in open(old, encoding='utf8') if l.strip().startswith('{') and not any('StarAllies/' + n in l for n in ('Whispy', 'Burningleo', 'Bladeknight', 'Chilly'))]; rows = [r for r in rows if len(r) == 4]; have = {r[0] for r in rows}
     R = [l.rstrip('\n').split('\t') for l in open(rec)]
     where = {}      # (his file, set) -> converted file
     for path, sets in b['fx'].items():
