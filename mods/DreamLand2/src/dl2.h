@@ -92,7 +92,7 @@ typedef struct Dl2 {
   int nsfx, nmusic; u8 sfx[8], music[4]; u8 last_health, last_boss, last_ground, last_mouth, last_state; u8 life[DL2_SLOTS]; int kills, last_power, reel, won_for, bar_max, dead_mask;
   u8 cell[DL2_ROOM_CH][DL2_ROOM_CW];
   int outside; s32 ox, oy; int hits, hit_at, hit_age, hurtt, grab; u8 take[DL2_SLOTS],eaten; u16 seed;
-  int asks /* in its last step his state came to the original's own question for a door: Up at one would take it */, whole /* the door action is shown to its end; else it stops where he goes in */; int leave /* the door action of the original runs, since so many steps */; int world; s32 orgx, orgy; Dl2Solid solid; void *suser; int drop; s32 dropy; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru /* he is dropping through a floor that carries only from above */; s32 thruy; Dl2GCache gc[64]; Dl2Offer of[DL2_MAXOFFER];
+  int asks /* in its last step his state came to the original's own question for a door: Up at one would take it */, whole /* the door action is shown to its end; else it stops where he goes in */; int leave /* the door action of the original runs, since so many steps */; int world; s32 orgx, orgy; Dl2Solid solid; void *suser; int drop; s32 dropy; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru /* he is dropping through a floor that carries only from above */; int fr_id, fr_took, mute, todo /* a routine of the original, to be called where its objects are through */; s32 fr_x, fr_y; u8 fr_page; s32 thruy; Dl2GCache gc[64]; Dl2Offer of[DL2_MAXOFFER];
 } Dl2;
 
 /* From power on into the fight by running the original: boot, title, file 1, new game (its own routines), then its own "enter the room" routine with the door record of the boss' room.
@@ -104,6 +104,10 @@ int  dl2_retry(Dl2 *d);                                              /* back to 
 /* the original's own ability or friend for its Kirby, as the game sets them when he enters a stage with one (needs its own pictures: only between fights). Call before dl2_start_boss's fight begins: see dl2_start_with */
 int  dl2_start_with(Dl2 *d, const u8 *rom, u32 size, int boss, int power, int friend_);
 int  dl2_power(const Dl2 *d);
+int  dl2_friend(const Dl2 *d);                                       /* the friend he has now, DL2_A_* */
+int  dl2_friend_health(const Dl2 *d);                                /* 0..6 */
+int  dl2_own_health(const Dl2 *d);                                   /* Kirby's own, 0..12, also while a friend is with him */
+void dl2_friend_begin(Dl2 *d, int health, int own);                  /* after dl2_start_with, before the first step: how well the friend is, and Kirby himself */
 /* an outside player in Kirby's place, see dl1.h: x,y = the middle of his feet, the picture's places 1/256 */
 void dl2_outside(Dl2 *d, int on, s32 x, s32 y);
 void dl2_place(const Dl2 *d, s32 *x, s32 *y);                         /* where the original has put its own Kirby (his feet), for the start of a fight: ask before dl2_outside */
@@ -134,5 +138,13 @@ int  dl2_world_pulls(const Dl2 *d, Dl2Pull *p, int max);
 int  dl2_world_shots(const Dl2 *d, Dl2Hazard *h, int max);
 int  dl2_world_breath(const Dl2 *d);                                 /* 1: he breathes in right now */
 int  dl2_world_guard(const Dl2 *d);                                  /* 1: a touch does nothing to him now (Burning, Stone, or he blinks), as in 0:27AD */
+/* a friend who waits in a room, by the original's own object 1E (who comes out of the bag), without the bag.
+   show: a second Dl2 (a copy of `from`, which has been started as a world) in which only he is: he stands at x, on the ground y, idles by his own program and is seen however far away the player is. Step it with dl2_step and draw only the group for which dl2_friend_group is not 0.
+   meet: before each dl2_step of the player's own Dl2, with the friend's group place: the original's own question whether he is touched (1A:453C), and its own way onto him. 1 = he has him now (once; then stop showing him) */
+int  dl2_friend_show(Dl2 *f, const Dl2 *from, int friend_, s32 x, s32 y);
+int  dl2_friend_group(const Dl2 *f, const Dl2Group *q);
+int  dl2_friend_meet(Dl2 *d, int friend_, s32 x, s32 y);
+void dl2_friend_set(Dl2 *d, int friend_, int health, int own);       /* world only: he has this friend (0 none) from another room; nothing of it is seen or heard */
+int  dl2_friend_lose(Dl2 *d, int from_right);                        /* world: the last blow for the friend, in the next step and whatever protects them: he runs away by the original's own rule. 0 = there is none, or his way onto him is not over */
 int  dl2_give(Dl2 *d, int power);                                    /* he gets this ability in the original's own way (swallows it) as soon as he stands on the ground with an empty mouth. 1 = will be done */
 #endif

@@ -71,3 +71,24 @@ Deluxe's own Kirby goes along unseen: his sound sources are at hero+656 (8 .. 13
 ## Weak blows in Deluxe
 A row of Deluxe's table of attacks is 56 bytes; the points are the u16 at +4, byte 9 is the class of the blow. A boss drops every blow of class 1 as long as he has health (afa2b0); everybody else takes it. Kinds 5 (10 points) and 15 (16 points) are of class 1, so blows of 1 to 3 points of the original never hurt a boss. Now kinds 193 (12 points) and 6 (16 points), both of class 2.
 Class 1 is kept for what the original's bosses do not feel either: a shot of kind 0 (0:2730, flag bit 5 of the thing) and a blow of kind 2 (0:26A9, flag bit 2). Flags 2D and 3F are all a boss ever has.
+
+## Rick, Kine and Coo (src/dl2_friends.h, src_mod/dl2_friend.c)
+In the original a friend sits in the bag of a beaten enemy (object 1E, roll 4/2/3 of 9 for Rick, Kine, Coo), which opens when no other enemy has health left. Here one of them waits in every rest room of a boss run, idling by his own script (1A:449C, drawn by 0DFF) on the floor at x 10.25, left of the door; the two stands of abilities are right of it. A second Dl2 runs only him.
+- Rest room: the hub sets DL1_KEEP, and the room is 27 x 15. The choice is made when a stage begins or star_leave(0) has said that a room is over; it waits up to 60 steps for the room to be known. The one he already has is never offered.
+- Taken by the original's own touch question (1A:453C, asked in 0:11D7); script 2:7340 lifts him up, 26 steps. Another friend replaces the first with full health.
+- A071/A072: friend 1..3 and his health 0..6. A blow takes half of it (rounded up) from A072, his own 12 (A04C) stay. At 0 the friend runs away (1:4157) and he goes on alone. Deluxe's display shows the friend's health while there is one. Nobody falls while a friend is with him: dead_check (e721e0).
+- From room to room: DL2_FRIEND=1..3 and DL2_FRIEND_HEALTH=<friend A-F><own A-L>. A new run clears DL2_FRIEND (hub.c, begin_run).
+- The door: with a friend Up opens it from the ground right below too (e807a0 is asked as if he stood 3 blocks higher). Jumping up works as well: 49 pixels for 48.
+- Only player one: only that one gets the original program. Gooey (the original gives him for a friend one already has) is left out.
+- Calls of the original's routines from outside must keep the registers of the main program; the long ones (2422, 3576, 357F) must run at 0:11D7, not at the border of a frame.
+- Tests: -DTEST_FRIEND (he goes to him by himself, one after the other).
+
+## How many of his shots count (dl2_hits.c)
+
+- The original (0:255B) asks for his body and then for each of his three shots, one after the other, and takes the points of every one that touches in that step. It stops early only for a thing with a script of its own for a blow (word 8 of its record); in the 15 fights no thing has one. After that the struck one reels and nothing counts.
+- So up close all three blades of Coo's Cutter count (6 points), from about 66 pixels on only one (2 points). Every other move has one hit per press (Rick's Cutter a second one on its way back, some 50 steps later).
+- In Deluxe's rooms each shot is a part of its own (three shots and his body: four parts, as many as a contact object has). `on_pair` (0x8e7bb0) adds the points of all parts that touch in one step to the strongest one, the only one Deluxe takes the damage from.
+- The struck one takes nothing more from this Kirby for `HIT_AGAIN` steps after a blow, as the reeling does in the original: Rick's Spark sends out 16 shots in 30 steps, Parasol strikes once per press. Each struck one has a time of its own, and a second player's blows count meanwhile.
+- Who it is: the number at +32 of the struck one's record, given when he is made (0x8e87c0). Not the address: a new apple of Whispy's lies in the place of the last one within 44 steps.
+- A blow that a boss does not feel (class 1) makes nobody reel for a real one.
+- Dream Land 2's own fights run the original program and need none of this.

@@ -3,6 +3,7 @@
    Deluxe's own Kirby is not seen but goes along at the same place: the camera, doors, items, touches and Deluxe's enemies keep working through him.
      - inhaling: while the original Kirby breathes in, the unseen one does too; what he catches lands in the original's mouth; when that one spits or swallows, so does he.
      - what the caught one carries gives the original the matching one of his own seven abilities when he swallows it, as in his own game; the same with abilities that Deluxe gives in another way (items, the stands of a rest room).
+     - in a rest room one of his friends waits (dl2_friend.c): Rick, Kine or Coo.
      - a blow the unseen one takes goes through the original's own hurt routine; health is Deluxe's.
    Minus switches the look, X lets go of the ability (the original's SELECT). Env: DL2_WORLD=1, DL2_ROM, DL2_LOOK, DL2_POWER (the ability he carries). Own code; nothing of either game is in this file. */
 #include "../src/dl2.h"
@@ -59,7 +60,7 @@ static int led, leaving /* he goes through a door, and the original does what it
 static int open_door(void) { u64 h = pix_hero(), a = h ? dxg_peek(h + 1120) : 0, d = h ? dxg_peek(dxg_peek(h) + 152) : 0; return a && DXAT(a, 8, u8) && d && (DXAT(d, 16, u8) & 1); }      /* a door to walk through, no challenge and no level */
 static int at_door(void) { u64 h = pix_hero(), a = h ? dxg_peek(h + 1120) : 0, d = h ? dxg_peek(dxg_peek(h) + 152) : 0; return a && ((DXAT(a, 8, u8) && d && (DXAT(d, 16, u8) & 1)) || DXAT(a, 33, u8) || DXAT(a, 64, u8) || (DXAT(a, 96, u8) && !DXAT(a, 97, u8))); }
 /* the title screen is a small room with a Kirby too: nothing is touched before a stage begins (10f0354; the title does not go through it) */
-static ImportFn orig_stage; static int begun, fresh /* a stage has begun: he starts where Deluxe puts him, however near that is to where he was */; static void stage(Ctx *c, void *u) { (void)u; begun = 1; fresh = 1; SetEnvironmentVariableA("STAR_FLOOR", 0); orig_stage(c); }
+static ImportFn orig_stage; static int wait_due /* a room has begun: whose turn is it to wait there */; static int begun, fresh /* a stage has begun: he starts where Deluxe puts him, however near that is to where he was */; static void stage(Ctx *c, void *u) { (void)u; begun = 1; fresh = 1; wait_due = 1; SetEnvironmentVariableA("STAR_FLOOR", 0); orig_stage(c); }
 /* What Up means where he stands. Before each step the game looks what is there (e807a0, player +1120): a door +8 (open: component +152 -> +16), one of a challenge +33, of a level +64, of a side room +96 (not +97); while its Kirby stands, also
    Magolor +8 and the mask clerk +9 (player +1136, the signs above them). These are its own answers, no places of ours. Then Up is Deluxe's alone; otherwise it is the original's alone */
 static int up_taken(void) { u64 h = pix_hero(), a = h ? dxg_peek(h + 1120) : 0, b = h ? dxg_peek(h + 1136) : 0, d = h ? dxg_peek(dxg_peek(h) + 152) : 0; return (a && ((DXAT(a, 8, u8) && d && (DXAT(d, 16, u8) & 1)) || DXAT(a, 33, u8) || DXAT(a, 64, u8) || (DXAT(a, 96, u8) && !DXAT(a, 97, u8)))) || (b && (DXAT(b, 8, u8) || DXAT(b, 9, u8))); }
@@ -73,11 +74,13 @@ static void no_ability(u64 m); static u64 his_powers;      /* the unseen Kirby's
 #endif
 /* what the last step has left to be drawn: 0 nothing new, 1 him, 2 only that nothing of him is there. The picture comes once, however many steps the game has made since the last one */
 static int draw_due; static u64 draw_hero; static PixV3 draw_at; static void walk(Ctx *c);
+#include "../src/dl2_friends.h"
+#include "dl2_friend.c"
 static u64 scene_now, scene_drawn; static int walked;      /* the stage whose steps are being made, the one last drawn (before its first picture nobody in it is known), and his steps since the last picture */
 static void draw(Ctx *c) {
     u64 h = pix_hero(); if (!walked && (h != draw_hero || scene_now != scene_drawn)) walk(c); walked = 0; scene_drawn = scene_now;      /* the first picture of a room, where he is found: his first step is made here */
     if (!draw_due || h != draw_hero) return; if (draw_due == 2) { pix_hide_kirby(0); pix_begin(c); pix_end(c); draw_due = 0; return; }
-    PixV3 k = draw_at; pix_hide_kirby(1); pix_begin(c); if (dv.lcd_on && !(held && !DXAT(h, 159, u8) /* the game hides him (Hero.setVisibility) */)) for (int i = 0; i < dv.ngroup; i++) if (dv.group[i].kind != DL2_K_BOSS && !(dv.group[i].kind == DL2_K_KIRBY && (gone || (leaving && !dl.leave && dl.whole)))) thing(&dv.group[i], k.z + i * .01f); pix_end(c); }
+    PixV3 k = draw_at; pix_hide_kirby(1); pix_begin(c); if (dv.lcd_on && !(held && !DXAT(h, 159, u8) /* the game hides him (Hero.setVisibility) */)) for (int i = 0; i < dv.ngroup; i++) if (dv.group[i].kind != DL2_K_BOSS && !(dv.group[i].kind == DL2_K_KIRBY && (gone || (leaving && !dl.leave && dl.whole)))) thing(&dv.group[i], k.z + i * .01f); wait_draw(k.z); pix_end(c); }
 /* a step of the game and its end (its stage's own functions for that): his step belongs to it. In a pause the game may end steps it has not made: then he makes none either */
 static int made; static ImportFn orig_make; static void make(Ctx *c, void *u) { (void)u; made = 1; orig_make(c); }
 static ImportFn orig_step; static void step(Ctx *c, void *u) { int yes = made; (void)u; made = 0; scene_now = c->x[0]; orig_step(c); if (!yes || !pix_hero() || scene_now != scene_drawn) return; u64 k0[31]; for (int i = 0; i < 31; i++) k0[i] = c->x[i]; walk(c); walked++; for (int i = 0; i < 31; i++) c->x[i] = k0[i]; }
@@ -98,12 +101,12 @@ static void walk(Ctx *c) { draw_due = 0;
     f32 dx = k.x - put_at.x, dy = k.y - put_at.y; int moved = dx > 1.5f || dx < -1.5f || dy > 1.5f || dy < -1.5f;
     if (on && moved && grid_was == dxg_grid && hp_was > 0 && HP(h) > 0) { api->log("dl2: %d moved with the room, by %d %d to %d %d\n", frames, wm(dx), wm(dy), wm(k.x), wm(k.y)); dl2_world_shift(&dl, (s32)(dx * 16 + (dx < 0 ? -.5f : .5f)), -(s32)(dy * 16 + (dy < 0 ? -.5f : .5f))); put_at = k; moved = 0; }
     if (!on || grid_was != dxg_grid || moved) {      /* a new room, a door, a new life: Deluxe has put him somewhere */
-        api->log("dl2: %d Kirby stands at %d %d (room %d x %d, %s)\n", frames, wm(k.x), wm(k.y), dxg_w, dxg_h, !on ? "start" : moved ? "carried there" : "new room"); dl2_world(&dl, land, 0); { int kept = power_kept(); dl2_world_put(&dl, px_of(k.x), px_of(-k.y)); power_due = DL2_P_NONE; if (kept != power_had) power_had = dl2_power(&dl); } if (power_kept() != DL2_P_NONE && power_kept() != dl2_power(&dl)) power_due = power_kept(); on = 1; grid_was = dxg_grid; put_at = k; hp_was = HP(h); mouth_was = 0; }
+        api->log("dl2: %d Kirby stands at %d %d (room %d x %d, %s)\n", frames, wm(k.x), wm(k.y), dxg_w, dxg_h, !on ? "start" : moved ? "carried there" : "new room"); dl2_world(&dl, land, 0); { int kept = power_kept(); dl2_world_put(&dl, px_of(k.x), px_of(-k.y)); power_due = DL2_P_NONE; if (kept != power_had) power_had = dl2_power(&dl); } friend_enter(h); if (power_kept() != DL2_P_NONE && power_kept() != dl2_power(&dl)) power_due = power_kept(); on = 1; grid_was = dxg_grid; put_at = k; hp_was = HP(h); mouth_was = 0; }
 #ifdef HP_WATCH
     hw_look(c, DXAT(h, 592, u64));
 #endif
-    int hp = HP(h), top = HP_MAX(h), blow = 0 /* his own blow takes this much in the next step: it comes on top of his share, else it would be taken twice and he could die before Deluxe's does */; static int took = -9; if (hp < hp_was && hp > 0 && (unsigned)(frames - took) > 2 /* the rest of a blow he has just taken: the fights take it a step after Deluxe's own part */ && dl2_world_guard(&dl)) { static int n; if (n++ < 40) api->log("dl2: %d the blow does nothing to him now (%d to %d)\n", frames, hp_was, hp); HP(h) = hp = hp_was; }      /* the original's rule for Burning and Stone */ if (hp < hp_was && hp > 0) { int r = dl2_world_hurt(&dl, 2, pix_hero_right()); if (r) blow = 2, took = frames; api->log("dl2: %d hurt by Deluxe, %d to %d: %d\n", frames, hp_was, hp, r); } if (hp <= 0 && hp_was > 0) dl2_world_health(&dl, 0), api->log("dl2: %d no health left\n", frames);
-    if (hp > 0 && top > 0) { int n = (hp * 12 + top - 1) / top + blow; if (dv.health != n && dv.health) dl2_world_health(&dl, n < 1 ? 1 : n); } hp_was = hp;
+    friend_guard(h); int hp = HP(h), top = HP_MAX(h), blow = 0 /* his own blow takes this much in the next step: it comes on top of his share, else it would be taken twice and he could die before Deluxe's does */; static int took = -9; if (hp < hp_was && hp > 0 && (unsigned)(frames - took) > 2 /* the rest of a blow he has just taken: the fights take it a step after Deluxe's own part */ && dl2_world_guard(&dl)) { static int n; if (n++ < 40) api->log("dl2: %d the blow does nothing to him now (%d to %d)\n", frames, hp_was, hp); HP(h) = hp = hp_was; }      /* the original's rule for Burning and Stone */ if (hp < hp_was && hp > 0) { int r = dl2_world_hurt(&dl, 2, pix_hero_right()); if (r) blow = 2, took = friend_hit = frames; api->log("dl2: %d hurt by Deluxe, %d to %d: %d\n", frames, hp_was, hp, r); } if (hp <= 0 && hp_was > 0) dl2_world_health(&dl, 0), api->log("dl2: %d no health left\n", frames);
+    if (friend_down) dl2_friend_lose(&dl, pix_hero_right()); else if (hp > 0 && top > 0 && !friend_soon) { int n = (hp * 12 + top - 1) / top + blow; if (dv.health != n && dv.health) dl2_world_health(&dl, n < 1 ? 1 : n); } hp_was = hp;
     /* his mouth: what the unseen Kirby has caught */
     u64 m = dxg_peek(h + 528); int mouth = m ? (int)dxg_peek(m + 40) : 0; int full = dv.kstate == DL2_KS_FULL || dv.kstate == DL2_KS_FULLAIR;
     { u64 q = his_powers = dxg_peek(h + 544); static int had; int now = q ? (int)dxg_peek(q + 48) : 0; if (now != had) api->log("dl2: %d the unseen one's ability: %d\n", frames, now); if (now && now != RIDE && !led && !DXAT(q, 52, u8) && !DXAT(q, 112, u8)) { int p = pickup_power(now); if (p >= 0 && p != DL2_P_NONE) power_due = p; DXAT(q, 112, u8) = 1; DXAT(q, 116, int) = 0; DXAT(q, 120, u8) = 0; } /* Hero.AbilityManager.clearAbility 76a9c4 */ had = now; }
@@ -122,7 +125,7 @@ static void walk(Ctx *c) { draw_due = 0;
         static int hp0; int bh = px_boss && DXAT(px_boss, 1032, u64) ? *(int *)DXAT(px_boss, 1032, u64) : -1; if (bh != hp0) api->log("dl2: %d Deluxe's Whispy has %d\n", frames, bh); hp0 = bh; }
     gb_buttons = (bot & GB_UP) && by_door() ? bot & ~GB_UP : bot;
 #endif
-    int fight = dl2_step(&dl, gb_buttons, &dv); { static s16 pcm[2 * 1024]; int n = dl2_audio(&dl, pcm, 1024); if (n > 0) dl2_sound(pcm, n);
+    wait_step(h); int fight = dl2_step(&dl, gb_buttons, &dv); friend_step(c, h); hp = hp_was = HP(h); { static s16 pcm[2 * 1024]; int n = dl2_audio(&dl, pcm, 1024); if (n > 0) dl2_sound(pcm, n);
 #ifdef SND_LOG
         static int k, bytes, sf; bytes += n; sf += dv.nsfx; for (int i = 0; i < dv.nsfx; i++) { static int m; if (m++ < 200) api->log("snd: %d the original starts sound %d, he is in state %d\n", frames, dv.sfx[i], dv.kstate); } if (++k % 300 == 0) { api->log("snd: %d in 300 steps %d samples, loudest %d of 32768, ran dry %d times, too many %d, %d sounds started\n", frames, bytes, ds_peak, ds_gaps, ds_over, sf); bytes = sf = 0; ds_peak = 0; }
 #endif
@@ -201,11 +204,11 @@ __declspec(dllexport) void star_leave(Ctx *c) {
     u64 h = c ? pix_hero() : 0, mc = h ? dxg_peek(h + 368) : 0, o = h ? hit_body(h) : 0; u64 k0[31]; if (c) for (int i = 0; i < 31; i++) k0[i] = c->x[i];
     for (u32 p = 0; p < sizeof hit_part_on / sizeof *hit_part_on; p++) { if (hit_part_on[p] && o) hcall(c, H_CLEAR, 2, (u64[]){o, (u64)p}); hit_part_on[p] = 0; }
     if (mc && map_off == mc) { c->x[0] = mc; valid_again(c); DXAT(mc, 268, u8) = 1; } if (mc && thru_on) DXAT(mc, 270, u8) = 0; if (c) for (int i = 0; i < 31; i++) c->x[i] = k0[i];
-    api->log("dl2: %d he leaves, at %d %d\n", frames, h ? wm(pix_hero_at().x) : 0, h ? wm(pix_hero_at().y) : 0); map_off = 0; thru_on = on = led = held = ride = leaving = gone = spat_due = want_a = want_b = want_up = full_wait = mouth_was = 0; gb_buttons = 0; pix_hide_kirby(0); px_hero = 0; }
+    api->log("dl2: %d he leaves, at %d %d\n", frames, h ? wm(pix_hero_at().x) : 0, h ? wm(pix_hero_at().y) : 0); map_off = 0; thru_on = on = led = held = ride = leaving = gone = spat_due = want_a = want_b = want_up = full_wait = mouth_was = waiting = friend_down = friend_soon = 0; if (!c) wait_due = 1; gb_buttons = 0; pix_hide_kirby(0); px_hero = 0; }
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; if (env_no("DL2_WORLD", 0) != 1) return; look = env_no("DL2_LOOK", DL2_LOOK) % 3; rom_ok = read_rom() && dl2_start_world(&dl, rom, sizeof rom); a->log("dl2: the original program %s, look %d\n", rom_ok ? "runs" : "was not found or is another version (DL2_ROM)", look); if (!rom_ok) return;
     pix_start(a); pix_frame = draw; a->log("dl2: goes by the game's steps %d %d\n", a->hook(DXG + 0x10255ac, make, 0, &orig_make) != 0, a->hook(DXG + 0x1025604, step, 0, &orig_step) != 0); { int n = hits_start(a); a->log("dl2: %d of %d ways to strike\n", n, H_N); }
 #ifdef HIT_LOG
     a->hook(DXG + 0xafa178, on_rec, 0, &orig_rec);
 #endif
-    dl2_sound_start(a->log); a->hook(DXG + 0xdd3250, door, 0, &orig_door); a->hook(DXG + 0xefe554, on_valid, 0, &valid_again); a->hook(DXG + 0xcf47a8, caught, 0, &orig_catch); a->hook(DXG + 0xe18108, power, 0, &orig_power); a->log("dl2: his sounds %d\n", a->hook(DXG + 0x10fcd98, his_sound, 0, &orig_se)); a->log("dl2: controller %d, stage %d\n", a->hook(DXG + 0x110a6a0, pad, 0, &orig_pad), a->hook(DXG + 0x10f0354, stage, 0, &orig_stage)); }
+    a->log("dl2: friends %d\n", friend_start(a)); dl2_sound_start(a->log); a->hook(DXG + 0xdd3250, door, 0, &orig_door); a->hook(DXG + 0xefe554, on_valid, 0, &valid_again); a->hook(DXG + 0xcf47a8, caught, 0, &orig_catch); a->hook(DXG + 0xe18108, power, 0, &orig_power); a->log("dl2: his sounds %d\n", a->hook(DXG + 0x10fcd98, his_sound, 0, &orig_se)); a->log("dl2: controller %d, stage %d\n", a->hook(DXG + 0x110a6a0, pad, 0, &orig_pad), a->hook(DXG + 0x10f0354, stage, 0, &orig_stage)); }

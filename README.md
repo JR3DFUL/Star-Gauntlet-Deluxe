@@ -40,6 +40,7 @@ This fork adds a boss rush made of bosses from several games. It is unfinished a
   lists, sequence, random, grouped random). His Settings tab has the colors and a wider picture for the Dream Land fights, Deluxe's outlines, the Magolor helper, and what the names of bosses and characters show.
   A preset you have changed is called *Custom*. The menu works with the controller, the keyboard and the mouse (left click chooses, right click goes back, a click on the page number turns the page). Your choices are kept.
 - **The mask clerk** in the ship is the character select. *Kirby ★ Dream Land (1992)* (the green mask), *Kirby ★ Adventure (1993)* (blue) and *Kirby ★ Dream Land 2 (1995)* (yellow) are the original Kirbys of those games. The one you pick plays at once, in the ship and in the fights of every game.
+- **Rick, Kine and Coo**: when player one is *Kirby ★ Dream Land 2 (1995)*, one of the three waits in the rest room, picked at random. Touch him and he comes along into the next fights, with his own health. X sends him away again (L or R in Star Allies fights).
 - Star Gauntlet has a save of its own (`build\userdata_doortest`), a copy of yours if you have one. Your real save is not touched, and the normal
   shortcut still plays the normal game.
 

@@ -61,7 +61,7 @@ static void on_pc(GB *g,u16 pc,void *user){
   case 0x2829: case 0x2836: s=slot_of_page(HR(0xFF9A)); if(s>0&&d->life[s]&&is_boss(d,S(HR(0xFF9A)<<8))){ d->life[s]=0; d->ev|=DL2_E_BOSS_HURT; if(++d->kills>=forms(d->boss)) d->ev|=DL2_E_BOSS_DEAD; else d->ev|=DL2_E_PHASE; } return;
   case 0x27D7: d->ev|=DL2_E_KIRBY_HURT; d->hurtt=31; return;
   case 0x1200: if(W(0xDA0F)||1){ if(S(0xA082)&&!d->over) d->over=S(0xA082); d->booting=0; } return;
-  case 0x4299: if(g->bank1==0x1E&&d->nsfx<8) d->sfx[d->nsfx++]=g->r[3]; return;
+  case 0x4299: if(g->bank1==0x1E&&d->mute){ g->pc=0x165B; return; } if(g->bank1==0x1E&&d->nsfx<8) d->sfx[d->nsfx++]=g->r[3]; return;
   case 0x4232: if(g->bank1==0x1F&&d->nmusic<4) d->music[d->nmusic++]=g->r[3]; return;
   }
 }
@@ -96,6 +96,9 @@ int dl2_retry(Dl2 *d){ GB *g=&d->gb; int i; if(!d->ok) return 0; dl_copy(g,&d->r
 int dl2_audio(Dl2 *d,s16 *out,int max){ return gb_audio(&d->gb,out,max); }
 
 /* ------------------------------------------------ the View */
+/* how far his feet are below his place: 7 pixels, with Rick, Kine and Coo 11, 9 and 13 (measured); on the way up to one still 7 */
+static int under_of(int friend_,int state){ static const u8 kUnder[4]={7,11,9,13}; return friend_<DL2_FRIENDS&&state!=0x0F?kUnder[friend_]:7; }
+#define FULL_FORM(f,p) ((f)==1||((f)==3&&(p)==0xFF)||((f)>=9&&(f)<=0x0B))      /* 9 to B: the same with each of the friends */
 #define LA(s,o) (l->a[s][o])
 #define LWR(x) (l->w[(x)-0xDA00])
 #define L16(s,o) ((s16)(LA(s,o)|LA(s,(o)+1)<<8))
@@ -103,7 +106,7 @@ static int kind_of(const Dl2 *d,const Dl2Latch *l,int s){
   u8 id=LA(s,0);
   if(s==0) return DL2_K_KIRBY; if(s==12) return DL2_K_FRIEND;
   if(s>=13&&s<16) return DL2_K_FX;
-  if(s>=16){ u8 k=LA(s,0x5A); return k==0?DL2_K_AIR:k==1||k==2||k==6?DL2_K_STAR:DL2_K_POWER; }
+  if(s>=16){ u8 k=LA(s,0x5A); return k==0?DL2_K_AIR:k==1||k==2||k==6||k==0x1C /* what Kine spits */?DL2_K_STAR:DL2_K_POWER; }
   if(is_boss(d,id)) return DL2_K_BOSS;
   if(id==0x9E||id==0x9F||id==0xA0) return DL2_K_SPARKLE; if(id==0x01) return DL2_K_FX; if(id==0x1E||id==0x11||id==0x22) return DL2_K_ITEM;
   if(LA(s,0x6F)) return !(LA(s,0x60)&8)?DL2_K_APPLE:LA(s,0x6E)&15?DL2_K_GUST:DL2_K_FX;
@@ -128,7 +131,7 @@ static void put_group(Dl2 *d,const Dl2Latch *l,const GB *n,Dl2View *v,int s){
   else { q->kind=DL2_K_OTHER; q->serial=0; q->pic=0; q->vx=q->vy=0; q->facing=0; }
   if(s==0){ q->vx=v->kvx; q->vy=v->kvy; } v->ngroup++; }
 #include "dl2_ground.c"
-static int kirby_state(const Dl2 *d,const Dl2Latch *l){ int full=d->world?LA(0,0x51)==1||(LA(0,0x51)==3&&LA(0,0x5B)==0xFF):LA(0,0x57)!=0;      /* his form: 1 = something in his mouth; 3 also while he flies as a flame */
+static int kirby_state(const Dl2 *d,const Dl2Latch *l){ int full=d->world?FULL_FORM(LA(0,0x51),LA(0,0x5B)):LA(0,0x57)!=0;      /* his form: 1 = something in his mouth; 3 also while he flies as a flame */
   if(LA(0,0x4C)==0) return DL2_KS_DEAD;
   switch(LA(0,0x50)){ case 0: return full?DL2_KS_FULL:DL2_KS_STAND; case 1: return full?DL2_KS_FULL:DL2_KS_WALK; case 4: return DL2_KS_JUMP; case 5: return DL2_KS_FALL; case 6: return DL2_KS_DUCK; case 9: return DL2_KS_POWER; case 0x0A: return DL2_KS_INHALE; case 0x0D: return DL2_KS_EXHALE; }
   return DL2_KS_OTHER; }
@@ -151,7 +154,7 @@ static void build(Dl2 *d,const GB *n,Dl2View *v){
     ch=d->fresh||t!=d->cell[y][x]||!same[t]; v->cell_changed[y][x]=ch; v->any_cell_changed|=ch; v->cell[y][x]=t; v->solid[y][x]=s; d->cell[y][x]=t; }
   /* Kirby */
   v->kanim=LA(0,0x50); v->kfacing=LA(0,0x45)>>7; v->kinvincible=LA(0,0x54); v->konground=LA(0,0x4D)&1; v->kwater=0; v->kstate=(u8)kirby_state(d,l); if(d->hurtt>0&&v->kstate!=DL2_KS_DEAD) v->kstate=DL2_KS_HURT;
-  if(d->world){ world_place(d,l,0,&v->kx,&v->ky); v->kvx=d->moved?v->kx-d->lkx:0; v->kvy=d->moved?v->ky-d->lky:0; v->konground=LA(0,0x4D)!=0&&!LA(0,0x0F)&&!LA(0,0x10); v->kwater=d->solid?ground(d,v->kx>>12,v->ky>>12)->water:0; }
+  if(d->world){ world_place(d,l,0,&v->kx,&v->ky); v->ky+=(under_of(n->sram[0x71],LA(0,0x50))-7)*256; v->kvx=d->moved?v->kx-d->lkx:0; v->kvy=d->moved?v->ky-d->lky:0; v->konground=LA(0,0x4D)!=0&&!LA(0,0x0F)&&!LA(0,0x10); v->kwater=d->solid?ground(d,v->kx>>12,v->ky>>12)->water:0; }
   else { place(l,0,&v->kx,&v->ky); v->kvx=d->moved?v->kx-d->lkx+v->cam_dx*256:0; v->kvy=d->moved?v->ky-d->lky+v->cam_dy*256:0; v->kwater=block_at(n,((v->kx>>8)+rx)>>4,((v->ky>>8)-DL2_ARENA_Y+ry)>>4)==6; } d->lkx=v->kx; d->lky=v->ky; d->moved=1;
   v->kbox_hw=l->h[0x20]*256; v->kbox_hh=l->h[0x21]*256; v->kbox_x=v->kx; v->kbox_y=v->ky;
   /* panel */
@@ -176,7 +179,7 @@ int dl2_step(Dl2 *d,u8 buttons,Dl2View *v){
     if(d->fight==DL2_F_INTRO&&W(0xCD00)==W(0xCD09)&&W(0xCD01)==W(0xCD0A)&&W(0xCD02)==W(0xCD0B)) /* the room has come up out of the white */ for(i=1;i<12;i++) if(d->life[i]&&d->cur.a[i][0x6F]) d->fight=DL2_F_RUN;
     if(d->fight==DL2_F_RUN&&d->kills>=forms(d->boss)){ d->fight=DL2_F_WON; d->won_for=0; }
     if(d->fight==DL2_F_WON){ int drop=0; d->won_for++; for(i=1;i<12;i++) if(S(page_of_slot(i)<<8)==0xA0) drop=1;      /* A0: the way out, after the Rainbow Drop or the star has been taken and the tune is through */
-      if(dl2_bosses[d->boss].mid?(gone&&d->won_for>150&&(d->outside||(S(0xA051)!=1&&!(S(0xA050)==9&&S(0xA057)&0x80))))||d->won_for>1200:drop||d->won_for>2400) d->fight=DL2_F_WON_OVER; }
+      if(dl2_bosses[d->boss].mid?(gone&&d->won_for>150&&(d->outside||(S(0xA051)!=1&&!(S(0xA051)>=9&&S(0xA051)<=0x0B)&&!(S(0xA050)==9&&S(0xA057)&0x80))))||d->won_for>1200:drop||d->won_for>2400) d->fight=DL2_F_WON_OVER; }
     if(gr&&!d->last_ground) d->ev|=DL2_E_LAND; d->last_ground=gr;
     if(d->fight<DL2_F_WON&&(d->over==2||(!d->outside&&S(0xA04C)==0))){ d->fight=DL2_F_LOST; d->ev|=DL2_E_KIRBY_DEAD; }
     if(d->fight>=DL2_F_WON) d->ev&=~(u32)(DL2_E_BOSS_HURT|DL2_E_PHASE); if(d->last_power!=(s8)S(0xA05B)) d->ev|=DL2_E_POWER; d->last_power=(s8)S(0xA05B);
@@ -185,6 +188,10 @@ int dl2_step(Dl2 *d,u8 buttons,Dl2View *v){
   v->frame=d->frame; v->events=d->evout; v->fight=d->fight; v->nsfx=d->nsfx; v->nmusic=d->nmusic; for(i=0;i<8;i++) v->sfx[i]=d->sfx[i]; for(i=0;i<4;i++) v->music[i]=d->music[i];
   return d->fight; }
 int dl2_power(const Dl2 *d){ return (s8)d->gb.sram[0x5B]; }
+int dl2_friend(const Dl2 *d){ int f=d->gb.sram[0x71]; return f<DL2_FRIENDS?f:0; }
+int dl2_friend_health(const Dl2 *d){ return d->gb.sram[0x72]; }
+int dl2_own_health(const Dl2 *d){ return d->gb.sram[0x4C]; }
+void dl2_friend_begin(Dl2 *d,int health,int own){ GB *g; if(!dl2_friend(d)) return; g=&d->gb; if(health<1||health>6) health=6; if(own<1||own>12) own=12; S(0xA072)=(u8)health; S(0xA04C)=(u8)own; d->ready.sram[0x72]=(u8)health; d->ready.sram[0x4C]=(u8)own; }
 void dl2_place(const Dl2 *d,s32 *x,s32 *y){ const GB *g=&d->gb; *x=((s16)(S(0xA004)|S(0xA005)<<8)-(s16)(W(0xDB51)|W(0xDB52)<<8))*256; *y=((s16)(S(0xA007)|S(0xA008)<<8)-(s16)(W(0xDB53)|W(0xDB54)<<8)+DL2_ARENA_Y+7)*256; }
 void dl2_outside(Dl2 *d,int on,s32 x,s32 y){ d->outside=on; d->ox=x; d->oy=y; }
 int dl2_hit_slot(Dl2 *d,int slot,int power){ return dl2_hit_points(d,slot,power*10); }
