@@ -15,8 +15,10 @@ Each has the powers of his own game. Abilities from Return to Dream Land Deluxe 
 
 - **Kirby (1992)** has no copy abilities, but the items of his game: Fire gives the Superspicy Curry, Mike the microphone,
   Bomb the bomb, and Ice or Leaf the Mint Leaf.
-- **Kirby (1993)** can pick up the 15 abilities that both games have. The nine others cannot be picked up yet, see
-  [Status](../status.md). The Star Rod belongs to the fights with Nightmare.
+- **Kirby (1993)** has all abilities of Adventure. The 15 that both games have come from Deluxe's. In many rest rooms a
+  creature waits for him that he can swallow: Laser, Ball, Light, Throw or, rarely, U.F.O. Beaten mid-bosses can be
+  swallowed too, as in the original: Fire Lion for Fireball, Grand Wheelie for Wheel, Mr. Frosty for Freeze and Bugzzy
+  for Back Drop. X lets go of an ability. The Star Rod belongs to the fights with Nightmare.
 - **Kirby (1995)** has Burning, Parasol, Stone, Cutter, Needle, Spark and Ice.
 
 ## Animal friends

@@ -74,7 +74,7 @@ static void friend_met(Dl2 *d,GB *g){ int k; u8 r[8],f,b; u16 p; s32 lx,ly,cx,cy
 static void world_work(Dl2 *d,GB *g){ int k; u8 r[8];
   if(d->todo){ int a=d->todo; d->todo=0; call(g,HR(0xFFA4),(u16)a); }
   world_offers(d,g); friend_met(d,g);
-  if(d->hurt){ if(!S(0xA054)&&S(0xA04C)){ u8 kp[4]; u16 p=0xB200; int own=S(p)!=0xFF; for(k=0;k<8;k++) r[k]=g->r[k]; kp[0]=S(p+0x60); kp[1]=HR(0xFF9A); S(p+0x60)=1; S(0xA044)=(u8)d->hurt; W(0xDD2B)=d->hurt_right?0:0xFF; g->r[2]=0xB2; g->r[0]=(u8)d->hurt; HR(0xFF9A)=0xB2; gb_call(g,-1,0x27D4,60000); HR(0xFF9A)=kp[1]; S(p+0x60)=kp[0]; for(k=0;k<8;k++) g->r[k]=r[k]; (void)own; } d->hurt=0; }
+  if(d->hurt){ int last=d->hurt>999; if(last){ d->hurt=S(0xA04C); S(0xA054)=0; } if(!S(0xA054)&&S(0xA04C)){ u8 kp[4]; u16 p=0xB200; int own=S(p)!=0xFF; for(k=0;k<8;k++) r[k]=g->r[k]; kp[0]=S(p+0x60); kp[1]=HR(0xFF9A); S(p+0x60)=1; S(0xA044)=(u8)d->hurt; W(0xDD2B)=d->hurt_right?0:0xFF; g->r[2]=0xB2; g->r[0]=(u8)d->hurt; HR(0xFF9A)=0xB2; gb_call(g,-1,0x27D4,60000); HR(0xFF9A)=kp[1]; S(p+0x60)=kp[0]; for(k=0;k<8;k++) g->r[k]=r[k]; (void)own; } if(last) S(0xA04C)=0; d->hurt=0; }
   for(k=5;k<8;k++) if(d->take[k+11]){ d->take[k+11]=0; if(S((0xA0+k)<<8)!=0xFF){ int kd=S(((0xA0+k)<<8)+0x5A); if(kd!=6&&kd!=0x0A&&kd!=0x16){ int i; for(i=0;i<8;i++) r[i]=g->r[i]; g->r[4]=(u8)(0xA0+k); g->r[3]=7; g->r[0]=0x4C; g->r[1]=0x83; call(g,HR(0xFFA4),0x0849); for(i=0;i<8;i++) g->r[i]=r[i]; } } }      /* a shot has hit: it bursts as after any blow (2720) */
   if(d->give){ int st=S(0xA050); if(S(0xA05B)==d->give-1) d->give=0; else if(d->give_wait) d->give_wait--; else if((st==0||st==1)&&S(0xA04D)&&S(0xA051)!=1&&S(0xA051)!=3&&!(S(0xA051)>=9&&S(0xA051)<=0x0B)&&S(0xA04C)){      /* put into his mouth and swallowed, as after DOWN with something in it (1:777F) */
       S(0xA058)=(u8)(d->give-1); S(0xA059)=1; S(0xA05A)=0; S(0xA057)=0x80; S(0xA056)=1; for(k=0;k<8;k++) r[k]=g->r[k]; { static const u16 kSwallow[4]={0x777F,0x5220,0x66BD,0x725D}; int q=S(0xA071)&3; g->r[4]=0xA0; g->r[3]=q?2:1; g->r[0]=(u8)(kSwallow[q]>>8); g->r[1]=(u8)kSwallow[q]; } /* with a friend his own (2:5220, 66BD, 725D) */ call(g,HR(0xFFA4),0x0849); for(k=0;k<8;k++) g->r[k]=r[k]; d->give_wait=90; } } }
@@ -83,7 +83,7 @@ static void world_work(Dl2 *d,GB *g){ int k; u8 r[8];
 static int world_pc(Dl2 *d,GB *g,u16 pc){ s32 x,y;
   switch(pc){
   case 0x606D: if(g->bank1==0x1E&&d->mute){ g->pc=0x165B; return 1; } return 0;
-  case 0x4232: if(g->bank1==0x1F){ g->pc=0x165B; return 1; } return 0;                     /* no music of his: only his own sounds */
+  case 0x4232: if(g->bank1==0x1F&&d->fight!=DL2_F_LOST){ g->pc=0x165B; return 1; } return 0;                     /* no music of his: only his own sounds, and the death tune when he dies */
   case 0x73A8: if(g->bank1==8) g->pc=0x73CA; return 1;                                   /* the picture's edge does not kill him */
   case 0x36DE: if(!d->thru){ d->thru=40; d->thruy=(s16)(S(0xA007)|S(0xA008)<<8); } return 0;      /* DOWN, and nothing but such a floor under him: he drops through it */
   case 0x11D7: world_work(d,g); g->pc=0x11E7; return 1; }                                 /* the room is not drawn, no enemies come */
@@ -123,7 +123,7 @@ void dl2_world_put(Dl2 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) retur
   S(0xA003)=S(0xA006)=0x80; set16(g,0xA00D,0); set16(g,0xA00F,0); S(0xA04D)=0; d->orgx=(x&~15)-RM; d->orgy=(y&~15)-RM;
   set16(g,0xDB51,RM-0x50); set16(g,0xDB53,RM-0x40); d->hurt=0; d->drop=0; d->thru=0; d->moved=0; d->fight=DL2_F_RUN; }
 int dl2_world_hurt(Dl2 *d,int power,int from_right){ GB *g=&d->gb; if(!d->world||power<1||d->hurt||S(0xA054)||!S(0xA04C)) return 0; d->hurt=power>12?12:power; d->hurt_right=from_right; return 1; }
-void dl2_world_health(Dl2 *d,int n){ GB *g=&d->gb; if(n<0) n=0; if(n>12) n=12; if(dl2_friend(d)&&n) S(0xA072)=(u8)((n+1)/2); else S(0xA04C)=(u8)n; }      /* with a friend it is the friend's, as on the original's panel; he has 6 */
+void dl2_world_health(Dl2 *d,int n){ GB *g=&d->gb; if(n<1){ if(d->world&&S(0xA04C)) d->hurt=1000; return; } if(n>12) n=12; if(dl2_friend(d)) S(0xA072)=(u8)((n+1)/2); else S(0xA04C)=(u8)n; }      /* 0: the last blow, taken in the next step */      /* with a friend it is the friend's, as on the original's panel; he has 6 */
 int dl2_give(Dl2 *d,int power){ if(!d->world||power<0||power>=DL2_POWERS) return 0; if(d->give!=power+1){ d->give=power+1; d->give_wait=0; } return 1; }
 int dl2_world_offer(Dl2 *d,int id,s32 x,s32 y,s32 hw,s32 hh,int power){ int i,f=-1; Dl2Offer *o; if(!d->world) return -1;
   for(i=0;i<DL2_MAXOFFER;i++){ if(d->of[i].used&&d->of[i].id==id) break; if(!d->of[i].used&&f<0) f=i; }

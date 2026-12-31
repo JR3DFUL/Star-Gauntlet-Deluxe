@@ -92,3 +92,9 @@ In the original a friend sits in the bag of a beaten enemy (object 1E, roll 4/2/
 - Who it is: the number at +32 of the struck one's record, given when he is made (0x8e87c0). Not the address: a new apple of Whispy's lies in the place of the last one within 44 steps.
 - A blow that a boss does not feel (class 1) makes nobody reel for a real one.
 - Dream Land 2's own fights run the original program and need none of this.
+
+## His death in Deluxe's world
+When Deluxe's health is at 0 the original takes its last blow through its own routine and dies its own death to its end, wherever Deluxe takes its unseen Kirby meanwhile ("dying" in dl2_walk.c).
+- Length in steps: 222 (1992), 287 (1993), 288 (1995).
+- Tune: Deluxe asks 10f9a90 for "_NO_SOUND" at once (e4d9cc) and 60 steps later for BGM_NOLP_DEAD1 (from efbb90, return address efbbf8). The second question is turned into the first one again, so only the original's tune is heard.
+- End of the stage: Deluxe's death state e4d468 (this +8 = player, +16 = its counter); the player's parameters (+200) hold the step of the fade at +2708 and of the end at +2716, 244 steps after the death in a boss room. The counter waits right before the fade until the original is done, 400 steps at most.

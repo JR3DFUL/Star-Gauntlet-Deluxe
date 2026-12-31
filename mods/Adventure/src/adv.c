@@ -60,7 +60,7 @@ static void on_pc(NES *g,u16 pc,void *user){
   case 0x83BB: if(BK8==0x39&&d->outside&&(W(0x6128+(R(0x6E)&31))&0x7F)!=5) g->pc=0x840E; return;       /* no touching the Kirby who is not there */
   case 0x85BA: if(BK8==0x39&&is_boss(d,W(0x6128+(R(0x6E)&31)))) d->ev|=ADV_E_BOSS_HURT; return;
   case 0x9DFD: if(BK8==0x21) d->ev|=ADV_E_KIRBY_HURT; return;
-  case 0xA06F: { const AdvBoss *b=&adv_bosses[d->boss]; if(BKA!=0x13||!d->force) return; d->force=0; R(0x1A2)=0xFC; /* as a door leaves it: faded to black. The new room's own object then fades in (14:8196), and only that sends the room's colours to the screen */ if(d->world){ R(1)=R(2)=0; R(3)=0x90; R(4)=0; R(5)=0x26; g->pc=0xA0EF; return; }    /* the original's way into a room; led to the boss' door */
+  case 0xA06F: { const AdvBoss *b=d->visit.name?&d->visit:&adv_bosses[d->boss]; if(BKA!=0x13||!d->force) return; d->force=0; R(0x1A2)=0xFC; /* as a door leaves it: faded to black. The new room's own object then fades in (14:8196), and only that sends the room's colours to the screen */ if(d->world){ R(1)=R(2)=0; R(3)=0x90; R(4)=0; R(5)=0x26; g->pc=0xA0EF; return; }    /* the original's way into a room; led to the boss' door */
       if(b->level>=0){ R(0x558)=(u8)b->level; R(0x55E)=(u8)b->level; R(0x55F)=0; R(1)=R(2)=0; g->pc=0xA2B0; }
       else { R(1)=R(2)=0; R(3)=(u8)b->room; R(4)=(u8)((b->room>>8)<<7|b->screen); R(5)=b->pos; g->pc=0xA0EF; } return; }
   } }
@@ -131,6 +131,7 @@ static void build(Adv *d,NES *n,AdvView *v){ const AdvLatch *l=&d->shown; const 
 /* Kirby's own routines are in banks 14 to 17 (00:D786 = none for a moment). From bank 20 on something else moves him: Dedede's mouth, Bugzzy's and the Turtle's grip, a scene */
 static void outside_before(Adv *d){ NES *g=&d->n; int bk=W(0x62A3)&0x7F; if(bk>=0x20) d->held=1; else if(bk) d->held=0; R(0x597)=R(0x596); d->life_was=R(0x597); if(d->held) return; { int x=d->ox>>8,y=(d->oy>>8)-ADV_FEET; W(0x6075)=R(0x83)=(u8)x; W(0x6087)=R(0x95)=(u8)(x>>8); /* in the Orb's fight, and in the first frames of some rooms, the game works with his height in the picture: the difference stays as it is */ int off=(s16)((W(0x6099)|W(0x60AB)<<8)-(R(0xB9)|R(0xCB)<<8)); W(0x6099)=(u8)y; W(0x60AB)=(u8)(y>>8); y-=off; R(0xB9)=(u8)y; R(0xCB)=(u8)(y>>8);
   W(0x60E1)=W(0x60F3)=W(0x6105)=W(0x6117)=0; } }
+int adv_idle(Adv *d,const u8 *rom,u32 size,int power,AdvIdle *o);
 int adv_step(Adv *d,u8 buttons,AdvView *v){ NES *g=&d->n; int i,tot,first; if(!d->ok) return 0;
   for(i=0;i<ADV_SLOTS;i++) if(d->hits[i]&&d->hitage[i]++>1) d->hits[i]=0;      /* the original looks in the next frame, rarely one later; a blow it does not look at then has missed and does not wait for him */
   d->nsfx=d->nmusic=0; d->ev=0; if(d->world&&d->fight==ADV_F_LOST_OVER){ v->fight=d->fight; v->events=0; v->nsfx=v->nmusic=0; return d->fight; } if(d->world) buttons=world_before(d,buttons); if(d->outside){ buttons=(u8)(R(0x5E3)==0x18&&!d->held?buttons&NES_B:0); outside_before(d); if(buttons&&!d->held) W(0x61DD)=d->oleft?0xC0:0x40; }      /* the Star Rod against Nightmare stays the original's own: a player outside only says when and to which side */
@@ -148,6 +149,7 @@ int adv_step(Adv *d,u8 buttons,AdvView *v){ NES *g=&d->n; int i,tot,first; if(!d
   if(R(0x56A)||i!=d->room){ if(d->fight==ADV_F_WON) d->fight=ADV_F_WON_OVER; else if(d->fight==ADV_F_LOST) d->fight=ADV_F_LOST_OVER; }
   if(d->fight==ADV_F_WON) d->won_for++;
 told:
+  if(!d->world) v->kmouth=R(0x5E0)==1; v->kbreath=R(0x5E1)==9;
   i=R(0x5E3)==0xFF?-1:R(0x5E3); if(i!=d->last_ability&&i>=0) d->ev|=ADV_E_ABILITY; d->last_ability=i;
   v->held=(u8)(d->outside&&d->held); v->cost=0; if(d->outside&&R(0x597)!=d->life_was) v->cost=(u8)((d->life_was-((R(0x597)&0x80)?-1:R(0x597))+7)/8);
   v->boss_health=tot; v->boss_health_max=d->max; v->frame=d->frame; v->events=d->ev; v->fight=d->fight; v->nsfx=d->nsfx; v->nmusic=d->nmusic; for(i=0;i<4;i++){ v->sfx[i]=d->sfx[i]; v->music[i]=d->music[i]; }
@@ -163,3 +165,4 @@ int adv_hazards(const Adv *d,AdvHazard *h,int max){ int i,n=0; for(i=0;i<d->show
 void adv_kirby_at(const Adv *d,s32 *x,s32 *y){ const NES *g=&d->n; *x=(W(0x6075)|W(0x6087)<<8)<<8; *y=((W(0x6099)|W(0x60AB)<<8)+ADV_FEET)<<8; }
 /* puts one of the original's things somewhere else, and it stands still: for what an outside player is inhaling */
 void adv_put(Adv *d,int s,s32 x,s32 y){ NES *g=&d->n; int X=x>>8,Y=y>>8; if(s<6||s>=ADV_SLOTS||!W(0x6128+s)) return; W(0x6074+s)=(u8)X; W(0x6086+s)=(u8)(X>>8); W(0x6098+s)=(u8)Y; W(0x60AA+s)=(u8)(Y>>8); W(0x60E0+s)=W(0x60F2+s)=W(0x6104+s)=W(0x6116+s)=0; }
+#include "adv_idle.c"

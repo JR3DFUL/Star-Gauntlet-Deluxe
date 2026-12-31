@@ -88,6 +88,7 @@ In Deluxe: the mask is Kirby (Blue) = number 2 in the table 159f0a0, label Kirby
 ### Found late (the Kirby outside)
 - Greatest falling speed: script 14:B82B switches his weight off; whoever puts him somewhere must keep the speed (6105/6117), or he hangs.
 - Back Drop / Throw: weapon kind 3 (0501 = 3) takes hold; the thing's hit record bytes 15..17 name its own script for that (common one 16:A9CE); held = shot type 11 (10 points), thrown = type 9 (18 points).
+- In Deluxe's rooms (src_mod/adv_hits.c): that breath (kind 3, 1 point) is no blow, no boss of the original loses anything by it; the thing in his hands is one (10), and so is the thrown one (18). For one step after the catch the thing lies outside of everything: left out. The ball (16) takes nothing from Whispy Woods while it only touches the trunk, the Wheel (4) does: so in the original too.
 - An ability taken: the original stops all other things in the list 6032/613A for about 64 steps (3E:DFE5 sets 80 in 62A2, 3E:DFFB takes it away). A star on its way stands still for so long. Its own way, stays.
 - Music: every room chooses by itself on the way in (F859, seen 12 steps after the start: 0C bosses and knights, 14/32/2A minibosses). FF ends it: used once when the world mode starts, or the piece from the start of the game would play on in Deluxe's rooms.
 - Deluxe's unseen Kirby: sound sources hero+656, 8 .. 1304 his own; silent through 10fcd98 while the original's walks (adv_walk.c) or fights (adv_deluxe.c).
@@ -97,3 +98,18 @@ In Deluxe: the mask is Kirby (Blue) = number 2 in the table 159f0a0, label Kirby
 ## Weak blows in Deluxe
 A row of Deluxe's table of attacks is 56 bytes; the points are the u16 at +4, byte 9 is the class of the blow. A boss drops every blow of class 1 as long as he has health (afa2b0); everybody else takes it. Kinds 5 (10 points) and 15 (16 points) are of class 1, so blows of 1 to 3 points of the original never hurt a boss. Now kinds 193 (12 points) and 6 (16 points), both of class 2.
 Class 1 is kept for what the original's bosses and mid bosses do not feel either (flags C0 of the hit record): the puff (shot 5, 39:80E0), the slide (1, 39:8366) and 6 (39:83A7). The water gun (type 4 in his hand, 2 points) does count there (39:8390).
+
+## Where he gets the abilities Deluxe does not have
+Found by letting the original run through 107 screens, and by beating every mid boss and swallowing him with its own Kirby. Object numbers: Fireball 17 and Fire Lion, Laser 16, Wheel 36 and Grand Wheelie, Freeze 3B and Mr. Frosty, Ball 2D, Light 37, U.F.O. 28, Back Drop only Bugzzy, Throw only the Rolling Turtle, Star Rod 42 (last fights).
+- Beaten mid bosses (H1): one lies there for 310 to 360 frames, then he is gone. Vanished in the mouth, 05E0 = 1 after 14 frames, the ability after DOWN. adv_deluxe.c keeps the ability after the win too, and the fight waits while he breathes one in or has him in his mouth (at most 20 s).
+- The turtle's room has water on the floor (block 30): there B is the water gun (05E1 = 0C, breathing is 09). Nobody could breathe him in there in the tests.
+- Rest rooms (H2, src/adv_idle.c, src_mod/adv_wait.c): in 16 of 21 rooms one creature waits at x 8.75, odds 4 Laser, 4 Ball, 4 Light, 3 Throw (the beaten turtle), 1 U.F.O. A second Adv goes to a room where the original has it (Adv.visit) and writes down what the original draws, until it repeats; that takes about half a second in a thread of its own. The core has no state outside of Adv, so two can run at once.
+- It is offered to the original Kirby by adv_world_offer: pulled, swallowed and given by the original's own routines; it hurts nobody. With an ability he has to let go of it first (SELECT), as in the original.
+- Only player one gets the original program, so a creature of 1993 and a friend of 1995 are never there together; their places are apart all the same.
+- Tests: -DTEST_WAIT (he goes there and swallows it, one after the other).
+
+## His death in Deluxe's world
+When Deluxe's health is at 0 the original takes its last blow through its own routine and dies its own death to its end, wherever Deluxe takes its unseen Kirby meanwhile ("dying" in adv_walk.c).
+- Length in steps: 222 (1992), 287 (1993), 288 (1995).
+- Tune: Deluxe asks 10f9a90 for "_NO_SOUND" at once (e4d9cc) and 60 steps later for BGM_NOLP_DEAD1 (from efbb90, return address efbbf8). The second question is turned into the first one again, so only the original's tune is heard.
+- End of the stage: Deluxe's death state e4d468 (this +8 = player, +16 = its counter); the player's parameters (+200) hold the step of the fade at +2708 and of the end at +2716, 244 steps after the death in a boss room. The counter waits right before the fade until the original is done, 400 steps at most.

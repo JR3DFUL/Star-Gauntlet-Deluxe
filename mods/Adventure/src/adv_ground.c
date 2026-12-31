@@ -63,7 +63,8 @@ static void world_offers(Adv *d,NES *g){ int i;
 /* once per frame, when the original's objects are through (3F:E4A2) */
 static void world_work(Adv *d,NES *g){ int s; if(d->leave&&R(0x56A)){ R(0x56A)=0; d->leave=1000; }      /* his door script is through: the original would leave the room now */
   world_offers(d,g);
-  if(d->hurt){ int p=d->hurt; d->hurt=0; if(!R(0x5F9)&&!(R(0x597)&0x80)){ u8 k[4],a=R(0x27),b=R(0x28); int kx=(W(0x6075)|W(0x6087)<<8)+(d->hurt_right?8:-8);      /* the original's own touch of something that hurts (39:8464), with a thing in slot 0 beside him */
+  if(d->hurt>999&&(R(0x597)&0x80)) d->hurt=0;
+  if(d->hurt){ int p=d->hurt; if(p>999){ p=48; R(0x597)=0; R(0x5F9)=0; } else d->hurt=0; if(!R(0x5F9)&&!(R(0x597)&0x80)){ u8 k[4],a=R(0x27),b=R(0x28); int kx=(W(0x6075)|W(0x6087)<<8)+(d->hurt_right?8:-8);      /* the original's own touch of something that hurts (39:8464), with a thing in slot 0 beside him */
       for(s=0;s<24;s++) W(AWREC+s)=0; W(AWREC+4)=(u8)p; k[0]=W(0x6074); k[1]=W(0x6086); W(0x6074)=(u8)kx; W(0x6086)=(u8)(kx>>8); R(0x27)=(u8)AWREC; R(0x28)=(u8)(AWREC>>8); s=R(0x6E); R(0x6E)=0; ncall(g,0x39,-1,0x8464,0,0,0); R(0x6E)=(u8)s; W(0x6074)=k[0]; W(0x6086)=k[1]; R(0x27)=a; R(0x28)=b; } }
   if(d->give&&!d->give_wait&&!R(0x5F9)&&!R(0x5E5)&&R(0x501)==0xFF&&!(R(0x597)&0x80)&&R(0x5E1)<2&&W(0x6117)<0x80&&R(0x5E3)!=d->give-1&&((W(0x62A3)>=0x14&&W(0x62A3)<0x18)||W(0x62A3)==0||W(0x62A3)==0x21)){ int k=d->give-1;      /* it is in his mouth, and he swallows it as after DOWN (18:B32E), as soon as he stands or walks */
     R(0x5E3)=0xFF; R(0x5E0)=1; R(0x5E6)=1; R(0x5E7)=1; R(0x5E2)=(u8)k; R(0x5E9)=0x80; R(0x5E8)=nes_peek(g,(u16)(0xE3CB+k)); W(0x6031)=0x18; ncall(g,-1,-1,0xCCA7,0x2E,1,0xB3); d->give_wait=120; }
@@ -94,7 +95,8 @@ void adv_world_shift(Adv *d,s32 x,s32 y){ NES *g=&d->n; int lx,ly; if(!d->world|
   lx=(W(0x6075)|W(0x6087)<<8)+(int)x; ly=(W(0x6099)|W(0x60AB)<<8)+(int)y;
   W(0x6075)=R(0x83)=(u8)lx; W(0x6087)=R(0x95)=(u8)(lx>>8); W(0x6099)=R(0xB9)=(u8)ly; W(0x60AB)=R(0xCB)=(u8)(ly>>8); if(y>0&&(W(0x6117)&0x80)) W(0x6105)=W(0x6117)=0; }
 int adv_world_hurt(Adv *d,int points,int from_right){ NES *g=&d->n; if(!d->world||points<1||d->hurt||R(0x5F9)||(R(0x597)&0x80)||d->fight!=ADV_F_RUN) return 0; d->hurt=points>48?48:points; d->hurt_right=from_right; return 1; }
-void adv_world_health(Adv *d,int n){ NES *g=&d->n; if(!d->world||(R(0x597)&0x80)) return; if(n<1){ R(0x597)=0; R(0x5F9)=0; d->hurt=48; return; } if(n>48) n=48; R(0x597)=(u8)(n-1); }
+void adv_world_health(Adv *d,int n){ NES *g=&d->n; if(!d->world||(R(0x597)&0x80)) return; if(n<1){ d->hurt=1000; return; }      /* the last blow: again in every step until the original has taken it (right after another blow it does not) */
+  if(n>48) n=48; R(0x597)=(u8)(n-1); }
 int adv_give(Adv *d,int power){ if(!d->world||power<0||power>=ADV_POWERS) return 0; if(d->give!=power+1){ d->give=power+1; d->give_wait=0; } return 1; }
 int adv_world_offer(Adv *d,int id,s32 x,s32 y,s32 hw,s32 hh,int power){ int i,f=-1; AdvOffer *o; if(!d->world) return -1;
   for(i=0;i<ADV_MAXOFFER;i++){ if(d->of[i].used&&d->of[i].id==id) break; if(!d->of[i].used&&f<0) f=i; }
@@ -111,6 +113,7 @@ int adv_world_shots(const Adv *d,AdvHazard *h,int max){ const NES *g=&d->n; int 
   return k; }
 /* each adv_step: before and after the frame */
 static u8 world_before(Adv *d,u8 b){ NES *g=&d->n; int i; d->asks=0; for(i=0;i<64;i++) d->gc[i].ok=0;
+  if(d->fight==ADV_F_LOST) d->watch[0xF859>>3]&=(u8)~(1<<(0xF859&7)); else d->watch[0xF859>>3]|=(u8)(1<<(0xF859&7));      /* his music calls are left out, but the death tune is his when he dies */
   if(d->give){ int k=d->give-1; if(R(0x5E3)==k){ d->give=0; d->give_wait=0; }
     else if(d->give_wait) d->give_wait--; }
   return b; }

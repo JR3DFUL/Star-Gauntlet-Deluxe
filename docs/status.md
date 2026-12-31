@@ -6,7 +6,6 @@ This page lists partial and planned features, and known issues.
 
 | Feature | State |
 | --- | --- |
-| Kirby (1993) | Nine of his abilities cannot be picked up yet: Fireball, Laser, Wheel, Freeze, Ball, Light, Back Drop, Throw and U.F.O. |
 | Co-op | The fights of Star Allies have been tested with two to four players, the others less. |
 | Fights | Most have been tested by scripted input only. |
 

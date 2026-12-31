@@ -173,7 +173,8 @@ static int won_at, clock_off;
 static void over(Ctx *c) {
     if (dv.fight != ADV_F_WON && dv.fight != ADV_F_WON_OVER) return;
     if (!clock_off) { clock_off = 1; won_at = frames_; call(c, F_WON, 1, (u64[]){the_boss}); call(c, F_TIME, 1, (u64[]){arena_()}); api->log("adv: %d the original's %s has no health left, the clock stops\n", frames_, THE.name); }
-    if (beaten) return; int end = dv.fight == ADV_F_WON_OVER; const char *why = "the original's ending is through"; f32 kx = dl_kirby ? rx(dv.kx) : heroes[0].pos.x, ky = dl_kirby ? ry(dv.ky) : heroes[0].pos.y + .5f;
+    if (beaten) return; static int pulled; if (dl_kirby && dv.fight == ADV_F_WON) { if (dv.kbreath) for (int i = 0; i < dv.ngroup; i++) if (dv.group[i].kind == ADV_K_BOSS) pulled = frames_; if (pulled > won_at && frames_ - pulled < 30 && frames_ - won_at < 1200) return; if (dv.kmouth && frames_ - won_at < 1200) return; }      /* a beaten mid boss lies there for 5 to 6 seconds and gives his ability: the fight waits while the original Kirby pulls him in or has him in his mouth, as the original's room does */
+    int end = dv.fight == ADV_F_WON_OVER; const char *why = "the original's ending is through"; f32 kx = dl_kirby ? rx(dv.kx) : heroes[0].pos.x, ky = dl_kirby ? ry(dv.ky) : heroes[0].pos.y + .5f;
     if (frames_ - won_at > 60) for (int i = 0; i < dv.ngroup && !end; i++) { const AdvGroup *g = &dv.group[i]; if (g->kind != ADV_K_ITEM) continue; f32 x = rx(g->x) - kx, y = ry(g->y) - ky; if (x * x + y * y < 1) end = 1, why = "Kirby has what he left"; } if (frames_ - won_at > OVER_WAIT) end = 1, why = "his ending was long enough";
     if (!end) return; W.nev = 1; W.ev[0].what = EV_CLEAR; beaten = 1;
 #ifdef TEST_ROUND
@@ -214,7 +215,7 @@ static void sound(void) { int n = adv_audio(&dl, dl_pcm, 1024); adv_sound(dl_pcm
 __declspec(dllimport) int SetEnvironmentVariableA(const char *, const char *);
 static int power_ready = -1; static int power_kept_(void);
 static void power_told(void) {      /* the ability he has now is his in the next room too (src_mod/adv_walk.c); the Star Rod stays in the original's last fights */
-    static int was = -2; if (frames_ < 3) { was = power_kept_(); return; } if (!dl_kirby || dv.fight != ADV_F_RUN || dv.ability == was) return; was = dv.ability; int p = was > 23 ? -1 : was; char b[3] = {(char)('0' + (p > 9 ? p / 10 : p)), (char)(p > 9 ? '0' + p % 10 : 0), 0}; SetEnvironmentVariableA("ADV_POWER", p < 0 ? 0 : b); api->log("adv: %d his ability: %d\n", frames_, dv.ability); }
+    static int was = -2; if (frames_ < 3) { was = power_kept_(); return; } if (!dl_kirby || (dv.fight != ADV_F_RUN && dv.fight != ADV_F_WON) || dv.ability == was) return; was = dv.ability; int p = was > 23 ? -1 : was; char b[3] = {(char)('0' + (p > 9 ? p / 10 : p)), (char)(p > 9 ? '0' + p % 10 : 0), 0}; SetEnvironmentVariableA("ADV_POWER", p < 0 ? 0 : b); api->log("adv: %d his ability: %d\n", frames_, dv.ability); }
 static void step(void) { sa_frame(); sound(); power_told(); int mx, my; if (dv.shown && rebase(0, &mx, &my)) { static int n; if (n++ < 60) api->log("adv: %d the picture comes to the edge of Deluxe's room: all moves by %d %d blocks\n", frames_, mx, my); open_ = 3; ground_ok = 0; bare_ = 10; for (int i = 0; i < 4; i++) { u64 h = player_(i); if (!h) continue; f32 *l = place_of(h); l[0] += mx; l[1] += my; edge_[i] += my; l[3] += mx; l[4] += my; heroes[i].pos.x += mx; heroes[i].pos.y += my; stay_[i][0] = l[0]; stay_[i][1] = l[1]; } for (int i = 0; i < SLOTS; i++) dl_held[i].x += mx, dl_held[i].y += my; ground_(); }
     W.left = pic_l(); W.right = pic_l() + 16; W.view = (Box2){{W.left, pic_b()}, {W.right, pic_t()}}; dl_objects(); }
 static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *c, void *u) {
