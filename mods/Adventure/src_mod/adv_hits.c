@@ -11,8 +11,10 @@ static void hit_through(Ctx *c, void *u) { hf[(int)(u64)u](c); }
 static void hcall(Ctx *c, int k, int n, const u64 *a) { if (!hf[k]) return; for (int i = 0; i < n; i++) pf_arg[2 + i] = a[i]; pf_frame.args = pf_arg + 2; pf_arg[1] = 0; px_plain(c, hf[k], (u64)&pf_ptr, c->x[1]); }
 static u64 bits(f32 v) { union { f32 f; u32 u; } q = {v}; return q.u; }
 static u64 hit_body(u64 h) { u64 o = dxg_peek(h + 448); return o && dxg_peek(dxg_peek(o + 16) + 4712) && dxg_peek(o + 8 + 4216) ? o + 8 : 0; }
-/* his points -> kind: 10, 16, 20, 26, 32, 36, 42, 52, 82, 94, 120, 150 points in Deluxe's table (blows of its Kirby) */
-static int hit_kind(int d) { static const short t[][2] = {{2, 5}, {3, 15}, {4, 84}, {5, 178}, {6, 90}, {7, 279}, {8, 264}, {10, HIT_STAR}, {16, 436}, {18, 439}, {25, 327}, {29, 322}}; int n = sizeof t / sizeof *t, i = 0; while (i < n - 1 && t[i][0] < d) i++; return t[i][1]; }
+/* what the original's bosses and mid bosses (flags C0 of the hit record) do not feel: the puff (shot 5, 39:80E0), the slide (1, 39:8366) and 6 (39:83A7). It keeps class 1 (byte 9 of the row in the table of attacks), which a boss of Deluxe lets go as long as he has health (afa2b0); everybody else takes it */
+static int hit_soft(const AdvHazard *s) { return s->slot >= 6 ? s->type == 5 : s->type == 1 || s->type == 6; }
+/* his points -> kind, all of class 2 or more: 12, 16, 20, 26, 32, 36, 42, 52, 82, 94, 120, 150 points in Deluxe's table (blows of its Kirby) */
+static int hit_kind(int d) { static const short t[][2] = {{2, 193}, {3, 6}, {4, 84}, {5, 178}, {6, 90}, {7, 279}, {8, 264}, {10, HIT_STAR}, {16, 436}, {18, 439}, {25, 327}, {29, 322}}; int n = sizeof t / sizeof *t, i = 0; while (i < n - 1 && t[i][0] < d) i++; return t[i][1]; }
 enum { HIT_PARTS = 4 }; static int hit_part_on[HIT_PARTS], hit_part_kind[HIT_PARTS];
 static ImportFn orig_rec; static void on_rec(Ctx *c, void *u) { u64 r = c->x[1]; (void)u; if (on && r && (int)dxg_peek(r + 1488) > 0) { int k = (int)dxg_peek(r + 1508), hit = 0;
         for (int p = 0; p < 3; p++) if (hit_part_on[p] && hit_part_kind[p] == k) { hit = 1; if (dl.serial[6 + p]) adv_world_shot_gone(&dl, 6 + p); } if (hit_part_on[3] && hit_part_kind[3] == k) hit = 1;
@@ -26,5 +28,5 @@ static void hits(Ctx *c, u64 h, PixV3 at) {      /* once per frame after the ori
         f32 x = s[i].x / 4096.f - at.x, y = -s[i].y / 4096.f - at.y, w = s[i].hw / 4096.f, t = s[i].hh / 4096.f, r = w < t ? w : t; if (r < .05f) r = .05f; a[p][0] = x - (w > t ? w - r : 0); b[p][0] = x + (w > t ? w - r : 0); a[p][1] = y - (t > w ? t - r : 0); b[p][1] = y + (t > w ? t - r : 0);
         if (!hit_part_on[p] || age[p] >= 50 || (p < 3 && serial[p] != dl.serial[s[i].slot])) due = 1, age[p] = 0, serial[p] = dl.serial[s[i].slot];
         if (due && frames - blow >= 30) { hcall(c, H_RENEW, 1, (u64[]){o}); due = 0; blow = frames; static int m; if (m++ < 400) api->log("adv: %d a blow with %s (slot %d type %d), %d points, at %d %d from him, half %d x %d\n", frames, adv_power() < 0 ? "nothing" : power_name[adv_power()], s[i].slot, s[i].type, s[i].damage, wm(x), wm(y), wm(w), wm(t)); }
-        int k = hit_part_kind[p] = hit_kind(s[i].damage); hcall(c, H_CLEAR, 2, (u64[]){o, (u64)p}); hcall(c, H_ADD, 6, (u64[]){o, (u64)p, 0, bits(r), (u64)a[p], (u64)b[p]}); hcall(c, H_KIND, 3, (u64[]){o, (u64)p, (u64)k}); hit_part_on[p] = 1; }
+        int k = hit_part_kind[p] = hit_soft(&s[i]) ? (s[i].damage < 3 ? 5 : 15) : hit_kind(s[i].damage); hcall(c, H_CLEAR, 2, (u64[]){o, (u64)p}); hcall(c, H_ADD, 6, (u64[]){o, (u64)p, 0, bits(r), (u64)a[p], (u64)b[p]}); hcall(c, H_KIND, 3, (u64[]){o, (u64)p, (u64)k}); hit_part_on[p] = 1; }
     for (int p = 0; p < HIT_PARTS; p++) if (hit_part_on[p] && !used[p]) hit_part_on[p] = 0, hcall(c, H_CLEAR, 2, (u64[]){o, (u64)p}); }

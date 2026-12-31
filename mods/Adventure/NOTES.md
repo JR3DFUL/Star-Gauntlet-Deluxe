@@ -93,3 +93,7 @@ In Deluxe: the mask is Kirby (Blue) = number 2 in the table 159f0a0, label Kirby
 - Deluxe's unseen Kirby: sound sources hero+656, 8 .. 1304 his own; silent through 10fcd98 while the original's walks (adv_walk.c) or fights (adv_deluxe.c).
 - Pause in a fight: counted by controller reads without a step (15), not by the clock.
 - On Landia (Deluxe's fight "Lor EX & Magolor", room 427): level ground at a height that is not a whole block is unknown to the original, he falls without end in it. adv_world_ride gives him a floor of his own (gorgx/gorgy = the ground's origin) and only moves his place outside (orgx/orgy).
+
+## Weak blows in Deluxe
+A row of Deluxe's table of attacks is 56 bytes; the points are the u16 at +4, byte 9 is the class of the blow. A boss drops every blow of class 1 as long as he has health (afa2b0); everybody else takes it. Kinds 5 (10 points) and 15 (16 points) are of class 1, so blows of 1 to 3 points of the original never hurt a boss. Now kinds 193 (12 points) and 6 (16 points), both of class 2.
+Class 1 is kept for what the original's bosses and mid bosses do not feel either (flags C0 of the hit record): the puff (shot 5, 39:80E0), the slide (1, 39:8366) and 6 (39:83A7). The water gun (type 4 in his hand, 2 points) does count there (39:8390).

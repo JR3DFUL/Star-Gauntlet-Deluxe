@@ -67,3 +67,7 @@ e18108 (manager = hero+544, number) makes what steers it; e19330 (manager) puts 
 1F:4232 with FF ends the music (as the original does at its own start). The room mode (dl2_start_world) must call it before its music calls are left out, or the title's music (2E) plays on for ever in Deluxe's rooms. Checked by tools/dl2hush.c.
 A pause of the fight is told by the controller being read 15 times without a step, never by the clock: a PC that stops for a quarter of a second is no pause. Checked by tools/dl2slip.c and by -DTEST_STALL=113.
 Deluxe's own Kirby goes along unseen: his sound sources are at hero+656 (8 .. 1304 his own, from 1304 on the game's), every start of a sound goes through 10fcd98 (source, bank, name).
+
+## Weak blows in Deluxe
+A row of Deluxe's table of attacks is 56 bytes; the points are the u16 at +4, byte 9 is the class of the blow. A boss drops every blow of class 1 as long as he has health (afa2b0); everybody else takes it. Kinds 5 (10 points) and 15 (16 points) are of class 1, so blows of 1 to 3 points of the original never hurt a boss. Now kinds 193 (12 points) and 6 (16 points), both of class 2.
+Class 1 is kept for what the original's bosses do not feel either: a shot of kind 0 (0:2730, flag bit 5 of the thing) and a blow of kind 2 (0:26A9, flag bit 2). Flags 2D and 3F are all a boss ever has.
