@@ -494,6 +494,7 @@ static void on_block(Ctx *c, void *u) { u64 to = c->x[0]; (void)u; if (pool_more
 static void on_cut(Ctx *c, void *u) { (void)u; if (pool_more && !file_place && c->x[0] == FILE_SIZE) { Ctx was = *c; c->x[0] += MORE_ROOM; orig_cut(c); if (c->x[0]) file_place = c->x[0]; else *c = was, orig_cut(c); return; }
     if (file_place && c->x[0] == FILE_NEXT) { u64 h = FILE_HEAP; if (PEEK(h + 80, u64) == FILE_SIZE && PEEK(h + 88, u64) == file_place && PEEK(h + 96, u64) == file_place && PEEK(h + 104, u64) == file_place + FILE_SIZE) { PEEK(h + 80, u64) += MORE_ROOM; PEEK(h + 104, u64) += MORE_ROOM; api->log("hub: room for files: %d MB\n", (int)(PEEK(h + 80, u64) >> 20)); } else api->log("hub: the heap of the files is not as expected\n"); file_place = 0; pool_more = 0; }
     orig_cut(c); }
+#include "room.c"      /* only the memory the game really uses */
 __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     int h1, h2, h3, h4;
     api = a;
@@ -505,6 +506,7 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     { char w[8]; if (GetEnvironmentVariableA("HUB_FAST", w, 8) - 1 < 2) for (int i = 0; w[i]; i++) fast = fast * 10 + w[i] - '0'; }
     { char w[8]; if (GetEnvironmentVariableA("HUB_WEAR", w, 8) == 4) wear[0] = (w[0] - '0') * 10 + w[1] - '0', wear[1] = (w[2] - '0') * 10 + w[3] - '0'; }
 #endif
+    room_start();
     if (!a->hook(POOL_BLOCK, on_block, 0, &orig_block) || !a->hook(HEAP_CUT, on_cut, 0, &orig_cut)) a->log("hub: no more room for files\n");
     if (!a->hook(PAD_READ, on_pad, 0, &orig_pad)) a->log("hub: controller hook failed\n");      /* before the bosses' own, so they see what it presses */
     if (!a->hook(BOSS_NAME, on_bossname, 0, &orig_bossname) || !a->hook(SET_TEXT, on_settext, 0, &orig_settext)) a->log("hub: the bosses' names cannot be set\n");      /* before the boss mods: they call the first one too */
