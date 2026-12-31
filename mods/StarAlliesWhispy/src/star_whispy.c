@@ -563,7 +563,13 @@ static void light_dump(void) {
 static void hero_in(void) {
     u64 h = hero_(); ME->live = h != 0; if (!h) return; if (own_(who)) { lost = 0; return; } f32 *l = &AT(AT(h, 264, u64), 32, f32); Obj *o = ME; V3 was = o->pos; o->hero = 1; o->id = who + 1; o->pos = (V3){l[0] + OX, l[1] + OY, o->state[0] ? l[2] : 0}; o->vel = (V3){o->pos.x - was.x, o->pos.y - was.y, 0}; o->center = (V3){0, .5f, 0}; o->radius = .5f; { int now = AT(AT(h, 592, u64), 0, int); static int n; lost = frames_ > 5 && now < o->hp ? o->hp - now : 0; if (lost && n++ < 40) api->log("star: %d Kirby hurt for %d, %d left, at %d %d\n", frames_, o->hp - now, now, m_(o->pos.x), m_(o->pos.y)); o->hp = now; } o->hp_max = AT(AT(h, 592, u64), 4, int); { u64 a = peek(peek(h + 304) + 24), q = a ? peek(a + 5784) : 0; if (q && !hxg[who].on) o->right = AT(q, 0, u8) != 0; }      /* which way he faces: see facing() */ o->air = o->pos.y > ground_of(o->pos.y) + .1f; o->age++;
 }
-static void heroes_in(void) { u64 hm = AT(AT(the_boss, 0, u64), 384, u64); nhero = hm ? AT(hm, 312, int) : 0; if (nhero > 4) nhero = 4; for (who = 0; who < 4; who++) { if (who < nhero) hero_in(); else heroes[who].live = 0; } who = 0; }
+/* where a lost player flies back to (Deluxe's StateSpaceJump). The host's first state chooses a fixed place (ab6320: 2 in the list of the players at +2068; with 0 or 1 whoever is outside dies, e72440) and names none, so it was 0/0,
+   under the floors. Star Allies brings a lost hero to the leader (Scn.Step.Hero.Common.StateSpaceJump: InitiativeManager.takerNoHighest), and no boss of it asks for another place: so the place is where player one is; if he is
+   dead, gone or outside himself, where the next one is, and if there is nobody, where the last one was */
+static void way_back(u64 list) { f32 *to = list ? &AT(list, 2072, f32) : 0; if (!to) return;
+    for (int i = 0; i < nhero; i++) { u64 h = player_(i); if (!h || AT(AT(h, 592, u64), 0, int) <= 0) continue; f32 *l = &AT(AT(h, 264, u64), 32, f32), x = l[0] + OX, y = l[1] + OY;
+        if ((to[0] || to[1]) && (x < W.cage.lo.x || x > W.cage.hi.x || y < W.cage.lo.y || y > W.cage.hi.y)) continue; to[0] = l[0]; to[1] = l[1]; to[2] = 0; return; } }
+static void heroes_in(void) { u64 hm = AT(AT(the_boss, 0, u64), 384, u64); nhero = hm ? AT(hm, 312, int) : 0; if (nhero > 4) nhero = 4; way_back(hm); for (who = 0; who < 4; who++) { if (who < nhero) hero_in(); else heroes[who].live = 0; } who = 0; }
 static u64 camera_(void) { return home_ && !room_gone ? AT(AT(home_, 144, u64), 16, u64) : 0; }
 static void hold(void) {
     u64 cam = camera_(), lock = AT(AT(AT(the_boss, 0, u64), 144, u64), 24, u64); f32 x = W.cam_target.x + W.quake.x - OX, y = W.cam_target.y + W.quake.y - OY, h = W.cam_height / 2, w = h * AT(cam, 200, f32);
@@ -909,17 +915,21 @@ static void no_move(Ctx *c, void *u) { static int n; if (n++ < 3) api->log("star
 /* the end of the boss and of his room. While the room is being taken down the answers that only compare (no_crash, no_spin, no_trail, no_sweep) stay as they are; afterwards nothing of the fight is left */
 /* A room's step (10255ac): first Deluxe's players step (b39b78) and are held inside the bounds of its camera (b05efc, the player's part at +784), then its boss, and only there does the fight begin and set its own bounds (hold).
    So whoever had arrived a step earlier was still held inside those of the room's file: in King Dedede's room they end at 38, the players stand on 47 and fell down two halls; at Pon & Con they end at 18, the players stand at 21.
-   Deluxe has a switch for it (+16 of that part, used by many of its players' moves): it is off for the players' step until the fight has begun; walls and ground stay */
+   Deluxe has a switch for it (+16 of that part, used by many of its players' moves): it is off for the players' step until the fight has begun; walls and ground stay.
+   For the same reason nobody is lost before that: early in a step (edddf8) whoever but player one stands outside the bounds kept at the end of the step before (ec70e0), or outside what was seen then, has to fly back, and so did
+   player two at Dedede and Pon & Con before the first blow. That question is left out until the players have kept the fight's own bounds once */
+static int settled_; static ImportFn orig_lost; static void astray(Ctx *c, void *u) { (void)u; if (!settled_ && (int)peek(peek(peek(c->x[0])) + 1684) == 401) { c->x[0] = 0; return; } orig_lost(c); }
 static ImportFn orig_players; static void players_first(Ctx *c, void *u) { (void)u; u64 part[4] = {0}, comp = begun_ ? 0 : peek(c->x[0]), list = comp && (int)peek(peek(comp) + 1684) == 401 ? peek(comp + 384) : 0;      /* the room of every fight; the rest rooms have others */
     for (int i = 0, n = list ? (int)peek(list + 312) : 0; i < n && i < 4; i++) { u64 h = peek(list + 320 + 8 * i), q = h ? peek(h + 784) : 0; if (q && (peek(q + 16) & 255) == 1) part[i] = q, AT(q, 16, u8) = 0; }
     orig_players(c);
-    for (int i = 0; i < 4; i++) if (part[i]) AT(part[i], 16, u8) = 1; }
+    for (int i = 0; i < 4; i++) if (part[i]) AT(part[i], 16, u8) = 1;
+    settled_ = begun_; }
 static ImportFn orig_boss_end, orig_room_end;
 static void boss_end(Ctx *c, void *u) { (void)u; if (the_boss && c->x[0] == the_boss) { boss_gone = 1; api->log("star: %d Deluxe takes the boss away, his room is %s\n", frames_, room_gone ? "going too" : "still there"); } orig_boss_end(c); }
 static void room_end(Ctx *c, void *u) {
     (void)u; u64 r = c->x[0]; if (!the_boss || !home_ || r != home_) { orig_room_end(c); return; }
     if (opened) { u64 a = peek(r + 280); for (int k = 0; k < 2; k++) if (room_[k] && (!a || peek(a + 16 + 8 * k) != room_[k])) { room_[k] = 0; api->log("star: room list %d is not there any more\n", k); } walls(0); }      /* put back while it is still the room's: the next fight's start would write into memory that is somebody else's */
-    room_gone = 1; begun_ = 0; orig_room_end(c);
+    room_gone = 1; begun_ = settled_ = 0; orig_room_end(c);
     running = 0; room_over = 1; the_boss = home_ = boss_home = the_gauge = dx_model = room_music = his_ability = 0; for (int i = 0; i < 4; i++) known[i] = 0, run_at[i] = 0, striker_[i] = (Carrier){0}; for (int i = 0; i < 96; i++) car[i] = (Carrier){0};
 #ifdef REAL_LAND
     for (int i = 0; i < 16; i++) ld_[i].g = 0; ld_man = 0;
@@ -950,6 +960,7 @@ __declspec(dllexport) void mod_hooks(const KirbyModApi *a) {
 #endif
     if (!a->hook(G + 0x99330c, boss_end, 0, &orig_boss_end) || !a->hook(G + 0xb0cc14, room_end, 0, &orig_room_end)) a->log("star: the end of the room was not found\n");
     if (!a->hook(G + 0xb39b78, players_first, 0, &orig_players)) a->log("star: the players' step was not found\n");
+    if (!a->hook(G + 0xedddf8, astray, 0, &orig_lost)) a->log("star: the way back of a lost player was not found\n");
     if (!a->hook(G + 0xe721e0, dead_check, 0, &orig_dead)) a->log("star: how a player falls was not found\n"); fx_hooks();
 #ifdef SA_BOSS
     body_hooks();
