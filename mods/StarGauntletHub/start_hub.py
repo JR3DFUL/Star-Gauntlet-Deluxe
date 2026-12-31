@@ -223,7 +223,7 @@ def main():
     sys.argv[1:] = [a for a in sys.argv[1:] if a != '--story']
     look, friend = option('--look', LOOKS, 'voxel'), option('--friend', FRIENDS, None)
     playable = {i: b for i, b in BOSSES.items() if b['playable'] and there(b['hub'])}
-    missing = sorted({b['game'] for b in BOSSES.values() if b['playable'] and not there(b['hub'])})
+    missing = sorted({b['game'] for b in BOSSES.values() if b['playable']} - {b['game'] for b in playable.values()})    # games without a single fight here
     if missing:
         print('Not set up on this PC, so not in the run: %s' % ', '.join(missing))
     only = ids('--only', playable)
