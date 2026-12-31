@@ -200,6 +200,7 @@ class Maker:
         self.tool('port_gradeslot.py', D, o, t, boss=b)
         shutil.copytree(t, o, dirs_exist_ok=True)
         shutil.rmtree(t)
+        self.tool('port_water.py', S, D, o, boss=b)
         self.tool('sa_fx.py', os.path.join(self.gen, 'recipes.txt'), S, D, o, '-', b, boss=b)
 
     def room_boss(self, b, top):

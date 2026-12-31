@@ -1,6 +1,11 @@
 /* depth.c : Star Allies' depth blur of the arena. Deluxe's program still holds the same blur (PostEffect.DepthOfField) but its Step scene never uses it: it is made here once and
    drawn where Star Allies draws it, after everything see-through and before the bloom.
-   Star Allies' room: Dof kind 2 "GrassMedium" / "Default": focus = play plane - 5, sharp up to 22 behind the focus, then blurred more and more over 300 up to rate 1. */
+   Star Allies has two kinds (the room file: @Dof, DofKind). Kind 2 (DofGather.cndbin, sa 2502d0): focus = distance of the camera + FocusPlaneOffset, sharp up to FarStartLength behind
+   the focus, then blurred more and more over FarWidth up to rate 1. Kind 1 (Dof.cndbin, sa 25017c): from DofMinDepth behind the play plane to DofMaxDepth behind it.
+   The numbers of a room stand in its boss header: DOF_GATHER offset, start, width or DOF_PLANE from, to; without one: "Default". Not here: what kind 2 blurs in front of the focus and the colour kind 1 lays over (DofBleedColor). */
+#ifndef DOF_GATHER
+#define DOF_GATHER -5, 22, 300
+#endif
 static ImportFn o_dof, o_dofnew, o_tone; static u64 dof; static int dof_log;
 static f32 m_root(f32 v) { f32 r = v > 1 ? v : 1; for (int i = 0; i < 20; i++) r = .5f * (r + v / r); return r; }
 static void dof_make(Ctx *c) {
@@ -12,7 +17,12 @@ static void dof_draw(Ctx *c) {
     f32 *m = &AT(dof, 11752, f32), *p = &AT(dof_cam, 0, f32), far = cam_far();      /* the eye of view_ (star_whispy.c) */
     for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) m[4 * i + j] = p[4 * j + i];
     /* the blur counts what lies ahead of the camera as negative (measured: a range of 0 to -1 blurs everything, 0 to 1 nothing) */
-    AT(dof, 11816, f32) = -(far - 5 + 22); AT(dof, 11820, f32) = -(far - 5 + 22 + 300); AT(dof, 11824, f32) = 1; if (dof_log++ % 600 == 0) api->log("depth: blur from %d on, camera %d away, near %d far %d\n", m_(far + 17), m_(far), m_(AT(dof_cam, 224, f32)), m_(AT(dof_cam, 228, f32)));
+#ifdef DOF_PLANE
+    static const f32 plane[2] = {DOF_PLANE}; f32 z = AT(dof_cam, 272, f32), from = z + plane[0], to = z + plane[1];
+#else
+    static const f32 gather[3] = {DOF_GATHER}; f32 from = far + gather[0] + gather[1], to = from + gather[2];
+#endif
+    AT(dof, 11816, f32) = -from; AT(dof, 11820, f32) = -to; AT(dof, 11824, f32) = 1; if (dof_log++ % 600 == 0) api->log("depth: blur from %d to %d, camera %d away, near %d far %d\n", m_(from), m_(to), m_(far), m_(AT(dof_cam, 224, f32)), m_(AT(dof_cam, 228, f32)));
 #ifdef DOF_CYCLE
     { static int n, was = -1; int k = n++ / 40 % 2; if (k != was) api->log("depth: blur %d\n", k); was = k; if (!k) return; }
 #endif

@@ -16,10 +16,4 @@ for x in c['objects']:
                 if v[0] in ('FarZ','NearZ'): v[3]=src[v[0]]
                 if v[0]=='Type': v[3]=(6).to_bytes(4,'little') # his type 1 is Deluxe's 2, read from both games' code: tools/port_gradetype.py puts it in
 out(q,cnd.write(c))
-q=r'\cinemoparam\Step\Decoration\Log\LandProp.cndbin'; c=cnd.read(open(O+q,'rb').read(),True)
-for x in c['sections']:
-    if x[0]=='@ColorGrading':
-        for _,V in x[3]:
-            for v in V:
-                if v[0]=='ColorGradingParam': v[3]='Log'
-out(q,cnd.write(c))
+# which rooms ask for it: port_room_sa.py

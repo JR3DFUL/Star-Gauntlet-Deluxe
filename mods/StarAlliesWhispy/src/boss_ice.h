@@ -1,4 +1,5 @@
 /* boss_ice.h : Francisca (ExecutiveIce) of Star Allies (map/Step/Etc/Arena/Boss12). See boss_kracko.h */
+#define DOF_GATHER -1, 30, 100      /* @Dof of Boss12: kind 2, "Near" */
 #define BOSS_ID "ice"
 #define OX 0.0f                 /* script world minus Deluxe room (which.py: at) */
 #define OY 1.0f

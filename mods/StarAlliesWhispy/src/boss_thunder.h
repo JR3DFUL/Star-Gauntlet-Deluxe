@@ -1,4 +1,5 @@
 /* boss_thunder.h : Zan Partizanne (ExecutiveThunder) of Star Allies (map/Step/Etc/Arena/Boss14). See boss_kracko.h */
+#define DOF_GATHER -1, 30, 100      /* @Dof of Boss14: kind 2, "Near" */
 #define BOSS_ID "thunder"
 #define OX 0.0f                 /* script world minus Deluxe room (which.py: at) */
 #define OY 1.0f

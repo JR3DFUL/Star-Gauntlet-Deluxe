@@ -91,6 +91,11 @@ def the_room():
     sx, sy, sz = U('<3f', value(s, '@Komorebi', 'KomorebiSize')[3])
     for k, v in (('Left', cx - X0 - sx / 2), ('Right', cx - X0 + sx / 2), ('Top', cy - Y0 + sy / 2), ('Bottom', cy - Y0 - sy / 2), ('Near', cz + sz / 2), ('Far', cz - sz / 2)):
         put('@ShadowFilterParam', k, fl(v))
+    put('@ShadowFilterParam', 'Enabled', value(s, '@Komorebi', 'KomorebiUse')[3])
+    # light as if through water: Deluxe asks the room for it, not the scenery (dx b52178); the kinds: port_water.py
+    for _, V in next(x for x in s['sections'] if x[0] == '@Caustics')[3]:
+        for v in V:
+            put('@Caustics', v[0], fl(U('<f', v[3])[0] - Y0) if v[0] == 'CausticsHeightThreshold' else v[3])
     put('@ShadowFilterParam', 'ProjRotDegH', pat['ProjRotH'])
     put('@ShadowFilterParam', 'ProjRotDegV', pat['ProjRotV'])
     for g, V in next(x for x in c['sections'] if x[0] == '@ShadowFilterParam')[3]:
@@ -105,7 +110,7 @@ def the_room():
     c = cnd.read(open(DX + q, 'rb').read(), True)
     n = 0
     for x in s['sections']:
-        if x[0] in ('@DecoLand', '@HeightFog', '@PlaneReflection', '@Caustics'):
+        if x[0] in ('@DecoLand', '@HeightFog', '@PlaneReflection'):
             for v in x[3][0][1]:
                 try:
                     value(c, x[0], v[0])[3] = v[3]
@@ -113,7 +118,8 @@ def the_room():
                 except StopIteration:
                     pass
     value(c, '@Dof', 'DofParam')[3] = 'None'
-    value(c, '@ColorGrading', 'ColorGradingParam')[3] = 'Log' if WHICH['room'] == 'Boss01' else 'None'      # carries Star Allies' tables: port_grading.py
+    # the room's own colour table, under the name that port_gradeslot.py gives it; no name there = no table (sa 1d39c0)
+    value(c, '@ColorGrading', 'ColorGradingParam')[3] = {'Grass_01': 'StarAllies', 'PVolcano': 'StarAlliesPVolcano'}.get(value(s, '@ColorGrading', 'ColorGradingParam')[3], 'None')
     out(q, cnd.write(c))
     print('  settings taken over:', n)
 
@@ -141,6 +147,8 @@ def light():
                         n += 1
         if x[0] == '@ColorShade':
             next(v for _, D in x[3] for v in D if v[0] == 'ColorShadeIsEnabled')[3] = bytes(4)
+        if x[0] == '@ShadowCommon':      # how hard a shadow is close to what casts it: no setting there but a number in the program (sa 49064, 1ba4e8)
+            next(v for _, D in x[3] for v in D if v[0] == 'ShadowSharpness')[3] = struct.pack('<f', 400)
     new = cnd.write(c)
     b = dx.find(b'BNTX')
     f = fres.F(bytes(dx))

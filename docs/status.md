@@ -24,7 +24,8 @@ This page lists partial and planned features, and known issues.
 | Issue | Where |
 | --- | --- |
 | Large parts of the picture are black. | Francisca EX (Star Allies) |
-| Colors, shadows or the blur of the background differ from the original. | Several arenas of Star Allies |
+| Two of the enemies he drops in the second half of the fight, Burning Leo and the water enemy, cannot be seen. | Yggy Woods (Star Allies) |
+| Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
 | The game can close by itself in the second half of the fight. A fix is in place for one build of Kirby: Redream only. | Mr. Dooter and Mr. Dooter EX |
 
 ## Known issues of Kirby: Redream

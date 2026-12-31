@@ -1,4 +1,5 @@
 /* boss_fire.h : Flamberge (ExecutiveFire) of Star Allies (map/Step/Etc/Arena/Boss13). See boss_kracko.h */
+#define DOF_PLANE 10, 220      /* @Dof of Boss13: kind 1, "FortWallStrength" */
 #define BOSS_ID "fire"
 #define OX 0.0f                 /* script world minus Deluxe room (which.py: at) */
 #define OY 1.0f

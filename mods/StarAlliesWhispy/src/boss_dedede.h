@@ -1,4 +1,5 @@
 /* boss_dedede.h : King Dedede of Star Allies (map/Step/Etc/Arena/Boss05). See boss_kracko.h */
+#define DOF_GATHER -1, 30, 2000      /* @Dof of Boss05: kind 2, "MaxFar" */
 #define BOSS_ID "dedede"
 #define OX 69.0f                /* script world minus Deluxe room (which.py: at) */
 #define OY 0.0f
