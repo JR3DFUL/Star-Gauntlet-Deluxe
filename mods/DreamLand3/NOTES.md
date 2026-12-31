@@ -1,0 +1,32 @@
+# Dream Land 3: where the parts come from
+
+Everything the player sees and hears is made on their own PC from their own ROM. No game data is in this folder.
+
+| File | Origin |
+|---|---|
+| `dsp_table` in `src/dsp.h` | The sound unit's table for the points between two samples is worked out at the start and lies nowhere as numbers. **Formula and constants are those of the emulator ares** (`ares/sfc/dsp/gaussian.cpp`), ISC licence, (c) 2004-2025 ares team, Near et al. ISC is compatible with GPL-3.0; its notice stands below and in `src/gauss_LICENSE.txt`. |
+| `src/cpu65.h` | Written for this project. Lengths, cycles and flags checked against the table at 6502.org (65C816 opcodes) with a second model of our own. |
+| `src/spc.h` | Written for this project. Cycles and flags checked against wiki.superfamicom.org (SPC700 reference) with a second model of our own. The console's 64 bytes of start program are not included; `spc_boot` does their job. |
+| `src/dsp.h` | Written for this project, apart from the table above. Rates and clock offsets checked on 2026-12-31 against snes.nesdev.org ("DSP envelopes"): the same. |
+| `src/ppu.h`, `src/snes.c` | Written for this project. Checked against snes.nesdev.org (PPU registers), problemkaputt.de (fullsnes) and wiki.superfamicom.org (SA-1). |
+
+No emulator's source file was open while these files were written, but the author (Claude) knows such programs from training. The ares formula was recognised afterwards, by comparing.
+
+## Notice for the formula of the table
+
+The formula in dsp_table (src/dsp.h) is that of ares (https://github.com/ares-emulator/ares,
+ares/sfc/dsp/gaussian.cpp; that file names no other author). Read on 2026-12-31. Its licence (ISC):
+
+Copyright (c) 2004-2025 ares team, Near et al
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.

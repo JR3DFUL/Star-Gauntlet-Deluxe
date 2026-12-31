@@ -23,6 +23,7 @@ rejected.
 | Kirby's Dream Land | Optional | USA, Europe | `.gb`, or a `.zip` that contains it | 262,144 bytes | `40f25740` |
 | Kirby's Adventure | Optional | USA, Rev 1 | `.nes`, or a `.zip` that contains it | 786,448 bytes | `5ed6f221` (without the 16 bytes in front) |
 | Kirby's Dream Land 2 | Optional | USA, Europe | `.gb`, or a `.zip` that contains it | 524,288 bytes | `8dc07c35` |
+| Kirby's Dream Land 3 | Optional | USA | `.sfc` or `.smc`, or a `.zip` that contains it | 4,194,304 bytes | `ec8a48f6` (without the 512 bytes some copies have in front) |
 | Kirby Star Allies | Optional | 1.0.0, without an update | `.nsp` or `.xci`, or a folder with `romfs` and `exefs` as `games/StarAllies` | | |
 
 The two Switch games also need the **`prod.keys`** of your own console. The installer finds the file

@@ -28,6 +28,7 @@ SHADES = [(0xE0, 0xF8, 0xD0), (0x88, 0xC0, 0x70), (0x34, 0x68, 0x56), (0x08, 0x1
 DREAM_LAND = ['3-%d' % i for i in range(8)]
 DREAM_LAND_2 = ['4-' + n for n in '0123456789abcde']
 ADVENTURE = ['5-' + '0123456789abcdefghijklmnopqrstuvwxyz'[i] for i in range(22)]
+DREAM_LAND_3 = ['k-' + n for n in '0123456789ab']
 # each boss's own picture in Star Allies' display (a file there names two: his own and the one of the boss after him)
 STAR_ALLIES = {'1-0': 'StageSs1-4^o', '2-0': 'StageSs4-2^u', '6-0': 'StageSs4-10^u', '7-0': 'StageSs3-6^u', '8-0': 'StageSsBknight^u', '9-0': 'StageSs3-5^u', 'a-0': 'StageSs3-3^u', 'b-0': 'StageSs4-14^u', 'c-0': 'StageSs4-12^u', 'd-0': 'StageSs4-8^u', 'e-0': 'StageSsHiness^u',
                'f-0': 'StageSs2-5^u', 'g-0': 'StageSs1-5^u', 'h-0': 'StageSs3-1^u', 'i-0': 'StageSsLastBoss^u', 'j-0': 'StageSsLastBossEx^u'}
@@ -242,6 +243,30 @@ def adventure(rom, dll):
         yield n, px
 
 
+def dream_land_3(rom, start, dll):
+    """Kirby's Dream Land 3: 256 points wide, 0xAARRGGBB; the boss as large as his box allows, a little to the right of the word NEXT"""
+    f = ctypes.CDLL(os.path.abspath(dll)).dl3_portrait
+    f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+    with open(rom, 'rb') as g, open(start, 'rb') as s:
+        rom, start = g.read(), s.read()
+    for i, n in enumerate(DREAM_LAND_3):
+        out, box = ctypes.create_string_buffer(256 * 224 * 4), (ctypes.c_int * 4)()
+        lines = f(rom, len(rom), start, len(start), i, out, box)
+        if not lines:
+            continue
+        x0, y0, x1, y1 = box
+        k = next((k for k in (4, 3, 2) if x1 - x0 <= 300 // k and y1 - y0 <= H // k - 4), 2)
+        w, h = -(-W // k), -(-H // k)
+        left, top = min(256 - w, max(0, (x0 + x1) // 2 - 300 // k)), min(lines - h, max(0, (y0 + y1) // 2 - h // 2))
+        raw = out.raw
+        px = []
+        for y in range(H):
+            for x in range(W):
+                o = ((top + y // k) * 256 + left + x // k) * 4
+                px.append((raw[o + 2], raw[o + 1], raw[o], shade(x, y)))
+        yield n, px
+
+
 def star_allies(romfs):
     import re
     import texs
@@ -287,6 +312,9 @@ def main():
     if '--adventure' in a:
         k = a.index('--adventure')
         made += adventure(a[k + 1], a[k + 2])
+    if '--dream-land-3' in a:                        # its rom, the state made from it and dl3_portrait.dll
+        k = a.index('--dream-land-3')
+        made += dream_land_3(*a[k + 1:k + 4])
     if '--star-allies' in a:
         made += star_allies(a[a.index('--star-allies') + 1])
     d = load(os.path.join(dx, FILE))

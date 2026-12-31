@@ -40,6 +40,7 @@ Put your copies of the optional games into a folder named `games`, open `Setup S
 | Dream Land | Optional | 16 fights, Kirby (1992) |
 | Adventure | Optional | 44 fights, Kirby (1993) |
 | Dream Land 2 | Optional | 15 fights, Kirby (1995) |
+| Dream Land 3 | Optional | 12 fights |
 | Star Allies | Optional | 14 fights |
 
 [Install](docs/player/install.md#supported-games) has the supported versions, with their sizes and checksums.

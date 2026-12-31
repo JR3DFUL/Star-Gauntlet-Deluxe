@@ -9,6 +9,7 @@ once it is set up.
 | Dream Land | 16 | 8 | 8 (Extra Game) |
 | Adventure | 44 | 22 | 22 (Extra Game) |
 | Dream Land 2 | 15 | 15 | |
+| Dream Land 3 | 12 | 12 | |
 | Star Allies | 14 | 10 | 4 |
 
 ## Return to Dream Land Deluxe
@@ -33,6 +34,11 @@ Orb, Nightmare Wizard. Each also as in the Extra Game.
 
 Whispy Woods, Nruff & Nelly, Sweet Stuff, Ice Dragon, Mr. Shine & Mr. Bright, Kracko, King Dedede, Dark Matter, Efreeti, Jumper Shoot,
 Master Green, Blocky, Mr. Frosty, Waiu, Captain Stitch.
+
+## Dream Land 3
+
+Whispy Woods, Acro, Pon & Con, Ado, King Dedede, Dark Matter & Zero (one fight after the other), Captain Stitch, Yuki, Blocky, Jumper
+Shoot, Boboo, Haboki.
 
 ## Star Allies
 
