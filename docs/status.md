@@ -6,7 +6,7 @@ This page lists partial and planned features, and known issues.
 
 | Feature | State |
 | --- | --- |
-| Co-op | The fights of Star Allies have been tested with two to four players, the others less. |
+| Co-op | Eight of the fourteen fights of Star Allies have been won with two players in tests. Three and four players are hardly tested. |
 | Fights | Most have been tested by scripted input only. |
 
 ## Planned
