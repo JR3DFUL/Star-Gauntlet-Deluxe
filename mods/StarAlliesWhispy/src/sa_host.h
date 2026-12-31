@@ -41,15 +41,20 @@ struct Obj {
 typedef struct { char cls[128]; u8 buf[1024]; int prio, live, started, ending, blend, seq, age, left; V3 target, front, up; f32 height, w; } Filter;
 typedef struct {
     f32 ground, left, right;                          /* arena floor and edges */
-    Box2 view; V3 cam_target; f32 cam_height; int cam_blend, cam_prio, cam_seq, cam_set; V3 cam_front, cam_up, cam_base; f32 cam_base_h; Filter filt[12];
+    Box2 view, cage; int scene, follow; V3 cam_target; f32 cam_height; int cam_blend, cam_prio, cam_seq, cam_set; V3 cam_front, cam_up, cam_base; f32 cam_base_h; Filter filt[12];
     int mode_arena, frame; u32 seed;
     /* what happened this frame, for the game to carry out */
     struct { int what; int a, b; f32 x, y, z, s; char name[64]; Obj *o; } ev[256]; int nev; V3 quake; int stop; f32 white, white_down; int blur; V3 blur_at;     /* everything stands still; white picture; blur at his defeat */
     V2 hero_push[4];      /* by falling rocks (sa_host.c: hero_push); the game moves its players by it */
 } World;
 enum { EV_SE = 1, EV_SE_STOP, EV_BGM, EV_BGM_FADE, EV_EFFECT, EV_EFFECT_END, EV_QUAKE, EV_LIGHT, EV_PANEL, EV_CREATE, EV_DEAD, EV_HITSTOP, EV_CLEAR, EV_CINEMA, EV_SHAKE, EV_ITEM, EV_CAPTURE, EV_RELEASE, EV_HURT, EV_STOP, EV_CHEW };
+/* The camera keeps the view of every layer of its filters (sa 182f3c..182f80), and what holds the players, the stars and the bosses is the view up to layer 6 (sa 185150; Camera.Setup: setBeforeStabilizerLayerIndex(6)): the fight's
+   own (5), without the scenes (8, 9). King Dedede's change is played 43 cells beside the ring, and nobody is pulled there: W.cage.
+   And while a scene of layer 9 runs (not while it fades out) nobody is locked to a view at all (Camera.FilterScript.DemoFookFilter: setIsValidLockCameraView, sa 1af048, 1ae60c): the room's own limits count, W.scene */
+#define CAGE_LAYER 6
 #define CAGE_SIDE .8f
 #define CAGE_TOP 1.2f
+Box2 player_box(V3 at); extern f32 stage_w, stage_h;
 typedef struct { int used; Box3 box; V3 v; } Wind; extern Wind winds[8]; extern World W; extern Obj pool_o[96]; extern Obj heroes[4]; extern int nhero; extern f32 sa_floor[4]; extern int sa_floors; extern int sa_ghosts; extern Fn *sa_thrown[4]; void sa_cams(const char *s, int size); int boss_hp(Obj *one); int boss_hp_max(Obj *one); void sa_thing(const char *kind, int x, int y, const char *const *kv); f32 ground_of(f32 y);      /* halls above one another (FLOORS): their grounds from the top one down; else there is one, W.ground */
 void sa_register(void); void sp_set(int, int, V3);
 Obj *sa_spawn(const char *type, const char *minit, int variation, int model_kind, V3 pos, int right);

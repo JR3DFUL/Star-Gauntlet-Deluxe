@@ -567,7 +567,9 @@ static void heroes_in(void) { u64 hm = AT(AT(the_boss, 0, u64), 384, u64); nhero
 static u64 camera_(void) { return home_ && !room_gone ? AT(AT(home_, 144, u64), 16, u64) : 0; }
 static void hold(void) {
     u64 cam = camera_(), lock = AT(AT(AT(the_boss, 0, u64), 144, u64), 24, u64); f32 x = W.cam_target.x + W.quake.x - OX, y = W.cam_target.y + W.quake.y - OY, h = W.cam_height / 2, w = h * AT(cam, 200, f32);
-    AT(cam, 120, f32) = x - w; AT(cam, 128, f32) = x + w; AT(cam, 124, f32) = y - h; AT(cam, 132, f32) = y + h; AT(lock, 32, f32) = AT(lock, 36, f32) = W.cam_height;
+    /* inside these Deluxe holds its players: the edge of the fight's own view, not of the picture, or a scene that goes near pulls them along */
+    AT(cam, 120, f32) = W.cage.lo.x - OX; AT(cam, 128, f32) = W.cage.hi.x - OX; AT(cam, 124, f32) = W.cage.lo.y - OY; AT(cam, 132, f32) = W.cage.hi.y - OY;
+    AT(lock, 32, f32) = AT(lock, 36, f32) = W.cam_height;
     for (int o = 1816; o <= 1832; o += 16) { AT(lock, o, f32) = x - w; AT(lock, o + 4, f32) = y - h; AT(lock, o + 8, f32) = x + w; AT(lock, o + 12, f32) = y + h; }
     /* these are only the bounds: the view itself (+16) would slowly glide into them, and Deluxe's first zoom onto Kirby lies on top. Star Allies begins every room without either (Camera.Setup.Exec: NoInterpOneShotFilter for 2 frames; MainFilterFirstZoom only in the first map of a stage), and after that the blending of his camera filters is done by the scripts (sa_host.c: camera) */
     AT(cam, 16, f32) = x - w; AT(cam, 20, f32) = y - h; AT(cam, 24, f32) = x + w; AT(cam, 28, f32) = y + h; AT(lock, 2462, u8) = 1; AT(lock, 1800, u32) = AT(lock, 1804, u32) = AT(lock, 1808, u32) = 0;      /* CameraController.cancelIntp, cancelFirstZoom */
@@ -685,11 +687,14 @@ static void begin(Ctx *c) {
 #ifdef FLOORS
     { static const f32 fl[] = FLOORS; sa_floors = (int)(sizeof fl / sizeof *fl); for (int i = 0; i < sa_floors; i++) sa_floor[i] = fl[i]; }
 #endif
-    W.ground = hy + OY; W.left = 95; W.right = 117; W.mode_arena = !story_want; W.cam_target = (V3){hx + OX - 8, hy + OY + 3.5f, 0}; W.cam_height = 12;
+    W.ground = hy + OY; W.left = 95; W.right = 117; W.mode_arena = !story_want; W.cam_target = (V3){hx + OX - 8, hy + OY + 3.5f, 0}; W.cam_height = 12; W.cage = view_box(W.cam_target, 12);
 #ifdef SA_BOSS
-    stage_w = STAGE_W; stage_h = STAGE_H; W.cam_target = (V3){CAM_X, CAM_Y, 0}; W.cam_height = CAM_H; W.left = CAM_X - CAM_H * 8 / 9; W.right = CAM_X + CAM_H * 8 / 9; W.view = (Box2){{W.left, CAM_Y - CAM_H / 2}, {W.right, CAM_Y + CAM_H / 2}};
+    stage_w = STAGE_W; stage_h = STAGE_H; W.cam_target = (V3){CAM_X, CAM_Y, 0}; W.cam_height = CAM_H; W.left = CAM_X - CAM_H * 8 / 9; W.right = CAM_X + CAM_H * 8 / 9; W.view = W.cage = view_box(W.cam_target, CAM_H);
 #endif
     m_set(heroes, 0, sizeof heroes); for (int i = 0; i < 4; i++) { rot_new(&heroes[i]); } heroes_in();
+#ifdef SA_BOSS
+    if (CAM_H == 9.0f) { W.follow = 1; base_view(&W.cam_target, &W.cam_height); W.view = W.cage = view_box(W.cam_target, W.cam_height); }      /* nothing of a camera in the file of his room */
+#endif
 #ifdef SA_BOSS
     sp_set(BOSS_CAT, BOSS_KIND, (V3){hx + OX, hy + OY, 0}); whispy = sa_spawn(BOSS_CLASS, MODEL_INIT, VARIATION, MODEL, (V3){hx + OX, hy + OY, 0}, 0);
 #ifdef SECOND_BOSS
@@ -709,12 +714,13 @@ static void begin(Ctx *c) {
 #ifdef SA_BOSS
     room_effects();
 #endif
+    if (running) hold();      /* from this very step: Deluxe keeps its players inside its camera's bounds, and those of the room's file end below the ring of King Dedede. Set one step later, whoever is already standing there is put into the hall below */
     ahead(c); bgm_mine = 1; room_quiet(c);
     api->log("star: fight on, home %d %d, hero hp %d of %d, his hp %d\n", m_(hx), m_(hy), heroes[0].hp, heroes[0].hp_max, whispy ? whispy->hp : -1);
 }
-/* the edge of the picture stops the players, whoever's they are: Scn.Step.Hero.WorldCage (sa 1b37d8) puts a hero's place back inside the picture less 0.8 on the sides and 1.2 at the top, and leaves his speed */
-static void edges(Ctx *c) { (void)c; u64 h = hero_(); Obj *o = ME; if (!h || o->captor || held || o->uncaged || own_(who)) return; f32 *l = &AT(AT(h, 264, u64), 32, f32), top = W.cam_target.y + W.cam_height / 2 - CAGE_TOP - OY;
-    if (l[0] + OX < W.left + CAGE_SIDE) l[0] = W.left + CAGE_SIDE - OX; if (l[0] + OX > W.right - CAGE_SIDE) l[0] = W.right - CAGE_SIDE - OX; if (l[1] > top) l[1] = top; }
+/* the edge of the fight's own view (W.cage) stops the players, whoever's they are: Scn.Step.Hero.WorldCage (sa 1b37d8) puts a hero's place back inside the picture less 0.8 on the sides and 1.2 at the top, and leaves his speed */
+static void edges(Ctx *c) { (void)c; u64 h = hero_(); Obj *o = ME; if (!h || o->captor || held || o->uncaged || own_(who)) return; f32 *l = &AT(AT(h, 264, u64), 32, f32), lo, hi, top; { Box2 b = player_box((V3){l[0] + OX, l[1] + OY, 0}); lo = b.lo.x - OX, hi = b.hi.x - OX, top = b.hi.y - OY; }
+    if (l[0] < lo) l[0] = lo; if (l[0] > hi) l[0] = hi; if (l[1] > top) l[1] = top; }
 static void wind(Ctx *c) {
     (void)c;
     u64 h = hero_(); Obj *o = ME; if (!h || o->captor || (o->state[0] && !own_(who))) return; f32 x = o->pos.x, y = o->pos.y + .5f, *l = &AT(AT(h, 264, u64), 32, f32);

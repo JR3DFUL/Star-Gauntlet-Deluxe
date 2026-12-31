@@ -44,9 +44,9 @@ static void gr_step(void) {
 
 /* what the bounce of a thrown enemy asks (DamagedUtil.ReflectWall) */
 /* the camera's rectangle made smaller round its centre, engine 185038: both sides times (height - margin) / height */
-static Box2 view_less(f32 m) { Box2 v = W.view; f32 h = v.hi.y - v.lo.y; if (h <= 0 || m == 0) return v; f32 k = (h - m) / h, cx = (v.lo.x + v.hi.x) / 2, cy = (v.lo.y + v.hi.y) / 2, w = (v.hi.x - v.lo.x) / 2 * k; h = h / 2 * k; return (Box2){{cx - w, cy - h}, {cx + w, cy + h}}; }
-NAT("Scn.Step.Camera.Manager.viewRect(float)const") { *B2(0) = view_less(a[2].f); }
-NAT("Scn.Step.Camera.ViewRectCtrl.viewRectBeforeStabilizer(float)const") { *B2(0) = view_less(a[2].f); }
+static Box2 view_less(Box2 v, f32 m) { f32 h = v.hi.y - v.lo.y; if (h <= 0 || m == 0) return v; f32 k = (h - m) / h, cx = (v.lo.x + v.hi.x) / 2, cy = (v.lo.y + v.hi.y) / 2, w = (v.hi.x - v.lo.x) / 2 * k; h = h / 2 * k; return (Box2){{cx - w, cy - h}, {cx + w, cy + h}}; }
+NAT("Scn.Step.Camera.Manager.viewRect(float)const") { *B2(0) = view_less(W.view, a[2].f); }
+NAT("Scn.Step.Camera.ViewRectCtrl.viewRectBeforeStabilizer(float)const") { *B2(0) = view_less(W.cage, a[2].f); }
 /* the normal of what was touched: result is {land, wall}, wall 1 left 2 right */
 NAT("Scn.Step.CharaUtil.MapCollResult.normal()const") { int *r = a[1].p; V2 *n = a[0].p; n->x = r[1] == 1 ? 1 : r[1] == 2 ? -1 : 0; n->y = r[1] ? 0 : r[0] ? 1 : 0; }
 /* engine 76f08 */

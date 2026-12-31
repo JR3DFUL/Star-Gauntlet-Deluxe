@@ -6,7 +6,7 @@ static int mid_scene; static void demo_off(void); NAT("Scn.Step.Hero.DemoUtil.De
 NAT("Scn.Step.Info.CinemaScope.startNoAnim()") { ev(EV_CINEMA, 0, 1, 1, 0, NOP3, 1); } NAT("Scn.Step.Info.CinemaScope.end()") { ev(EV_CINEMA, 0, 0, 0, 0, NOP3, 1); } NAT("Scn.Step.Info.CinemaScope.talkStart()") { ev(EV_CINEMA, 0, 1, 0, 0, NOP3, 1); } NAT("Scn.Step.Info.CinemaScope.talkEnd()") { ev(EV_CINEMA, 0, 0, 0, 0, NOP3, 1); } NAT("Scn.Step.Info.CinemaScope.endNoAnim()") { ev(EV_CINEMA, 0, 0, 1, 0, NOP3, 1); } NAT("Scn.Step.CharaUtil.Shake.request(int,const ref Hel.Vector3)") { Obj *o = O(0); ev(EV_SHAKE, o, a[1].i, 0, 0, *V(2), 1); const char *n = vm_enum("Scn.Step.CharaUtil.ShakeKind", a[1].i); char c[96]; if (!n) return; cat(c, "Scn.Step.CharaUtil.ShakeScript.", n, 96); Fn *g = vm_fn(c, "Exec(Scn.Step.CharaUtil.Shake)"); if (!g) { vm_logf("no shake %s", c); return; } if (!o->shf) o->shf = vm_alloc(sizeof(Fiber)); o->shdir = *V(2); Reg r = {.p = o}; vm_start(o->shf, g, 1, &r); }
 NAT("Scn.Step.CharaUtil.Shake.setOffset(float)") { Obj *o = O(0); f32 k = a[1].f; o->shk = (V3){o->shdir.x * k, o->shdir.y * k, o->shdir.z * k}; } NAT("Scn.Step.CharaUtil.Shake.isAnimEnd()const") RI(!(O(1)->shf && O(1)->shf->live)) NAT("Scn.Step.CharaUtil.Shake.clear()") { if (O(0)->shf) O(0)->shf->live = 0; O(0)->shk = (V3){0, 0, 0}; }
  NAT("Scn.Step.CharaUtil.DeadEffectCtrl.request()") { Obj *o = O(0); if (o->dead_asked) return; if (o->only_seen && (o->pos.x < W.view.lo.x - 1 || o->pos.x > W.view.hi.x + 1 || o->pos.y < W.view.lo.y - 1 || o->pos.y > W.view.hi.y + 1)) return; o->dead_asked = 1; dead_ask(o); }      /* once, and out of sight only if it may (1a2088) */ NAT("Scn.Step.OStop.Manager.requestStopPowerful(uint)") { if (a[1].i > W.stop) W.stop = a[1].i; ev(EV_STOP, 0, a[1].i, 0, 0, NOP3, 1); }
-NAT("Scn.Step.Camera.Manager.viewRect()const") { *B2(0) = W.view; } NAT("Scn.Step.Camera.ViewRectCtrl.viewRectBeforeStabilizer()const") { *B2(0) = W.view; }
+NAT("Scn.Step.Camera.Manager.viewRect()const") { *B2(0) = W.view; } NAT("Scn.Step.Camera.ViewRectCtrl.viewRectBeforeStabilizer()const") { *B2(0) = W.cage; }
 #define FL(i) ((Filter *)a[i].p)
 NAT("Scn.Step.Camera.FilterCtrl.addFilter(string,register,int)") { Filter *f = 0; for (int i = 0; i < 12; i++) if (!W.filt[i].live) { f = &W.filt[i]; break; } if (!f) return; m_set(f, 0, sizeof *f); int n = vm_size(a[2].p); m_cpy(f->buf, a[3].p, n > 1024 ? 1024 : n); cp(f->cls, a[2].p, 128); f->prio = a[4].i; f->seq = ++W.cam_seq; f->live = 1; f->target = W.cam_target; f->height = W.cam_height; f->front = (V3){0, 0, -1}; f->up = (V3){0, 1, 0}; RI(f->seq) }
 NAT("Scn.Step.Camera.FilterCtrl.filterById(int)") { int k = a[2].i; a[0].u = 0; for (int i = 0; i < 12; i++) if (W.filt[i].live && W.filt[i].seq == k) a[0].p = &W.filt[i]; }      /* the number addFilter gave */
@@ -373,16 +373,24 @@ Obj *sa_spawn(const char *type, const char *minit, int variation, int model_kind
 /* the camera filters lie on one another, by priority, then by age: each starts from the view of those below it (his grown view asks for that view and moves it),
    fades in over the frames of firstBlend and out over those of end */
 static V3 cam_mix(V3 p, V3 q, f32 k) { return (V3){p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k, p.z + (q.z - p.z) * k}; }
-static void camera(void) {
+static Box2 view_box(V3 t, f32 height) { f32 h = height / 2, w = h * 16 / 9; return (Box2){{t.x - w, t.y - h}, {t.x + w, t.y + h}}; }
+/* a room whose file says nothing of its camera: its view follows the players (Camera.FilterScript.MainFilter: 10.5 high, up to 12.25 when they are far apart), and stays inside the room, 5 from the sides, 2.5 from below, 3 from above (sa 1820f0, 182838, 1825c0) */
+static void base_view(V3 *t, f32 *h) {
+    f32 a = 1e9f, b = -1e9f, p = 1e9f, q = -1e9f; for (int i = 0; i < nhero && i < 4; i++) { Obj *o = &heroes[i]; if (!o->live) continue; if (o->pos.x < a) a = o->pos.x; if (o->pos.x > b) b = o->pos.x; if (o->pos.y < p) p = o->pos.y; if (o->pos.y > q) q = o->pos.y; } if (b < a) return;
+    f32 rw = stage_w - 10, rh = stage_h - 5.5f, k = (b - a) * 9 / 16; if (k < q - p) k = q - p; if (k < 10.5f) k = 10.5f; if (k > 12.25f) k = 12.25f; if (k > rh) k = rh; if (k > rw * 9 / 16) k = rw * 9 / 16;
+    f32 x = (a + b) / 2, y = (p + q) / 2, w = k * 8 / 9; if (x < 5 + w) x = 5 + w; if (x > stage_w - 5 - w) x = stage_w - 5 - w; if (y < 2.5f + k / 2) y = 2.5f + k / 2; if (y > stage_h - 3 - k / 2) y = stage_h - 3 - k / 2;
+    *t = (V3){x, y, 0}; *h = k;
+}
+static void camera(void) { if (W.follow && W.cam_set) base_view(&W.cam_base, &W.cam_base_h);
     if (!W.cam_set) { W.cam_set = 1; W.cam_base = W.cam_target; W.cam_base_h = W.cam_height; }
-    V3 t = W.cam_base, d = {0, 0, -1}, u = {0, 1, 0}; f32 h0 = W.cam_base_h; int done[12] = {0};
+    V3 t = W.cam_base, d = {0, 0, -1}, u = {0, 1, 0}; f32 h0 = W.cam_base_h; int done[12] = {0}; W.cage = view_box(t, h0); W.scene = 0; for (int i = 0; i < 12; i++) if (W.filt[i].live && W.filt[i].prio == 9 && !W.filt[i].ending) W.scene = 1;
     for (;;) {
         Filter *f = 0; int at = 0; for (int i = 0; i < 12; i++) { Filter *g = &W.filt[i]; if (g->live && !done[i] && (!f || g->prio < f->prio || (g->prio == f->prio && g->seq < f->seq))) f = g, at = i; } if (!f) break; done[at] = 1; Reg r = {.p = f};
         if (!f->ending) { f->target = t; f->height = h0; f->front = d; f->up = u; if (!f->started) { f->started = 1; method(f->buf, f->cls, "onStart(Scn.Step.Camera.Filter)", r, 2); f->target = t; f->height = h0; f->front = d; f->up = u; } method(f->buf, f->cls, "update(Scn.Step.Camera.Filter)", r, 2); if (!f->live) continue; }
         f->age++; if (!f->ending) f->w = f->blend > 0 && f->age < f->blend ? (f32)f->age / f->blend : 1; f32 k = f->w; if (f->ending) { k = f->w * f->left / f->ending; if (--f->left < 0) { f->live = 0; continue; } }
-        t = cam_mix(t, f->target, k); d = cam_mix(d, f->front, k); u = cam_mix(u, f->up, k); h0 += (f->height - h0) * k; W.cam_prio = f->prio; }
+        t = cam_mix(t, f->target, k); d = cam_mix(d, f->front, k); u = cam_mix(u, f->up, k); h0 += (f->height - h0) * k; W.cam_prio = f->prio; if (f->prio <= CAGE_LAYER) W.cage = view_box(t, h0); }
     W.cam_target = t; W.cam_height = h0; W.cam_front = d; W.cam_up = u;
-    f32 h = W.cam_height / 2, w = h * 16 / 9; W.view = (Box2){{W.cam_target.x - w, W.cam_target.y - h}, {W.cam_target.x + w, W.cam_target.y + h}};
+    W.view = view_box(t, h0);
 }
 void sp_set(int c, int k, V3 t) { sp_cat = c; sp_kind = k; sp_target = t; }
 /* a new fight: nothing of the last one stays */

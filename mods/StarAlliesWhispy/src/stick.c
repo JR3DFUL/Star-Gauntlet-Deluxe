@@ -38,17 +38,25 @@ NAT("Scn.Step.Hero.Manager.objNearestAlive(const ref Hel.Vector3)const") { Obj *
 /* CharaUtil.MoveLimitManager (sa 1ae4f4, 1ae5fc, 1ae69c, 1ae7a0): two kinds of limit. While somebody has locked it to the picture (his CameraFilterMain does) it is the camera's rectangle,
    else the room without its edge: 5 cells left and right, 2.5 below, 3 above (sa 1ae6d8; this room has 127 by 22 cells) */
 static int locked_[2]; f32 stage_w = 127, stage_h = 22;      /* the whole room, script units */
- static f32 out_margin = .5f; static Box2 limit(int k) { return (unsigned)k < 2 && locked_[k] > 0 ? W.view : (Box2){{5, 2.5f}, {stage_w - 5, stage_h - 3}}; }
+ static f32 out_margin = .5f; static Box2 limit(int k) { return (unsigned)k < 2 && locked_[k] > 0 && !W.scene ? W.cage : (Box2){{5, 2.5f}, {stage_w - 5, stage_h - 3}}; }
+/* what holds a player who is at this place, his margins taken off. In a scene of layer 9 the original's players stand and watch and only the room's limits count; ours may still walk in some of them, so whoever is inside the fight's view does not leave it either */
+Box2 player_box(V3 at) {
+    Box2 v = W.cage; v.lo.x += CAGE_SIDE; v.hi.x -= CAGE_SIDE; v.hi.y -= CAGE_TOP; if (!W.scene) return v;
+    Box2 r = limit(0); r.lo.x += CAGE_SIDE; r.hi.x -= CAGE_SIDE; r.hi.y -= CAGE_TOP; f32 e = .1f;
+    if (at.x > v.lo.x - e && at.x < v.hi.x + e) { if (v.lo.x > r.lo.x) r.lo.x = v.lo.x; if (v.hi.x < r.hi.x) r.hi.x = v.hi.x; }
+    if (at.y < v.hi.y + e && v.hi.y < r.hi.y) r.hi.y = v.hi.y;
+    return r;
+}
 static void limits_reset(void) { locked_[0] = locked_[1] = 0; out_margin = .5f; }
 #define ML(n) NAT("Scn.Step.CharaUtil.MoveLimitManager." n)
 ML("setOnlyOutCheckMargin(float)") { out_margin = a[1].f; } ML("resetOnlyOutCheckMargin()") { out_margin = .5f; } ML("addLockCameraView()") { locked_[0]++; locked_[1]++; } ML("addLockCameraView(Scn.Step.CharaUtil.WorldCageLimitKind)") { if (a[1].w < 2) locked_[a[1].w]++; } ML("removeLockCameraView()") { locked_[0]--; locked_[1]--; } ML("removeLockCameraView(Scn.Step.CharaUtil.WorldCageLimitKind)") { if (a[1].w < 2) locked_[a[1].w]--; }
 ML("isLockedCameraView(Scn.Step.CharaUtil.WorldCageLimitKind)const") RI(a[2].w < 2 && locked_[a[2].w] > 0) ML("limitRect(Scn.Step.CharaUtil.WorldCageLimitKind)const") { *B2(0) = limit(a[2].i); }
 /* CharaUtil.WorldCage (sa 1b378c, 1b39cc): holds what is in it left, right and below the top. 0.05 is what Chara.SettingData starts with (sa 198da8); only the middle bosses' setting changes it */
-static Box2 cage_rect(Obj *o) { Box2 b = o->cage_tv ? W.view : limit(0); b.lo.x += o->cage_x; b.hi.x -= o->cage_x; b.hi.y -= o->cage_y; return b; }
+static Box2 cage_rect(Obj *o) { Box2 b = o->cage_tv ? W.cage : limit(0); b.lo.x += o->cage_x; b.hi.x -= o->cage_x; b.hi.y -= o->cage_y; return b; }
 NAT("Scn.Step.CharaUtil.WorldCage.setIsTargetViewRect(bool)") { O(0)->cage_tv = a[1].w & 1; } NAT("Scn.Step.CharaUtil.WorldCage.isTargetViewRect()const") RI(O(1)->cage_tv) NAT("Scn.Step.CharaUtil.WorldCage.changePadding(float,float)") { O(0)->cage_x = a[1].f; O(0)->cage_y = a[2].f; } NAT("Scn.Step.CharaUtil.WorldCage.padding()const") { *(V2 *)a[0].p = (V2){O(1)->cage_x, O(1)->cage_y}; }
 NAT("Scn.Step.CharaUtil.WorldCage.calcLimitRect()const") { *B2(0) = cage_rect(O(1)); }
 NAT("Scn.Step.CharaUtil.WorldCage.setIsValid(bool)") { O(0)->caged = a[1].w != 0; } NAT("Scn.Step.CharaUtil.WorldCage.isCorrected()const") RI(O(1)->corrected)
-static void cage(Obj *o) { V3 was = o->pos; o->corrected = 0; o->cdiff = (V2){0, 0}; if (!o->caged || W.view.hi.x - W.view.lo.x < 4) return; Box2 b = cage_rect(o); if (o->pos.x < b.lo.x) o->pos.x = b.lo.x, o->corrected = 1; if (o->pos.x > b.hi.x) o->pos.x = b.hi.x, o->corrected = 1; if (o->pos.y > b.hi.y) o->pos.y = b.hi.y, o->corrected = 1; o->cdiff = (V2){o->pos.x - was.x, o->pos.y - was.y}; }
+static void cage(Obj *o) { V3 was = o->pos; o->corrected = 0; o->cdiff = (V2){0, 0}; if (!o->caged || W.cage.hi.x - W.cage.lo.x < 4) return; Box2 b = cage_rect(o); if (o->pos.x < b.lo.x) o->pos.x = b.lo.x, o->corrected = 1; if (o->pos.x > b.hi.x) o->pos.x = b.hi.x, o->corrected = 1; if (o->pos.y > b.hi.y) o->pos.y = b.hi.y, o->corrected = 1; o->cdiff = (V2){o->pos.x - was.x, o->pos.y - was.y}; }
 /* the spider's thread: his scripts put its bones where they belong (each measured from the one before it) and hide it when it is cut */
 NAT("G3D.NodeRef.editorSetTrans(const ref Hel.Vector3)const") { Node *n = a[0].p; if (n->o && n->i > 0 && n->i < 9) n->o->bone_t[n->i] = *V(1), n->o->bone_on |= 1 << n->i; }
 /* Chara.BodyCollStateCtrl (sa 189c04 to 189f7c): a list of {key, strength, kind}, strongest first, of equal ones the one that lets everything through; the first one counts.

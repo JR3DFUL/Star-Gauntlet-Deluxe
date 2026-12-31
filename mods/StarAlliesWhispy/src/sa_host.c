@@ -261,7 +261,7 @@ NAT("Scn.Step.Chara.BodyRadiusCtrl.setBaseRadius(float)") { O(0)->radius = a[1].
 NAT("Scn.Step.CharaUtil.GroundChecker.floorPos()const") { Obj *o = O(1); *V(0) = (V3){o->pos.x, W.ground, o->pos.z}; }
  
 /* sa 1b39cc: the picture, less the hero's own margins on the sides and at the top (Scn.Step.Hero.BodySizeSetting gives 0.8 and 1.2) */
-NAT("Scn.Step.Hero.WorldCage.calcLimitRect()const") { *B2(0) = W.view; B2(0)->lo.x += CAGE_SIDE; B2(0)->hi.x -= CAGE_SIDE; B2(0)->hi.y -= CAGE_TOP; }
+NAT("Scn.Step.Hero.WorldCage.calcLimitRect()const") { *B2(0) = W.cage; B2(0)->lo.x += CAGE_SIDE; B2(0)->hi.x -= CAGE_SIDE; B2(0)->hi.y -= CAGE_TOP; }
 /* states and scripts */
 #define STATE_SET { Obj *o = O(0); int n = vm_size(a[1].p); if (n > 1024) n = 1024; cp(o->next, a[1].p, 128); m_cpy(o->sbuf[o->cur ^ 1], a[2].p, n); o->has_next = 1; }
 NAT("Scn.Step.CharaUtil.StateChanger.setNextState(string,register)") STATE_SET

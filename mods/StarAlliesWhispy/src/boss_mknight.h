@@ -10,8 +10,8 @@
 #define BOSS_KIND 9
 #define BOSS_BODY "MetaKnight.MetaKnight"
 #define BLOW_FULL 700
-#define STAGE_W 32
-#define STAGE_H 18
+#define STAGE_W 60              /* the size in the head of his room file (Boss08.dat) */
+#define STAGE_H 30
 #define CAM_X 29.5f
 #define CAM_Y 14.5f
 #define CAM_H 13.0f
