@@ -7,7 +7,7 @@
 #define SEE_SHIP 0x710077d5f8ull
 #define FIND_PART 0x71008acdf4ull      /* (layout, name) -> two values: what SET_TEXT wants */
 #define TALK_WINDOW 185136ull      /* in the stage's screens */
-enum { ROWS = 20, COL = 10, TABS = 7, GAMES = 12, ORDERS = 5, PRESETS = 48, VISIBLE = 88, ALPHA = 89 };
+enum { ROWS = 20, COL = 10, TABS = 7 /* that many are seen at once; with more games they move along */, GAMES = 16, ORDERS = 5, PRESETS = 64, VISIBLE = 88, ALPHA = 89 };
 typedef struct { u64 a, b; } Part;
 static ImportFn orig_cantalk, orig_seescreen, orig_seeship, orig_find;
 static struct { char id[28]; int game, variant, place, on, usual; } info[FIGHTS]; static struct { int year; u16 name[28]; } game[GAMES]; static int games, order_kind = 3, have_info;
@@ -22,6 +22,8 @@ enum { SETTINGS = sizeof setting / sizeof *setting };
 static Part p_text[8 + TABS + 3 * ROWS]; enum { T_PRESET, T_ORDER, T_COUNT, T_HELP, T_TITLE, T_TAB = 8, T_MARK = T_TAB + TABS, T_NAME = T_MARK + ROWS, T_VALUE = T_NAME + ROWS };
 static u64 p_root, p_talk, p_bar, p_tabcur, p_presetcur, p_ordercur, menu_window; static int menu_open, menu_ready, menu_frames;
 static struct { int line /* 0 presets and order, 2 the games, 1 the list */, side, tab, at, drop /* 0 no, 1 presets, 2 order */, drop_at, dirty; } ui;
+static int tabs_shown(void) { return games + 1 < TABS ? games + 1 : TABS; } static int tab_first(void) { int f = ui.tab - TABS / 2, m = games + 1 - tabs_shown(); return f < 0 ? 0 : f > m ? m : f; }      /* the chosen one in the middle, where there are more than fit */
+static float tab_step(void) { int t = tabs_shown(); float s = t > 6 ? 180.f : 1180.f / t; return s > 260 ? 260 : s; }
 static int name_game_on(void) { return setting[S_GAME].now == 0; } static int name_year_on(void) { return setting[S_YEAR].now == 1; }
 
 static void ascii16(u16 *d, int n, const char *s) { int k = 0; while (s[k] && k < n - 1) d[k] = (u8)s[k], k++; d[k] = 0; }
@@ -64,8 +66,8 @@ static int run_list(int *out) { int n = 0; static int turn[FIGHTS], key[FIGHTS];
 /* ---- kept in a small text file next to the hub */
 static void menu_path(char *p) { put(p, 300, mods_dir, "\\StarGauntletHub\\", "menu.txt"); }
 __declspec(dllimport) int WriteFile(void *, const void *, u32, u32 *, void *);
-static void menu_save(void) { static char b[8192]; int k = 0; char p[300]; menu_path(p); 
-#define ADD(s) do { for (const char *q_ = (s); *q_ && k < 8100; q_++) b[k++] = *q_; } while (0)
+static void menu_save(void) { static char b[34 * FIGHTS + 1024]; int k = 0; char p[300]; menu_path(p); 
+#define ADD(s) do { for (const char *q_ = (s); *q_ && k < (int)sizeof b; q_++) b[k++] = *q_; } while (0)
     char d[2] = {0}; ADD("order "); d[0] = (char)('0' + order_kind); ADD(d); ADD("\n"); for (int i = 0; i < SETTINGS; i++) { ADD("set "); ADD(setting[i].env); ADD(" "); d[0] = (char)('0' + setting[i].now); ADD(d); ADD("\n"); }
     for (int i = 0; i < fights; i++) if (!fight[i].after) { ADD(info[i].on ? "on " : "off "); ADD(info[i].id); ADD("\n"); }
     void *f = CreateFileA(p, 0x40000000u, 0, 0, 2, 0x80, 0); u32 n = 0; if (f == (void *)-1) { api->log("hub: the menu's choices cannot be kept\n"); return; } WriteFile(f, b, (u32)k, &n, 0); CloseHandle(f); }
@@ -89,7 +91,7 @@ static void say(Ctx *c, int t, const u16 *s) { static u16 was[8 + TABS + 3 * ROW
 static void say8(Ctx *c, int t, const char *s) { u16 w[64]; ascii16(w, 64, s); say(c, t, w); }
 static int list_count(void) { if (ui.drop) return ui.drop == 1 ? presets : ORDERS; return ui.tab == games ? SETTINGS : heads(ui.tab, 0); }
 static void draw(Ctx *c) { u16 w[64]; int now = preset_now(), k = catn(w, 0, 64, "Preset:  "); if (now >= 0) cat16(w, k, 64, preset[now].name); else catn(w, k, 64, "Custom"); say(c, T_PRESET, w); k = catn(w, 0, 64, "Order:  "); catn(w, k, 64, ORDER_NAME[order_kind]); say(c, T_ORDER, w);
-    int shown_tabs = games + 1; float step = shown_tabs > 6 ? 180.f : 1180.f / shown_tabs; if (step > 260) step = 260; for (int i = 0; i < TABS; i++) { float x = (i - (shown_tabs - 1) / 2.f) * step; show(p_text[T_TAB + i].b, i < shown_tabs); if (i < shown_tabs) { { u16 t[40]; const char *own = "Settings"; int here = i == ui.tab && ui.line == 2 && !ui.drop, q = catn(t, 0, 40, here ? "< " : ""); q = i < games ? cat16(t, q, 40, game[i].name) : catn(t, q, 40, own); catn(t, q, 40, here ? " >" : ""); say(c, T_TAB + i, t); } move_to(p_text[T_TAB + i].b, x, 217); if (i == ui.tab) move_to(p_tabcur, x, 216); } }
+    int shown_tabs = tabs_shown(), from = tab_first(); float step = tab_step(); for (int i = 0; i < TABS; i++) { float x = (i - (shown_tabs - 1) / 2.f) * step; int g = i + from; show(p_text[T_TAB + i].b, i < shown_tabs); if (i < shown_tabs) { { u16 t[40]; const char *own = "Settings"; int here = g == ui.tab && ui.line == 2 && !ui.drop, q = catn(t, 0, 40, here || (!i && g) ? "< " : ""); q = g < games ? cat16(t, q, 40, game[g].name) : catn(t, q, 40, own); catn(t, q, 40, here || (i == TABS - 1 && g < games) ? " >" : ""); say(c, T_TAB + i, t); } move_to(p_text[T_TAB + i].b, x, 217); if (g == ui.tab) move_to(p_tabcur, x, 216); } }
     show(p_presetcur, ui.line == 0 && ui.side == 0 && !ui.drop); show(p_ordercur, ui.line == 0 && ui.side == 1 && !ui.drop); int n = list_count(), at = ui.drop ? ui.drop_at : ui.at, first = at / ROWS * ROWS; static int list[FIGHTS]; if (!ui.drop && ui.tab < games) heads(ui.tab, list);
     show(p_bar, ui.line == 1 || ui.drop); int r = at - first; move_to(p_bar, r < COL ? -300.f : 300.f, 157.f - 46 * (r % COL));
     for (int i = 0; i < ROWS; i++) { int j = first + i, on = j < n; show(p_text[T_MARK + i].b, on); show(p_text[T_NAME + i].b, on); show(p_text[T_VALUE + i].b, on && !ui.drop && ui.tab == games); if (!on) continue; int lit = 1; static const u16 STAR[2] = {0x2605, 0}, HOLLOW[2] = {0x2606, 0}, NONE[1] = {0};
@@ -122,7 +124,6 @@ static int mouse_at(float *x, float *y, int *b) {
 #endif
     MPoint p; MRect r; u32 id = 0; u64 w; if (!ms.ok || !(w = ms.front())) return 0; ms.of(w, &id); if (id != ms.me() || !ms.where(&p) || !ms.in(w, &p) || !ms.size(w, &r) || r.r < 16 || r.b < 9) return 0; float high = (float)r.b; if (r.r * 9 < r.b * 16) high = r.r * 9 / 16.f; if (p.x < 0 || p.y < 0 || p.x >= r.r || p.y >= r.b) return 0;
     *x = (p.x + .5f - r.r / 2.f) * 1080 / high; *y = (r.b / 2.f - p.y - .5f) * 1080 / high; *b = (ms.key(1) < 0) | (ms.key(2) < 0) << 1; return 1; }
-static float tab_step(void) { int t = games + 1; float s = t > 6 ? 180.f : 1180.f / t; return s > 260 ? 260 : s; }
 #define NEAR(v, m, half) ((v) > (m) - (half) && (v) < (m) + (half))
 /* returns whether the mouse has a button down: the buttons it also is for the game (graphics.ini, mouse = on) do not count then */
 static int menu_mouse(Ctx *c, int first_frames) { static float lx, ly; static int lb, quiet; float x, y; int b, n = list_count(), hit = 0; if (!mouse_at(&x, &y, &b)) { lb = 3; return 0; } int press = b & ~lb, moved = NEAR(x, lx, 2) && NEAR(y, ly, 2) ? 0 : 1; lb = b; if (b) quiet = 12; else if (quiet) quiet--; if (first_frames) { lx = x; ly = y; return quiet; } if (moved) lx = x, ly = y; if (!moved && !press) return quiet;
@@ -130,7 +131,7 @@ static int menu_mouse(Ctx *c, int first_frames) { static float lx, ly; static in
     if (press & 2) { menu_key(c, 2); return quiet; }
     if (col >= 0 && y < 181 && row >= 0 && row < COL && first + col * COL + row < n) { *at = first + col * COL + row; if (!ui.drop) ui.line = 1; hit = 1; }
     else if (!ui.drop && col >= 0 && NEAR(y, 284, 31)) { ui.line = 0; ui.side = col; hit = 1; }
-    else if (press & 1 && !ui.drop && NEAR(y, 216, 30)) { float s = tab_step(); int t = (int)(x / s + games / 2.f + .5f + 100) - 100; if (t >= 0 && t <= games) { ui.tab = t; ui.at = 0; ui.line = 2; hit = 2; } }
+    else if (press & 1 && !ui.drop && NEAR(y, 216, 30)) { float s = tab_step(); int t = (int)(x / s + tabs_shown() / 2.f + 100) - 100; if (t >= 0 && t < tabs_shown()) { ui.tab = t + tab_first(); ui.at = 0; ui.line = 2; hit = 2; } }
     else if (press & 1 && NEAR(y, -318, 26) && n > ROWS) { *at = first + ROWS < n ? first + ROWS : 0; hit = 2; }
     else if (press & 1 && ui.drop) { ui.drop = 0; hit = 2; }
     if (press & 1 && hit == 1) menu_key(c, 1); else if (hit == 2 || (hit && (was_line != ui.line || was_side != ui.side || was_at != *at))) draw(c); return quiet; }
@@ -154,8 +155,8 @@ static void on_cantalk(Ctx *c, void *u) { (void)u; u32 from = (u32)c->x[30]; u64
     u64 pad = PEEK(c->x[19] + 400, u64); if (pad && PEEK(pad + 268, u32) >> 20 & 1) { menu_show(c, 1); c->x[0] = 0; } }
 static void pass(Ctx *c, void *u) { (*(ImportFn *)u)(c); }
 /* HUB_MENU: a line a fight (as in HUB_RUN): id, game, variant (0 normal, 1 hard, 2 other), place in its game's list, on. HUB_GAMES: a line a game: year, name */
-static void menu_start(const KirbyModApi *a) { static char t[16384]; char *q = t; u32 n = GetEnvironmentVariableA("HUB_MENU", t, sizeof t); int i = 0; if (n < 1 || n >= sizeof t) return;
+static void menu_start(const KirbyModApi *a) { static char t[32768]; char *q = t; u32 n = GetEnvironmentVariableA("HUB_MENU", t, sizeof t); int i = 0; if (n < 1 || n >= sizeof t) return;
     for (; *q && i < fights; i++) { int k = 0, v[4] = {0}; while (*q && *q != ',' && k < 27) info[i].id[k++] = *q++; for (int j = 0; j < 4 && *q == ','; j++) { q++; while (*q >= '0' && *q <= '9') v[j] = v[j] * 10 + *q++ - '0'; } info[i].game = v[0]; info[i].variant = v[1]; info[i].place = v[2]; info[i].on = info[i].usual = v[3]; while (*q && *q != '\n') q++; if (*q) q++; }
-    n = GetEnvironmentVariableA("HUB_GAMES", t, sizeof t); if (n < 1 || n >= sizeof t || i != fights) { a->log("hub: the menu's lists do not fit: %d of %d fights\n", i, fights); return; } for (q = t; *q && games < GAMES && games < TABS - 1; games++) { while (*q >= '0' && *q <= '9') game[games].year = game[games].year * 10 + *q++ - '0'; if (*q) q++; int k = 0; while (*q && *q != '\n') { if (k < 27) game[games].name[k++] = (u8)*q; q++; } if (*q) q++; }
+    n = GetEnvironmentVariableA("HUB_GAMES", t, sizeof t); if (n < 1 || n >= sizeof t || i != fights) { a->log("hub: the menu's lists do not fit: %d of %d fights\n", i, fights); return; } for (q = t; *q && games < GAMES; games++) { while (*q >= '0' && *q <= '9') game[games].year = game[games].year * 10 + *q++ - '0'; if (*q) q++; int k = 0; while (*q && *q != '\n') { if (k < 27) game[games].name[k++] = (u8)*q; q++; } if (*q) q++; }
     for (i = 0; i < fights; i++) if (info[i].game >= games) return; have_info = 1; mouse_start(); presets_start(); menu_load(); settings_tell();
     if (!a->hook(CAN_TALK, on_cantalk, 0, &orig_cantalk) || !a->hook(FIND_PART, pass, &orig_find, &orig_find) || !a->hook(SEE_SCREEN, pass, &orig_seescreen, &orig_seescreen) || !a->hook(SEE_SHIP, pass, &orig_seeship, &orig_seeship) || !a->hook(DRAW_STEP, on_draw, 0, &orig_draw)) have_info = 0, a->log("hub: the boss menu's hooks failed\n"); }
