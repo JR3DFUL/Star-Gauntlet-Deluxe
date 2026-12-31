@@ -782,6 +782,8 @@ static void panel(Ctx *c) {
     panel_up = 1; the_gauge = d; gauge_was = -1; api->log("star: %d his bar and name are up\n", frames_); }
 static void health(Ctx *c) {
     u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_; struck_ = 0;
+    /* the boss of Deluxe that stands behind the fight is kept in his waiting state, and there Deluxe lets no blow hurt him (its Invincible.setPerm, ab632c; it ends only with that state, aaa9b0). Who can be hurt, and when, is for the scripts of Star Allies to say: sa_hit asks them */
+    { u64 safe = AT(the_boss, 984, u64); if (safe && HP_ > 0) AT(safe, 20, u8) = AT(safe, 28, u8) = 0; }
     if (cut > 0 && HP_ > 0) { int d = (int)(cut * unit + .5f); api->log("star: hit for %d, %d left\n", d, HP_ - d); who = sa_hitter = hitter(); sa_break = 0; { int kind = (int)(peek(peek(hero_() + 544) + 48) & 0xffffffff); sa_element = kind == 5 || kind == 29 ? 4 : 1; }
 #ifdef FIRE1
     sa_element = 4;
