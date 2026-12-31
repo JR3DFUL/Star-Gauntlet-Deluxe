@@ -468,6 +468,10 @@ static void on_panel(Ctx *c, void *u) { (void)u; if (!in_run || run_at >= run_n)
     int own = 0; if (fight[f].hub) for (int i = 0; pics[i] && !own; i++) { own = 1; for (int k = 0; k < 6; k++) if (pics[i + k] != name[k]) { own = 0; break; } }
     if (own) { u32 old; int (*let)(void *, u64, u32, u32 *) = (int (*)(void *, u64, u32, u32 *))GetProcAddress(LoadLibraryA("kernel32.dll"), "VirtualProtect"); slot = 0x7101601a70ull + 8 * fight[f].kind; if (let && let((void *)slot, 8, 4, &old)) was = PEEK(slot, const char *), PEEK(slot, const char *) = name; else slot = 0; }
     PEEK(seq + 216, u64) = (u64)copy; orig_panel(c); PEEK(seq + 216, u64) = list; if (slot) PEEK(slot, const char *) = was; api->log("hub: up next: fight %d of %d, picture %s\n", run_at + 1, run_n, own ? name : "of the game"); }
+/* the size the game draws its 3D picture in. The game (0x710b30324, once a frame) lowers it from 1440x810 down to 960x540 when the graphics card was busy for more than .9 of the last frame. On the PC that time is
+   measured wrongly (1.2 to 60 frames, whatever the card does: the program's clock for the card starts anew between the two readings), so every room began at the whole size and fell to the smallest one frame later;
+   some rest rooms then showed a part of the small picture enlarged. The game's own switch "always the whole size" (+98 of the same object) is set instead. HUB_SIZE=0: as before */
+static ImportFn orig_size; static void on_size(Ctx *c, void *u) { (void)u; PEEK(c->x[0] + 98, u8) = 1; orig_size(c); }
 static void run_start(const KirbyModApi *a) { static u16 text[16384]; static const u16 key[] = {'H', 'U', 'B', '_', 'R', 'U', 'N', 0}; u32 (*wide)(const u16 *, u16 *, u32) = (u32 (*)(const u16 *, u16 *, u32))GetProcAddress(LoadLibraryA("kernel32.dll"), "GetEnvironmentVariableW"); u32 n = wide ? wide(key, text, 16384) : 0; const u16 *q = text; if (n >= 16384) n = 0;      /* a line a fight: hub, boss, extra, name */
     while (n && *q && fights < FIGHTS) { int v[3] = {0}; for (int i = 0; i < 3; i++) { while (*q >= '0' && *q <= '9') v[i] = v[i] * 10 + *q++ - '0'; if (*q) q++; } int k = 0; while (*q && *q != '\n') { if (k < NAME_N) fight[fights].name[k++] = *q; q++; } if (*q) q++; if (v[0] < BOSSES) { fight[fights].hub = v[0]; if (v[0]) fight[fights].dl1 = v[1], fight[fights].extra = v[2]; else fight[fights].room = v[1], fight[fights].kind = v[2] % 100, fight[fights].after = v[2] >= 100; fights++; } }
     if (!fights) fights = 1;      /* Deluxe's own Whispy */
@@ -513,6 +517,7 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
 #ifdef HUB_VEH
     { void *k = LoadLibraryA("kernel32.dll"); GetModuleHandleExA = (int (*)(u32, const char *, void **))GetProcAddress(k, "GetModuleHandleExA"); GetModuleFileNameA = (u32 (*)(void *, char *, u32))GetProcAddress(k, "GetModuleFileNameA"); ((void *(*)(u32, void *))GetProcAddress(k, "AddVectoredExceptionHandler"))(1, veh_); }
 #endif
+    { char w[4]; if (!(GetEnvironmentVariableA("HUB_SIZE", w, 4) == 1 && w[0] == '0') && !a->hook(0x7100b30324ull, on_size, 0, &orig_size)) a->log("hub: the picture's size stays as it was\n"); }
     a->hook(0x7100878208ull, on_addlist, 0, &orig_addlist); load_all(); script_start(); if (script_new && (!a->hook(SCRIPTS_IN, on_scripts_in, 0, &orig_scripts_in) || !a->hook(SCRIPTS_NEED, on_scripts_need, 0, &orig_scripts_need))) a->log("hub: the script file cannot be followed\n"); run_start(a); menu_start(a);
 #ifdef BOT
     a->hook(0x71010255acull, on_scene, 0, &orig_scene);
