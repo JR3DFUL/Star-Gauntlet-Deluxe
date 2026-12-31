@@ -1,0 +1,3 @@
+# build.sh <source.c> <output.dll> [-D...] : a code mod without C runtime, like Star Allies' build.sh
+LL=/c/Games/KirbyRedream/deps/llvm/bin; S=$(cygpath -m "$1"); O=$(cygpath -m "$2"); shift 2; cd /c/Games/DreamLand1/src_dx
+$LL/clang.exe --target=x86_64-pc-windows-msvc "$@" -O2 -Wall -Wno-unused -Wno-unused-function -ffreestanding -fno-builtin -nostdlibinc -isystem "$($LL/clang.exe -print-resource-dir)/include" -c "$S" -o "$O.obj" && MSYS2_ARG_CONV_EXCL='*' $LL/lld-link.exe /dll /noentry /nodefaultlib /machine:x64 "$O.obj" C:/Games/StarAllies/fight/k.lib "/out:$O" && rm -f "$O.obj" "${O%.dll}.lib" && ls -la "$O"

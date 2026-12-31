@@ -1,0 +1,5 @@
+/* dl2_friends.h - the friend who is with the original Kirby of 1995 goes along from room to room, as his ability does (dl2_powers.h): DL2_FRIEND 1 Rick, 2 Kine, 3 Coo, empty none; DL2_FRIEND_HEALTH two letters, the friend's health A..F (1 to 6) and Kirby's own A..L (1 to 12) */
+static int friend_kept(int *health, int *own) { char b[4]; *health = 6; *own = 12; u32 n = GetEnvironmentVariableA("DL2_FRIEND", b, 4); int f = n == 1 && b[0] >= '1' && b[0] <= '3' ? b[0] - '0' : 0; if (!f) return 0;
+    n = GetEnvironmentVariableA("DL2_FRIEND_HEALTH", b, 4); if (n == 2 && b[0] >= 'A' && b[0] <= 'F' && b[1] >= 'A' && b[1] <= 'L') *health = b[0] - 'A' + 1, *own = b[1] - 'A' + 1; return f; }
+static void friend_keep(int f, int health, int own) { char b[3] = {(char)('0' + f), 0, 0}; SetEnvironmentVariableA("DL2_FRIEND", f < 1 || f > 3 ? 0 : b); if (f < 1 || f > 3 || health < 1 || health > 6 || own < 1 || own > 12) return; b[0] = (char)('A' + health - 1); b[1] = (char)('A' + own - 1); SetEnvironmentVariableA("DL2_FRIEND_HEALTH", b); }
+static const char *const friend_name[4] = {"nobody", "Rick", "Kine", "Coo"};

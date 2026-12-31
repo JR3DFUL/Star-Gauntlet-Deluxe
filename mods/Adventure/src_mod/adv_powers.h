@@ -1,0 +1,10 @@
+/* adv_powers.h - which of Deluxe's abilities gives the original Kirby of 1993 which of his own 25, and how it goes from room to room.
+   Deluxe's numbers (its table of names at 0x15e75b8 of the program, 0 = Normal): 1 Sword, 2 Cutter, 3 Leaf, 4 Whip, 5 Fire, 6 Needle, 7 Beam, 8 Spark, 9 Stone, 10 Sleep, 11 Parasol, 12 Water, 13 Highjump, 14 Tornado, 15 Bomb, 16 Spear,
+   17 Hammer, 18 Ice, 19 Wing, 20 Ninja, 21 Fighter, 22 Sand, 23 Mecha, 24 Crash, 25 Mike, 26 Festival, 27 Landia, 28 to 32 the Super Abilities Sword, Fire, Beam, Hammer, Ice. The fifteen that both games have go over, the others give him nothing.
+   The rooms of Deluxe and the fights of Kirby's Adventure are two mods: the ability he carries is in ADV_POWER (0..24 = the original's number, empty = none), which the fight reads when it begins and writes when it ends.
+   The Star Rod (24) belongs to the original's last fights and does not leave them. */
+static int pickup_power(int ability) { switch (ability) { case 1: case 28: return 3; case 2: return 2; case 5: case 29: return 0; case 6: return 11; case 7: case 30: return 15; case 8: return 1; case 9: return 16; case 10: return 10;
+    case 11: return 9; case 13: return 14; case 14: return 18; case 17: case 31: return 8; case 18: case 32: return 12; case 24: return 19; case 25: return 6; } return -1; }
+static int power_kept(void) { char b[4]; u32 n = GetEnvironmentVariableA("ADV_POWER", b, 4); int v = 0; if (n < 1 || n > 2) return -1; for (u32 i = 0; i < n; i++) { if (b[i] < '0' || b[i] > '9') return -1; v = v * 10 + b[i] - '0'; } return v < 24 ? v : -1; }
+static void power_keep(int p) { char b[3] = {0}; if (p >= 10) b[0] = (char)('0' + p / 10), b[1] = (char)('0' + p % 10); else b[0] = (char)('0' + p); SetEnvironmentVariableA("ADV_POWER", p < 0 || p > 23 ? 0 : b); }
+static const char *const power_name[25] = {"Fire", "Spark", "Cutter", "Sword", "Fireball", "Laser", "Mike", "Wheel", "Hammer", "Parasol", "Sleep", "Needle", "Ice", "Freeze", "Hi-Jump", "Beam", "Stone", "Ball", "Tornado", "Crash", "Light", "Back Drop", "Throw", "U.F.O.", "Star Rod"};

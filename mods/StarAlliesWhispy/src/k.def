@@ -1,0 +1,16 @@
+LIBRARY kernel32
+EXPORTS
+    CloseHandle
+    CreateFileA
+    CreateThread
+    GetEnvironmentVariableA
+    GetFileSize
+    GetProcAddress
+    GetTickCount
+    LoadLibraryA
+    ReadFile
+    ReadProcessMemory
+    Sleep
+    VirtualAlloc
+    VirtualFree
+    WriteFile
