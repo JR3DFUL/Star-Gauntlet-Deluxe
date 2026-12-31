@@ -99,7 +99,8 @@ static int parked, lost_told; static void park(Ctx *c) {
     if (*hp != v && *hp > 0) { int up = v > *hp; *hp = v; bar_(c, h, up); } }
 
 /* ---- the picture: the original's own pixels, every one where it has it; 16 to a block */
-static u32 dl_rgb[4] = {0xE0F8D0, 0x88C070, 0x346856, 0x081820};      /* the shades of the Game Boy's screen, light to dark */
+#include "../src/dl_shades.h"
+static u32 dl_rgb[4] = DL_GREEN;      /* the shades of the Game Boy's screen, light to dark */
 #define WALL_Z -.9f
 #define LEVEL_BUSY 40
 #include "dl2_level.h"

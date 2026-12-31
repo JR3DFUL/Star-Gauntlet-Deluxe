@@ -82,6 +82,7 @@ static void world_work(Dl1 *d,GB *g){ int i; u8 r[8]; for(i=0;i<8;i++) r[i]=g->r
   for(i=0;i<8;i++) g->r[i]=r[i]; world_offers(d,g); }
 
 /* returns 1 if the hook is done */
+#define DL1_DOOR_STEPS 20      /* so long the original fades (measured) */
 static int world_pc(Dl1 *d,GB *g,u16 pc){
   switch(pc){
   case 0x01F2: HR(0xFF90)|=0x10; HR(0xFF91)&=0x3F; return 0;
@@ -91,7 +92,12 @@ static int world_pc(Dl1 *d,GB *g,u16 pc){
   case 0x0ECE: d->stand=1; return 0;                                                  /* its down move ends on the ground / in the air */
   case 0x0EE0: d->stand=0; return 0;
   case 0x0DD1: d->drop=1; d->stand=0; d->dropy=KFEET; return 0;                                   /* he drops through a platform */
-  case 0x0566: if(d->leave){ W(0xD082)=W(0xD083)=0; HR(0xFF8C)=HR(0xFF93)=0; HR(0xFF8D)=0x40; HR(0xFF92)&=0x20; g->pc=0x05E0; } return 1;      /* the door action: from here on the original loads the new room; what it does with him there (0584, 05CE, 05E0 ..) it does here too, without the room */
+  case 0x4492: if(g->bank1==1) d->asks=!(HR(0xFF8E)&0x13); return 0;                  /* what follows there: UP, and then these bits, before it looks for a door (0483) */
+  case 0x0566: if(d->leave&&d->whole) return 1; goto in;                              /* his picture at the door, 0566 to 0584 */
+  case 0x058B: if(d->leave){ d->hold=0; g->pc=0x058E; } return 1;
+  case 0x0649: if(d->leave){ g->pc=0x0655; } return 1;                                /* its loop while the picture fades (0655 to 066C), without the fade: Deluxe has its own */
+  case 0x0668: if(d->leave) g->pc=++d->hold<DL1_DOOR_STEPS?0x0655:0x066E; return 1;
+  case 0x0591: in: if(d->leave){ W(0xD082)=W(0xD083)=0; HR(0xFF8C)=HR(0xFF93)=0; HR(0xFF8D)=0x40; HR(0xFF92)&=0x20; g->pc=0x05E0; } return 1;      /* the door action: from here on the original loads the new room; what it does with him there (0584, 05CE, 05E0 ..) it does here too, without the room */
   case 0x0618: if(d->leave){ int i; for(i=0;i<DL1_MAXOFFER;i++){ if(d->of[i].slot) W(0xD160+d->of[i].slot)=0; dl_zero(&d->of[i],sizeof(Dl1Offer)); } HR(0xFF94)&=(u8)~0x88;      /* what was on its way into his mouth stays behind */ d->stand=d->put=1; d->leave=0; g->pc=0x0201; } return 1;
   case 0x0483: g->r[7]=0xFF; g->pc=0x050F; return 1;                                  /* no doors */
   case 0x2E20: { int s=g->r[1]; s32 x,y; if(W(0xD1A0+s)&1) return 1; x=(s32)(s16)(W(0xD0A1+3*s)|W(0xD0A2+3*s)<<8)-8+d->orgx; y=(s32)(s16)(W(0xD0D1+3*s)|W(0xD0D2+3*s)<<8)-(s>=13?16:8)+d->orgy;
@@ -111,7 +117,7 @@ void dl1_world(Dl1 *d,Dl1Solid f,void *user){ d->solid=f; d->suser=user; }
 void dl1_world_shift(Dl1 *d,s32 x,s32 y){ GB *g=&d->gb; int r=(int)(x&15); if(!d->world||d->fight!=DL1_F_RUN) return; if(x>23||x<-23) d->orgx+=x-r; else r=(int)x;
   if(y>23||y<-23) d->orgy+=y; else shift(d,g,0,(int)y,0); if(r){ shift(d,g,r,0,0); shift(d,g,-r,0,1); } }
 /* 0:0510 after its sound: FF8E bit 7 (flying) or 3 (mouth full) -> 385B / 380A and up to 19 rounds of its own small loop, in which he hangs where he is */
-int dl1_world_door(Dl1 *d){ GB *g=&d->gb; if(!d->world||d->fight!=DL1_F_RUN||!W(0xD086)) return 0; if(d->leave) return 1; if(!loop_head(g)) return 0; d->leave=1; g->pc=0x0515; return 1; }
+int dl1_world_door(Dl1 *d){ GB *g=&d->gb; if(!d->world||d->fight!=DL1_F_RUN||!W(0xD086)) return 0; if(d->leave) return 1; if(!loop_head(g)) return 0; d->leave=1; g->pc=d->whole?0x0510:0x0515; return 1; }      /* 0510: with its sound */
 void dl1_world_put(Dl1 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) return;
   for(i=0;i<90&&d->leave;i++){ world_before(d); gb_frame(g,0); }
   if(d->over||d->fight!=DL1_F_RUN) dl1_retry(d); else loop_head(g);
@@ -136,7 +142,7 @@ int dl1_world_shots(const Dl1 *d,Dl1Hazard *h,int max){ const Dl1Latch *l=&d->sh
     h[k].x=(l->orgx-8)*256+(l->w[0xA0+3*s]|l->w[0xA1+3*s]<<8)+(s32)(s8)l->w[0xA2+3*s]*65536; h[k].y=(l->orgy-16)*256+(l->w[0xD0+3*s]|l->w[0xD1+3*s]<<8)+(s32)(s8)l->w[0xD2+3*s]*65536; k++; }
   return k; }
 /* each dl1_step: before and after the frame */
-static void world_before(Dl1 *d){ int i; for(i=0;i<64;i++) d->gc[i].ok=0; (void)d; }
+static void world_before(Dl1 *d){ int i; d->asks=0; for(i=0;i<64;i++) d->gc[i].ok=0; (void)d; }
 static void world_after(Dl1 *d){ GB *g=&d->gb; int i; for(i=0;i<DL1_MAXOFFER;i++){ Dl1Offer *o=&d->of[i]; int s=o->slot; if(!o->used) continue;
     if(o->state==1&&s&&W(0xD160+s)){ o->sx=(d->orgx-8)*256+(s32)(s16)(W(0xD0A1+3*s)|W(0xD0A2+3*s)<<8)*256+W(0xD0A0+3*s); o->sy=(d->orgy-16)*256+(s32)(s16)(W(0xD0D1+3*s)|W(0xD0D2+3*s)<<8)*256+W(0xD0D0+3*s); }
     if(o->state==1&&s&&!W(0xD160+s)){ o->state=2; o->slot=0; o->told=0; }

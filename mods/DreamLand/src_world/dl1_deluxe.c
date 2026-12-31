@@ -81,7 +81,8 @@ static int parked, lost_told; static void park(Ctx *c) {
     if (*hp != v && *hp > 0) { int up = v > *hp; *hp = v; bar_(c, h, up); } }
 
 /* ---- the picture: the original's own pixels, every one where it has it; 16 to a block */
-static const u32 DL_SHADES[4][4] = {{0xE0F8D0, 0x88C070, 0x346856, 0x081820}, {0xF8F8F8, 0xB0B0B0, 0x606060, 0x181818}, {0xFFF0F4, 0xF8A8C0, 0xB85078, 0x401828}, {0xE8F4FF, 0x88B4F0, 0x3860A8, 0x101838}};      /* light to dark: the green screen, grey, pink, blue; the menu's DL1_PALETTE */
+#include "../src/dl_shades.h"
+static const u32 DL_SHADES[4][4] = DL_SHADE_ROWS;      /* light to dark: the green screen, grey, pink, blue; the menu's DL1_PALETTE */
 static u32 dl_rgb[4]; static int dl_wide;      /* DL1_WIDE: the level goes on beside the original's picture */
 static int number(const char *name, int none, int top);
 static void colours(void) { const u32 *q = DL_SHADES[number("DL1_PALETTE", 0, 3)]; for (int i = 0; i < 4; i++) dl_rgb[i] = q[i]; dl_wide = number("DL1_WIDE", 0, 1); }

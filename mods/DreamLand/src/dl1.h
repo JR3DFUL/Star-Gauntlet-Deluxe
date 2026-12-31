@@ -147,7 +147,7 @@ typedef struct Dl1 {
   int nsfx, nmusic; u8 sfx[4], music[4]; u8 last_health, last_boss, last_ground, last_mouth, last_inh;
   u8 cell[DL1_ROOM_CH][DL1_ROOM_CW]; Dl1View *v;
   int outside; s32 ox, oy; int hits, hit_at; u8 take[16];
-  int leave /* the door action of the original runs, since so many steps */; int world; s32 orgx, orgy; Dl1Solid solid; void *suser; int drop, stand, put, idle; s32 dropy, lastx; int hurt, hurt_right; Dl1GCache gc[64]; Dl1Offer of[DL1_MAXOFFER];
+  int asks /* in its last step his state came to the original's own question for a door: Up at one would take it */, whole /* the door action is shown to its end; else it stops where he goes in */; int hold; int leave /* the door action of the original runs, since so many steps */; int world; s32 orgx, orgy; Dl1Solid solid; void *suser; int drop, stand, put, idle; s32 dropy, lastx; int hurt, hurt_right; Dl1GCache gc[64]; Dl1Offer of[DL1_MAXOFFER];
   int give /* power + 1 asked for */, give_wait, item /* slot of the item on its way to him */, last_power; u8 last_blast[2], last_shout;
 } Dl1;
 

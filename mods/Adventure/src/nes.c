@@ -85,8 +85,7 @@ static void ppu_run(NES *g){
       g->dot+=k; n-=k; if(ren&&!((g->dot-1)&7)){ bg_fetch(g); if(g->dot==257) inc_y(g); } }
     else { if(!ren){ if(d==257){ g->nspr=0; g->nmapdot=0; for(i=0;i<256;i++) g->sl[i]=0; } k=340-d; if(k<1) k=1; if(k>n) k=n; g->dot+=k; n-=k; }
       else { if(d==257){ g->v=(u16)((g->v&~0x41F)|(g->t&0x41F)); eval(g); }
-        else if(d>=264&&d<=320&&!(d&7)) spr_fetch(g,(d-264)>>3);
-        else if(d==304&&g->line==261) g->v=(u16)((g->v&~0x7BE0)|(g->t&0x7BE0));
+        else if(d>=264&&d<=320&&!(d&7)){ spr_fetch(g,(d-264)>>3); if(d==304&&g->line==261) g->v=(u16)((g->v&~0x7BE0)|(g->t&0x7BE0)); }      /* 304 is one of the sprites' dots too: the picture's vertical scroll is taken over here */
         else if(d==328||d==336){ if(d==336||d==328){ g->bg_lo<<=8; g->bg_hi<<=8; g->at_lo<<=8; g->at_hi<<=8; bg_fetch(g); } }
         for(i=0;i<g->nmapdot;i++) if(g->mapdot[i]==d) map_clock(g);
         g->dot++; n--;

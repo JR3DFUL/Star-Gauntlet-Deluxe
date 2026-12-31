@@ -13,7 +13,7 @@ Facts learned from the player's own ROM (786448 bytes with header, CRC-32 of the
 
 ## Objects
 Slots 0-17: 1 Kirby, 2-5 what belongs to him, 6-8 his shots, 9-17 all others. Arrays (index = slot): 6050 x fraction, 6062 y fraction, 6074/6086 x, 6098/60AA y, 60E0/60F2 speed x, 6104/6116 speed y,
-6128 kind, 61CA health, 61DC facing (0 right), 627E/6290/62A2 routine low/high/bank, 62C6 pose. Camera DD/DE, E0/E1 (first row of the picture = E0 + 1).
+6128 kind, 61CA health, 61DC facing (0 right), 627E/6290/62A2 routine low/high/bank, 62C6 pose. Camera DD/DE, E0/E1 = the first row of the picture (until 2026-12-31 nes.c lost the vertical scroll, so pictures lay up to 8 lines too low).
 - Make 3E:CBA2, remove D655, change routine CCA7. Kirby's own routines are in banks 14-17; a bank >= 20 = something else moves him (Bugzzy 29, Dedede 2D, scenes 36, the sword 21). 14:A24A = tumbling after a hit.
 - Hit record (pointer $27, tested by 39:8000 for the object in $6E): 0/1 half width/height; 2 flags (C0 boss or midboss, 20 cannot be hit, 10 shot is not used up, C8 a touch does not harm it); 3 ability it gives;
   4 damage (8 = one bar); 5 score; 6-8 routine when inhaled; 9-11 when its health is gone; 12-14 when hit. Weapon hit 39:8396 with 0508 = damage; 85BA subtracts; 83BB touch of Kirby (840E = no touch).

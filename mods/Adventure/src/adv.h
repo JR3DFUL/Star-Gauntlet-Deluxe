@@ -97,7 +97,7 @@ typedef struct Adv {
   u8 watch[0x2000]; int ok, boss, extra, lead, left, held, blind /* 1: adv_step gives no picture, only the fight's numbers and events (four times as fast) */, fight, over, main, slot, won_for, max, still, last, room;
   AdvLatch page[2], shown, work; AdvLatch ready_page[2]; /* as they were at the start of the fight */ u8 s68, s69; u16 serial[ADV_SLOTS]; u8 fresh; u8 known[ADV_SLOTS]; u16 knownser[ADV_SLOTS];
   u32 frame, ev; int nsfx, nmusic; u8 sfx[4], music[4]; int last_ability; u32 bghash; s32 lkx, lky;
-  int leave /* the door action of the original runs, since so many steps */; int outside, oleft; s32 ox, oy; int hits[ADV_SLOTS]; u8 hitage[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
+  int asks /* in its last step his state came to the original's own question for a door: Up at one would take it */, whole /* the door action is shown to its end; else it stops where he goes in */; int leave /* the door action of the original runs, since so many steps */; int outside, oleft; s32 ox, oy; int hits[ADV_SLOTS]; u8 hitage[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
   int world; s32 orgx, orgy, gorgx, gorgy /* the same for the ground: only another one while he rides */; int riding; AdvSolid solid; void *suser; int probe, pdx, pdy; s32 px, py; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru, holds /* Back Drop, Throw: he has it in his arms */; u8 last_mouth, burst[ADV_SLOTS]; AdvGCache gc[64]; AdvOffer of[ADV_MAXOFFER];
 } Adv;
 

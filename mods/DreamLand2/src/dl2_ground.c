@@ -86,6 +86,9 @@ static int world_pc(Dl2 *d,GB *g,u16 pc){ s32 x,y;
   case 0x1716: return answer(g,0,in_solid(d,x,y)==1,1);
   case 0x184E: return floor_at(d,g,x,y);
   case 0x18D7: return ceil_at(d,g,x,y);
+  case 0x36E6: d->asks=1; return 0;
+  case 0x08F1: if(d->leave&&g->r[2]==0xA0) g->pc=0x08FA; return 0;                                      /* the last word of his door script takes him away: the original makes a new one for the next room. Here he stays, and only the script stops */
+  case 0x1200: if(d->leave&&S(0xA082)==1){ S(0xA082)=0; d->leave=1000; } return 0;                    /* his door script is through (62D6): the original would leave the room now */
   case 0x2653: if(d->offering){ int p=d->of[d->offering-1].power; g->r[7]=(u8)(p<0?0xFF:p); } return 1;
   }
   return 0; }
@@ -98,7 +101,7 @@ void dl2_world_shift(Dl2 *d,s32 x,s32 y){ GB *g=&d->gb; if(!d->world||d->fight!=
 /* one of his scripts, by the original's own call */
 static void his_script(Dl2 *d,int bank,u16 a){ GB *g=&d->gb; u8 r[8]; int k; for(k=0;k<8;k++) r[k]=g->r[k]; g->r[4]=0xA0; g->r[3]=(u8)bank; g->r[0]=(u8)(a>>8); g->r[1]=(u8)a; call(g,HR(0xFFA4),0x0849); for(k=0;k<8;k++) g->r[k]=r[k]; }
 /* his door script 8:6282: 6345 lets the air out, 6318 spits; at 629A he goes in: there it ends, and he goes on as at the start of a new room (1:4047: by his form A051 to the script in which it stands) */
-static void door_step(Dl2 *d){ GB *g=&d->gb; int p; if(!d->leave) return; p=S(0xA01A)<<8|S(0xA01B); if(((S(0xA019)&0x1F)==8&&p>=0x629A&&p<0x62DB)||++d->leave>90){ his_script(d,1,0x4047); d->leave=0; } }
+static void door_step(Dl2 *d){ GB *g=&d->gb; int p; if(!d->leave) return; p=S(0xA01A)<<8|S(0xA01B); if((!d->whole&&(S(0xA019)&0x1F)==8&&p>=0x629A&&p<0x62DB)||++d->leave>90){ his_script(d,1,0x4047); d->leave=0; } }
 int dl2_world_door(Dl2 *d){ GB *g=&d->gb; if(!d->world||d->fight!=DL2_F_RUN||!S(0xA04C)) return 0; if(d->leave) return 1; d->leave=1; his_script(d,8,0x6282); return 1; }
 static void world_before(Dl2 *d);
 void dl2_world_put(Dl2 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) return;
@@ -123,7 +126,7 @@ int dl2_world_shots(const Dl2 *d,Dl2Hazard *h,int max){ const Dl2Latch *l=&d->sh
   if(k<max&&((LA(0,0x5D)>=1&&LA(0,0x5D)<=3)||LA(0,0x5D)==5)&&LA(0,0x4C)){ h[k].kind=DL2_K_POWER; h[k].slot=0; h[k].damage=LA(0,0x62); h[k].inhalable=0; h[k].bursts=LA(0,0x5D); h[k].hittable=0; h[k].hw=l->h[0x22]*256; h[k].hh=l->h[0x23]*256; h[k].x=(L16(0,0x5E)+d->orgx)*256; h[k].y=(L16(0,0x60)+d->orgy)*256; k++; }      /* his body or what is before it: Burning and Stone (1), Parasol, Needle and Spark (2, 3), his breath of Ice (5) */
   return k; }
 /* each dl2_step: before and after the frame */
-static void world_before(Dl2 *d){ int i; for(i=0;i<64;i++) d->gc[i].ok=0; }
+static void world_before(Dl2 *d){ int i; d->asks=0; for(i=0;i<64;i++) d->gc[i].ok=0; }
 static void world_after(Dl2 *d){ GB *g=&d->gb; int i,full; door_step(d); full=S(0xA051)==1||(S(0xA051)==3&&S(0xA05B)==0xFF);
   for(i=5;i<8;i++) if(d->newobj[i+11]&&(S(((0xA0+i)<<8)+0x5A)-1u<2||S(((0xA0+i)<<8)+0x5A)==6)){ d->ev|=DL2_E_STAR; d->spat=10; } if(d->spat) d->spat--;
   if(full&&!d->last_mouth) d->ev|=DL2_E_INHALE; if(d->last_mouth&&!full) d->gone=8; if(d->gone&&!--d->gone&&!d->spat) d->ev|=DL2_E_SWALLOWED; d->last_mouth=(u8)full; if(d->thru&&(!--d->thru||(s16)(S(0xA007)|S(0xA008)<<8)>d->thruy+17||(d->thru<34&&S(0xA04D)))) d->thru=0;      /* his mouth is empty and no star has come out: swallowed */
@@ -133,7 +136,7 @@ static void world_after(Dl2 *d){ GB *g=&d->gb; int i,full; door_step(d); full=S(
     if(o->state==2&&o->told<9) o->told++;
     if(!o->seen&&o->state!=1){ offer_free(g,o); o->used=0; } o->seen=0; } }
 int dl2_start_world(Dl2 *d,const u8 *rom,u32 size){
-  GB *g=&d->gb; int i; static const u16 kMore[]={0x11D7,0x1646,0x17A3,0x16EF,0x17C7,0x1716,0x184E,0x18D7,0x2653,0x36DE}; if(!boot(d,rom,size)) return 0; for(i=0;i<10;i++) d->watch[kMore[i]>>3]|=(u8)(1<<(kMore[i]&7));
+  GB *g=&d->gb; int i; static const u16 kMore[]={0x11D7,0x1646,0x17A3,0x16EF,0x17C7,0x1716,0x184E,0x18D7,0x2653,0x36DE,0x36E6,0x08F1}; if(!boot(d,rom,size)) return 0; for(i=0;i<12;i++) d->watch[kMore[i]>>3]|=(u8)(1<<(kMore[i]&7));
   g->r[3]=0xFF; call(g,0x1F,0x4232);                 /* the title's music ends, as the original ends it (number FF); from here on its music calls are left out */
   d->world=1; g->pc=0x40E8; if(!run_to(d,8,0x4107,0,600)) return 0;
   W(0xDB60)=0; W(0xDB61)=0; g->r[4]=(u8)(DL2_FIRST_ROOM>>8); g->r[5]=(u8)DL2_FIRST_ROOM; if(!run_to(d,0,0x1200,0,900)) return 0;            /* the game's first room, by its own record */

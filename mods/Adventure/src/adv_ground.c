@@ -61,7 +61,7 @@ static void world_offers(Adv *d,NES *g){ int i;
       k=R(0x6E); R(0x6E)=(u8)s; d->offering=1; ncall(g,0x39,-1,0x8000,0,s,0); d->offering=0; R(0x6E)=(u8)k; R(0x27)=a; R(0x28)=b; if(R(0x5E5)!=inh){ o->state=1; o->told=0; } } } }
 
 /* once per frame, when the original's objects are through (3F:E4A2) */
-static void world_work(Adv *d,NES *g){ int s;
+static void world_work(Adv *d,NES *g){ int s; if(d->leave&&R(0x56A)){ R(0x56A)=0; d->leave=1000; }      /* his door script is through: the original would leave the room now */
   world_offers(d,g);
   if(d->hurt){ int p=d->hurt; d->hurt=0; if(!R(0x5F9)&&!(R(0x597)&0x80)){ u8 k[4],a=R(0x27),b=R(0x28); int kx=(W(0x6075)|W(0x6087)<<8)+(d->hurt_right?8:-8);      /* the original's own touch of something that hurts (39:8464), with a thing in slot 0 beside him */
       for(s=0;s<24;s++) W(AWREC+s)=0; W(AWREC+4)=(u8)p; k[0]=W(0x6074); k[1]=W(0x6086); W(0x6074)=(u8)kx; W(0x6086)=(u8)(kx>>8); R(0x27)=(u8)AWREC; R(0x28)=(u8)(AWREC>>8); s=R(0x6E); R(0x6E)=0; ncall(g,0x39,-1,0x8464,0,0,0); R(0x6E)=(u8)s; W(0x6074)=k[0]; W(0x6086)=k[1]; R(0x27)=a; R(0x28)=b; } }
@@ -74,7 +74,7 @@ static void world_room(Adv *d){ NES *g=&d->n; int i; for(i=0;i<40;i++) W(0x676D+
   R(0x5C0)=R(0x5C1)=0; R(0x5C2)=0; R(0x5C3)=0x38; R(0x5C4)=R(0x5C5)=0; R(0x5C6)=0; R(0x5C7)=0x20; R(0x5C8)=0x10; R(0x5C9)=0; R(0x5CA)=0; R(0x5CB)=0x37; R(0x5CC)=0x1C; R(0x5CD)=0; }
 /* his action 0 (21:8CE8), a door: script 14:A5AE; puffed up he lets the air out, with a full mouth he spits; at A5F3 he goes in: there it ends, and he stands as at the start of a new room: 05E1 = 0 (14:A0D5; else he takes off again), his form 05E0 by the table there (A14D), and the branch 14:A0A3 to the script in which that form stands */
 static void his_action(Adv *d,int bank,u16 a){ NES *g=&d->n; W(0x6031)=(u8)bank; ncall(g,-1,-1,0xCCA7,a&255,1,a>>8); }
-static void door_step(Adv *d){ NES *g=&d->n; int s,p; if(!d->leave) return; s=W(0x614D)&31; p=W(0x63A0+s)<<8|W(0x6380+s); if((W(0x63C0+s)==0x14&&p>=0xA5F3&&p<0xA61D)||++d->leave>90){ int f=g->prg[0x14*0x2000+0x14D+(R(0x5E0)&15)]; R(0x5E1)=0; R(0x5E0)=(u8)f; if(!f) R(0x5E3)=0xFF; his_action(d,0x14,0xA0A3); d->leave=0; } }
+static void door_step(Adv *d){ NES *g=&d->n; int s,p; if(!d->leave) return; s=W(0x614D)&31; p=W(0x63A0+s)<<8|W(0x6380+s); if((!d->whole&&W(0x63C0+s)==0x14&&p>=0xA5F3&&p<0xA61D)||++d->leave>90){ int f=g->prg[0x14*0x2000+0x14D+(R(0x5E0)&15)]; R(0x5E1)=0; R(0x5E0)=(u8)f; if(!f) R(0x5E3)=0xFF; his_action(d,0x14,0xA0A3); d->leave=0; } }
 int adv_world_door(Adv *d){ NES *g=&d->n; if(!d->world||d->fight!=ADV_F_RUN||(R(0x597)&0x80)) return 0; if(d->leave) return 1; d->leave=1; his_action(d,0x14,0xA5AE); return 1; }
 static u8 world_before(Adv *d,u8 b);
 void adv_world_put(Adv *d,s32 x,s32 y){ NES *g=&d->n; int i; if(!d->world) return;
@@ -110,7 +110,7 @@ int adv_world_shots(const Adv *d,AdvHazard *h,int max){ const NES *g=&d->n; int 
   s=R(0x501); if(k<max&&s!=0xFF&&s!=0){ AdvHazard *q=&h[k]; av_zero(q,sizeof *q); q->kind=ADV_K_KIRBY; q->slot=1; q->type=(u8)s; q->damage=R(0x508); q->ability=0xFF; q->hw=R(0x506)*256; q->hh=R(0x507)*256; q->x=((R(0x502)|R(0x503)<<8)+d->orgx)*256; q->y=((R(0x504)|R(0x505)<<8)+d->orgy)*256; if(q->damage) k++; }      /* what is in his hand, his body, his breath: 1 .. 7 = the original's kinds of a blow */
   return k; }
 /* each adv_step: before and after the frame */
-static u8 world_before(Adv *d,u8 b){ NES *g=&d->n; int i; for(i=0;i<64;i++) d->gc[i].ok=0;
+static u8 world_before(Adv *d,u8 b){ NES *g=&d->n; int i; d->asks=0; for(i=0;i<64;i++) d->gc[i].ok=0;
   if(d->give){ int k=d->give-1; if(R(0x5E3)==k){ d->give=0; d->give_wait=0; }
     else if(d->give_wait) d->give_wait--; }
   return b; }

@@ -27,7 +27,7 @@ static int boss_total(const Adv *d,const NES *g){ int s=R(0x59A)&0x7F,n=0,t=adv_
   if(s>17||W(0x6128+s)!=t||(W(0x61CA+s)&0x80)) return 0; return W(0x61CA+s); }
 
 static const u16 kWatch[]={0xCD1E,0xCD66,0xCD72,0xE48C,0xA2F9,0xF826,0xF859,0xCC63,0x8000,0x83BB,0x85BA,0x9DFD,0xA06F};
-static const u16 kWorld[]={0xE4A2,0xEF90,0xEFE4,0xF14D,0xF241,0xF39E,0xF4E2,0xF6FB,0xF649,0xF677,0xF6A0,0xF6C8,0xF766};
+static const u16 kWorld[]={0xE4A2,0x8A15,0xC996,0xCEC3,0xEF90,0xEFE4,0xF14D,0xF241,0xF39E,0xF4E2,0xF6FB,0xF649,0xF677,0xF6A0,0xF6C8,0xF766};
 static void frame(Adv *d,u8 b); static int boot(Adv *d,const u8 *rom,u32 size,int extra); static int arrive(Adv *d,int max);
 #include "adv_ground.c"
 static void box(Adv *d,NES *g){                       /* 39:8000: object 6E tests itself against Kirby's weapons, his shots and Kirby; its record is at (27) */
@@ -50,6 +50,9 @@ static void on_pc(NES *g,u16 pc,void *user){
   case 0xE48C: d->main++; if(d->ok&&d->fight<ADV_F_WON&&R(0x56A)==1) d->left=1; for(s=2;s<ADV_SLOTS;s++) if(d->take[s]==1){ u8 a=g->a,x=g->x,y=g->y; d->take[s]=0; g->x=(u8)s; if(!(W(0x6128+s)&0x80)) nes_call(g,0xD655,20000); g->a=a; g->x=x; g->y=y; } return;
   case 0xA2F9: if(BKA==0x13&&d->boss==ADV_WHISPY&&!d->lead){ R(0x560)=adv_bosses[ADV_WHISPY].screen; R(0x561)=adv_bosses[ADV_WHISPY].pos; } return;      /* the original lets Kirby in one screen higher and he walks down to Whispy; here he starts beside him */
   case 0xE4A2: if(d->world>1) world_work(d,g); return;
+  case 0x8A15: if(BK8==0x21) d->asks=1; return;                                        /* UP, and is there a door? */
+  case 0xC996: if(d->world>1&&d->leave) g->pc=0xC9CB; return;                          /* his door script fades the picture: Deluxe has its own */
+  case 0xCEC3: if(d->world>1&&d->leave&&R(0x6E)==1) g->pc=0xCEC6; return;              /* its last word takes him away (D655): the original makes a new one for the next room. Here he stays, and only the script stops */
   case 0xF826: if(d->nsfx<4) d->sfx[d->nsfx++]=g->a; return;
   case 0xF859: if(d->world){ g->pc=0xEFA6; return; } if(d->nmusic<4) d->music[d->nmusic++]=g->a; return;
   case 0xCC63: s=g->x; if(s<ADV_SLOTS){ d->serial[s]++; if(s>=6&&s<9) d->ev|=ADV_E_SHOT; else if(s>=9) d->ev|=ADV_E_NEW; } return;
@@ -109,7 +112,7 @@ static int kirby_state(int k,int hp){ if(hp&0x80) return ADV_KS_DEAD; if(k==0xFF
 int adv_solid(const Adv *d,int bx,int by){ const NES *g=&d->n; int w=W(0x67EE),h=W(0x67EF),sx=bx>>4,sy=by>=0?by/12:-1,s; if(bx<0||sx>=w||by<0) return 0xFF; if(sy>=h) return 0xFF; s=W(0x67F6+sy*w+sx); return W(0x7F00+W(0x68C8+192*s+(by%12)*16+(bx&15))); }
 static void build(Adv *d,NES *n,AdvView *v){ const AdvLatch *l=&d->shown; const NES *g=&d->n; int i,x,y; u32 h=2166136261u; int b0;
   v->shown=(n->ln[40].mask&0x18)!=0; v->emphasis=n->ln[40].mask>>5; v->x0=(n->ln[40].mask&4)?0:ADV_PIC_X0;
-  b0=(LR(0xDD)|LR(0xDE)<<8); v->cam_x=b0*256; b0=(LR(0xE0)|(s32)(s8)LR(0xE1)*256)+1; v->cam_y=b0*256; v->room=LR(0x55E)|LR(0x55F)<<8; v->room_w=W(0x67EE)*256; v->room_h=W(0x67EF)*192;
+  b0=(LR(0xDD)|LR(0xDE)<<8); v->cam_x=b0*256; b0=LR(0xE0)|(s32)(s8)LR(0xE1)*256; v->cam_y=b0*256; v->room=LR(0x55E)|LR(0x55F)<<8; v->room_w=W(0x67EE)*256; v->room_h=W(0x67EF)*192;
   v->bg_dx=(u8)n->ln[40].fx; v->bg_dy=(u8)(((n->ln[40].v>>12&7)-40)&7);
   for(y=0;y<ADV_PIC_H;y++) for(x=0;x<ADV_PIC_W;x+=8){ u64 q=*(const u64*)&n->bg[y][x]; *(u64*)&v->bg[y][x]=q; h=(h^(u32)q^(u32)(q>>32)*31)*16777619u; }
   v->bg_changed=d->fresh||h!=d->bghash; d->bghash=h;

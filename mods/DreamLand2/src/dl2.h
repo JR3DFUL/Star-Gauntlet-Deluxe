@@ -92,7 +92,7 @@ typedef struct Dl2 {
   int nsfx, nmusic; u8 sfx[8], music[4]; u8 last_health, last_boss, last_ground, last_mouth, last_state; u8 life[DL2_SLOTS]; int kills, last_power, reel, won_for, bar_max, dead_mask;
   u8 cell[DL2_ROOM_CH][DL2_ROOM_CW];
   int outside; s32 ox, oy; int hits, hit_at, hit_age, hurtt, grab; u8 take[DL2_SLOTS],eaten; u16 seed;
-  int leave /* the door action of the original runs, since so many steps */; int world; s32 orgx, orgy; Dl2Solid solid; void *suser; int drop; s32 dropy; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru /* he is dropping through a floor that carries only from above */; s32 thruy; Dl2GCache gc[64]; Dl2Offer of[DL2_MAXOFFER];
+  int asks /* in its last step his state came to the original's own question for a door: Up at one would take it */, whole /* the door action is shown to its end; else it stops where he goes in */; int leave /* the door action of the original runs, since so many steps */; int world; s32 orgx, orgy; Dl2Solid solid; void *suser; int drop; s32 dropy; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru /* he is dropping through a floor that carries only from above */; s32 thruy; Dl2GCache gc[64]; Dl2Offer of[DL2_MAXOFFER];
 } Dl2;
 
 /* From power on into the fight by running the original: boot, title, file 1, new game (its own routines), then its own "enter the room" routine with the door record of the boss' room.
