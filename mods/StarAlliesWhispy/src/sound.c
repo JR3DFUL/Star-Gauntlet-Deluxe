@@ -49,20 +49,25 @@ static void mix(short *o) {
     for (int i = 0; i < SFRAMES; i++) for (int c = 0; c < 2; c++) { f32 g = want < from ? (i < 64 ? from + (lim - from) * i / 64 : lim) : from + (lim - from) * i / SFRAMES, v = (c ? R[i] : L[i]) * g * master * .8f; o[2 * i + c] = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v); }
 }
 static void read_volume(void) { int n; char p[500]; mod_file(p, 500, "..\\..\\config\\graphics.ini"); u8 *b = slurp(p, &n); if (!b) return; for (int i = 0; i + 8 < n; i++) if ((!i || b[i - 1] == '\n') && !mcmp_(b + i, "volume", 6)) { int k = i + 6; while (k < n && (b[k] == ' ' || b[k] == '=')) k++; int v = 0, d = 0; while (k < n && b[k] >= '0' && b[k] <= '9') { v = v * 10 + b[k++] - '0'; d = 1; } master = d ? (v > 100 ? 100 : v) / 100.f : 1; } unslurp(b); }
+static volatile int sound_over;      /* mod_stop: the thread below ends itself */
 static u32 player(void *u) {
     int muted = GetEnvironmentVariableA("SSBU_AUDIO_MUTE", 0, 0) != 0; void *mm = muted ? 0 : LoadLibraryA("winmm.dll"); u32 (*op)(void **, u32, WaveFmt *, u64, u64, u32) = mm ? GetProcAddress(mm, "waveOutOpen") : 0; u32 (*pre)(void *, WaveHdr *, u32) = mm ? GetProcAddress(mm, "waveOutPrepareHeader") : 0; u32 (*wr)(void *, WaveHdr *, u32) = mm ? GetProcAddress(mm, "waveOutWrite") : 0;
     static short pcm[8][SFRAMES * 2]; static WaveHdr h[8]; void *dev = 0; WaveFmt f = {1, 2, 48000, 192000, 4, 16, 0}; if (op && op(&dev, 0xffffffff, &f, 0, 0, 0)) dev = 0; api->log("star: sound %s\n", muted ? "muted (test run)" : dev ? "on" : "has no device"); f32 peak = 0; int beat = 0;
     if (dev) for (int i = 0; i < 8; i++) { h[i].data = (char *)pcm[i]; h[i].len = sizeof pcm[i]; pre(dev, &h[i], sizeof h[i]); h[i].flags |= 1; }
-    for (int i = 0;; i = (i + 1) & 7) {
+    for (int i = 0; !sound_over; i = (i + 1) & 7) {
         if (beat++ % 200 == 0) read_volume(); for (int k = 0; k < nwaves; k++) if (waves[k].asked == 1) { waves[k].asked = 2; char p[500], r[40] = "data\\snd\\"; int q = 9, v = waves[k].id, t = 1; while (v / t > 9) t *= 10; while (t) { r[q++] = '0' + v / t % 10; t /= 10; } r[q++] = '.'; r[q++] = 'r'; r[q++] = 'a'; r[q++] = 'w'; r[q] = 0; mod_file(p, 500, r); int n = 0; short *b = (short *)slurp(p, &n); waves[k].frames = n / 4; waves[k].pcm = b; if (!b) api->log("star: no wave for sound %d\n", waves[k].id); }
-        if (dev) while (!(h[i].flags & 1)) Sleep(1); else Sleep(10);
+        if (dev) while (!(h[i].flags & 1) && !sound_over) Sleep(1); else Sleep(10); if (sound_over) break;
         if ((int)(GetTickCount() - (u32)last_tick) > 150) { for (int k = 0; k < SFRAMES * 2; k++) pcm[i][k] = 0; } else { mix(pcm[i]); for (int k = 0; k < SFRAMES * 2; k++) if (pcm[i][k] > peak) peak = pcm[i][k]; }
         if (beat % 1000 == 0 && peak > 0) { api->log("star: loudest in 10 s: %d %%\n", (int)(peak / 327.67f)); peak = 0; }
         if (dev) { h[i].flags &= ~1u; wr(dev, &h[i], sizeof h[i]); }
     }
+    if (dev) { u32 (*rs)(void *) = GetProcAddress(mm, "waveOutReset"), (*cl)(void *) = GetProcAddress(mm, "waveOutClose"), (*un)(void *, WaveHdr *, u32) = GetProcAddress(mm, "waveOutUnprepareHeader"); if (rs) rs(dev); if (un) for (int i = 0; i < 8; i++) un(dev, &h[i], sizeof h[i]); if (cl) cl(dev); }
     return 0;
 }
-static void sound_start(void) { static int once; if (once) return; once = 1; music_list = mod_read("data\\music.txt", &music_len); CreateThread(0, 0, player, 0, 0, 0); }
+static void *sound_thread;
+/* 1 = the thread of the sound has ended (or never was) */
+static int sound_end(void) { if (!sound_thread) return 1; sound_over = 1; u32 (*wait)(void *, u32) = GetProcAddress(LoadLibraryA("kernel32.dll"), "WaitForSingleObject"); if (!wait || wait(sound_thread, 2000)) return 0; CloseHandle(sound_thread); sound_thread = 0; return 1; }
+static void sound_start(void) { static int once; if (once) return; once = 1; music_list = mod_read("data\\music.txt", &music_len); sound_thread = CreateThread(0, 0, player, 0, 0, 0); }
 static void sound_play(int id, int owner, f32 g) {
     id &= 0xffffff; if (!id) return;      /* none: the voice of whom he throws up; Kirby has his own here */
     Wave *w = 0; for (int i = 0; i < nwaves; i++) if (waves[i].id == id) w = &waves[i]; if (!w) { if (nwaves >= 192) return; w = &waves[nwaves]; w->id = id; w->asked = 1; nwaves++; }

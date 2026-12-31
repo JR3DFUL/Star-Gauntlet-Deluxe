@@ -23,15 +23,21 @@ void vm_logf(const char *f, ...) {
 }
 
 /* memory: one block, freed pieces kept by size */
-static u8 pool[48 << 20] __attribute__((aligned(16))); static int used; static void *freed[64]; static struct { void *p; int k; } big[64];
+enum { POOL = 48 << 20 };
+#ifdef VM_STEPS      /* only the addresses are kept free, memory comes in steps of 1 MB as it is used: vm_more(up to where) */
+static u8 *pool; static int pool_in; static int vm_more(int to);
+#else
+static u8 pool[POOL] __attribute__((aligned(16))); static int pool_in = POOL; static int vm_more(int to) { return to <= pool_in; }
+#endif
+static int used; static void *freed[64]; static struct { void *p; int k; } big[64];
 void *vm_alloc(int n) {
     n = (n + 31) & ~15; int k = n / 16; u8 *p;
     if (k < 64 && freed[k]) { p = freed[k]; freed[k] = *(void **)(p + 16); }
     else { for (int i = 0; k >= 64 && i < 64; i++) if (big[i].p && big[i].k == k) { p = big[i].p; big[i].p = 0; memset(p, 0, n); *(int *)p = k; return p + 16; }
-        if (used + n > (int)sizeof pool) { vm_logf("out of memory"); vm_errors++; return 0; } p = pool + used; used += n; }
+        if (used + n > POOL || (used + n > pool_in && !vm_more(used + n))) { vm_logf("out of memory"); vm_errors++; return 0; } p = pool + used; used += n; }
     memset(p, 0, n); *(int *)p = k; return p + 16;
 }
-static int in_pool(const void *p) { return (const u8 *)p >= pool + 16 && (const u8 *)p < pool + sizeof pool - 64; }
+static int in_pool(const void *p) { return (const u8 *)p >= pool + 16 && (const u8 *)p < pool + POOL - 64; }
 void vm_free(void *q) { if (!q) return; u8 *p = (u8 *)q - 16; int k = *(int *)p; if (k > 0 && k < 64) { *(void **)(p + 16) = freed[k]; freed[k] = p; } else if (k >= 64) for (int i = 0; i < 64; i++) if (!big[i].p) { big[i].p = p; big[i].k = k; break; } }
 
 static u32 T[256];

@@ -8,6 +8,7 @@
 #define MODEL_INIT "Normal"      /* his ModelDesc: InitNormal, or plain Init with "" */
 #endif
 #endif
+#define VM_STEPS
 #include "mint_vm.c"
 #include "sa_host.c"
 #define ME (&heroes[who])
@@ -30,6 +31,16 @@ typedef struct { int version; int (*hook)(u64, void (*)(Ctx *, void *), void *, 
 #define MODEL 0
 #endif
 __declspec(dllimport) void *CreateFileA(const char *, u32, u32, void *, u32, u32, void *); __declspec(dllimport) int ReadFile(void *, void *, u32, u32 *, void *); __declspec(dllimport) u32 GetFileSize(void *, u32 *); __declspec(dllimport) int CloseHandle(void *); __declspec(dllimport) void *VirtualAlloc(void *, u64, u32, u32);
+/* what this file takes from Windows is written down, so that it can leave the memory again (mod_stop, at the end) */
+__declspec(dllimport) int VirtualFree(void *, u64, u32); enum { TOOK = 1024 }; static struct { void *p; u64 n; } took[TOOK]; static volatile long took_busy;
+__declspec(dllimport) u32 GetTickCount(void);
+/* at addresses nobody has had before (the place follows the clock), so that an old address of somebody else's, left over anywhere, never happens to lie in a block of ours: whatever points there means us */
+static void *mem_at(u64 n, u32 how) { static u64 next; if (!next) __sync_val_compare_and_swap(&next, 0, 0x40000000000ull + ((u64)(GetTickCount() >> 4 & 0xffff) << 20)); void *p = 0; for (int i = 0; i < 64 && !p; i++) p = VirtualAlloc((void *)__sync_fetch_and_add(&next, (n + 0x1ffff) & ~0xffffull), n, how, 4); return p ? p : VirtualAlloc(0, n, how, 4); }
+static void *mem_take(u64 n) { void *p = mem_at(n, 0x3000); if (!p) return 0; while (__sync_lock_test_and_set(&took_busy, 1)) {} int i = 0; while (i < TOOK && took[i].p) i++; if (i < TOOK) took[i].p = p, took[i].n = n; __sync_lock_release(&took_busy); return p; }
+/* the scripts' memory: 48 MB of addresses, real only as far as it is used */
+static int vm_more(int to) { if (!pool) { pool = mem_at(POOL, 0x2000); if (!pool) return 0; while (__sync_lock_test_and_set(&took_busy, 1)) {} int i = 0; while (i < TOOK && took[i].p) i++; if (i < TOOK) took[i].p = pool, took[i].n = POOL; __sync_lock_release(&took_busy); } to = (to + 0xfffff) & ~0xfffff; if (to > POOL) to = POOL; if (!VirtualAlloc(pool + pool_in, to - pool_in, 0x1000, 4)) return 0; pool_in = to; return 1; }
+static void mem_give(void *p) { while (__sync_lock_test_and_set(&took_busy, 1)) {} for (int i = 0; i < TOOK; i++) if (took[i].p == p) { took[i].p = 0; break; } __sync_lock_release(&took_busy); VirtualFree(p, 0, 0x8000); }
+
 static const KirbyModApi *api;
 
 /* ---- functions of the game, called the way its own scripts call them: a block of 8-byte arguments, the answer goes in front of it */
@@ -423,8 +434,8 @@ static void listed(Ctx *c, void *u) {
 }
 
 /* ---- files */
-static u8 *slurp(const char *path, int *n) { void *f = CreateFileA(path, 0x80000000u, 1, 0, 3, 0, 0); if (f == (void *)-1) return 0; u32 got = 0, z = GetFileSize(f, 0); u8 *b = VirtualAlloc(0, z + 16, 0x3000, 4); int ok = b && ReadFile(f, b, z, &got, 0); CloseHandle(f); *n = (int)got; return ok ? b : 0; }
-__declspec(dllimport) int VirtualFree(void *, u64, u32); static void unslurp(u8 *b) { VirtualFree(b, 0, 0x8000); } static int mcmp_(const void *a, const void *b, int n) { const u8 *x = a, *y = b; for (int i = 0; i < n; i++) if (x[i] != y[i]) return 1; return 0; }
+static u8 *slurp(const char *path, int *n) { void *f = CreateFileA(path, 0x80000000u, 1, 0, 3, 0, 0); if (f == (void *)-1) return 0; u32 got = 0, z = GetFileSize(f, 0); u8 *b = mem_take(z + 16); int ok = b && ReadFile(f, b, z, &got, 0); CloseHandle(f); *n = (int)got; return ok ? b : 0; }
+static void unslurp(u8 *b) { mem_give(b); } static int mcmp_(const void *a, const void *b, int n) { const u8 *x = a, *y = b; for (int i = 0; i < n; i++) if (x[i] != y[i]) return 1; return 0; }
 static int beaten;
 #define REVIVE 70      /* ChargeFrameKind.Revive, SettingInitializer */
 #include "players.c"
@@ -512,7 +523,7 @@ static int pad2[64][3], npad2; static ImportFn orig_npad;
 static int pad1[64][3], npad1; static int steps(const char *f, int (*to)[3]) { int n = 0, v = 0, in = 0, k = 0; u8 *b = slurp(f, &n); if (b) for (int i = 0; i <= n; i++) { if (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + b[i] - '0', in = 1; else if (in) { if (k < 192) to[k / 3][k % 3] = v; k++; v = in = 0; } } return k / 3; }
 static void npad(Ctx *c, void *u) { (void)u; u64 st = c->x[0], id = c->x[1]; int who_ = AT(id, 0, int); orig_npad(c); static int n; if (who_ != 1 && !(who_ == 0 && running && npad1)) pad_seen(st, who_); if (n++ < 3) api->log("star: pad %d is read\n", who_); if (who_ == 0 && running && npad1) { int b1 = 0, x1 = 0; for (int i = 0; i < npad1; i++) if (frames_ >= pad1[i][0]) b1 = pad1[i][1], x1 = pad1[i][2]; AT(st, 8, u64) = (u64)b1; AT(st, 16, int) = x1 == 1 ? -32767 : x1 == 2 ? 32767 : 0; AT(st, 20, int) = x1 == 4 ? -32767 : 0; pad_seen(st, 0); static int lx; if (x1 != lx || frames_ % 60 == 0) api->log("walk: %d player 1 at %d %d, stick %d, picture %d to %d, he %d\n", frames_, m_(heroes[0].pos.x), m_(heroes[0].pos.y), lx = x1, m_(W.left), m_(W.right), whispy ? m_(whispy->pos.x) : 0); } test_p1(st, who_); if (who_ == 0) { bot(st); } test_gift(st, who_); if (who_ == 0) pad_seen(st, 0); if (who_ != 1) { run_pad(st, who_); return; } int b = 0, x = 0; if (running) for (int i = 0; i < npad2; i++) if (frames_ >= pad2[i][0]) b = pad2[i][1], x = pad2[i][2];
     static int was; if (b != was) api->log("star: %d pad 2 holds %d\n", frames_, was = b); AT(st, 8, u64) = (u64)b; if (x == 3) { f32 d = heroes[0].pos.x - heroes[1].pos.x; x = d > 1 ? 2 : d < -1 ? 1 : 0; } AT(st, 16, int) = x == 1 ? -32767 : x == 2 ? 32767 : 0; AT(st, 20, int) = x == 5 ? 32767 : x == 6 ? -32767 : 0; pad_seen(st, 1); run_pad(st, 1); }
-static void pad2_load(void) { npad1 = steps(TEST_PAD "1.txt", pad1); int n = 0, v = 0, in = 0, k = 0; u8 *b = slurp(TEST_PAD "2.txt", &n); if (b) for (int i = 0; i <= n; i++) { if (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + b[i] - '0', in = 1; else if (in) { if (k < 192) pad2[k / 3][k % 3] = v; k++; v = in = 0; } } npad2 = k / 3; if (!api->hook(G + 0x110a6a0, npad, 0, &orig_npad)) api->log("star: pads not found\n"); else api->log("star: pad 2 has %d steps\n", npad2); }
+static void pad2_load(void) { npad1 = steps(TEST_PAD "1.txt", pad1); int n = 0, v = 0, in = 0, k = 0; u8 *b = slurp(TEST_PAD "2.txt", &n); if (b) for (int i = 0; i <= n; i++) { if (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + b[i] - '0', in = 1; else if (in) { if (k < 192) pad2[k / 3][k % 3] = v; k++; v = in = 0; } } npad2 = k / 3; api->log("star: pad 2 has %d steps\n", npad2); }
 #endif
 static int load(void) {
     static const char *L[] = {"data\\App.bin", "data\\Default.bin", "data\\Step.bin", "data\\names.txt", "data\\anims.txt" /* lengths and loops of the animations */}; vm_log = say;
@@ -535,7 +546,7 @@ static int load(void) {
 __declspec(dllimport) int WriteFile(void *, const void *, u32, u32 *, void *);
 /* the light manager and everything it points to, three steps deep: records of address + 4096 bytes, "from" = where the pointer was */
 static void light_dump(void) {
-    enum { MAX = 12000 }; u64 m = light_manager(); if (!m) return; u64 *q = VirtualAlloc(0, MAX * 24, 0x3000, 4); u8 *pg = VirtualAlloc(0, 4096, 0x3000, 4); int n = 0, h = 0; u32 w;
+    enum { MAX = 12000 }; u64 m = light_manager(); if (!m) return; u64 *q = mem_take(MAX * 24); u8 *pg = mem_take(4096); int n = 0, h = 0; u32 w;
     void *f = CreateFileA("C:\\Games\\StarAllies\\notes\\lightset.bin", 0x40000000u, 0, 0, 2, 0, 0); if (f == (void *)-1) return;
     for (int k = 0; k < 15; k++) { q[n * 3] = m + 4096 * k; q[n * 3 + 1] = 0; q[n * 3 + 2] = 0; n++; }
     for (int k = 0; k < 24; k++) { q[n * 3] = AT(m, 520, u64) + 4096 * k; q[n * 3 + 1] = 0; q[n * 3 + 2] = 3; n++; }
@@ -898,7 +909,10 @@ static void room_end(Ctx *c, void *u) {
     for (int i = 0; i < 16; i++) ld_[i].g = 0; ld_man = 0;
 #endif
     api->log("star: %d the room of the fight is gone, nothing of it is used any more\n", frames_); }
-__declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
+/* a boss file is loaded only while its fight goes on (the boss hub). At the start the hub loads it for a moment and asks with mod_hooks which places of the game it needs: nothing is read and nothing begun there.
+   mod_stop: no fight of this file goes on any more; 1 = nothing of it runs or is taken any longer, so it may be freed. mod_block: what it has taken, for the hub's test whether somebody still points there */
+static int hooks_bad, hooks_main[6];
+__declspec(dllexport) void mod_hooks(const KirbyModApi *a) {
     api = a; int bad = 0; for (int i = 0; i < NF; i++) if (!a->hook(G + fn_at[i], through, (void *)(u64)i, &fn[i])) { bad++; a->log("star: function %d not found\n", i); }
 #ifdef REAL_LAND
     land_hooks();
@@ -924,11 +938,20 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     body_hooks();
 #endif
     depth_hooks(); if (!bg_place_hook()) a->log("star: the background's place not found\n"); ui_hooks(); if (!a->hook(G + 0xf9873c, gauge, 0, &orig_gauge)) a->log("star: his health bar was not found\n"); if (!a->hook(G + 0xf97ffc, name_, 0, &orig_name)) a->log("star: his name was not found\n");
-options(); a->log("star: story mode %d, Star Allies partner %d\n", story_want, friend_want);
 #ifdef PAD2
-    pad2_load();
+    if (!a->hook(G + 0x110a6a0, npad, 0, &orig_npad)) a->log("star: pads not found\n");
 #else
     if (!a->hook(G + 0x110a6a0, pads_, 0, &orig_pads)) a->log("star: pads not found\n");
 #endif
-    ready = load(); a->log("star: scripts %d, functions missing %d, hooks %d %d %d %d %d %d\n", ready, bad, a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin), a->hook(G + 0xab649c, wait_step, 0, &orig_wait), a->hook(G + 0xab2c20, each_frame, 0, &orig_each), a->hook(G + 0x793a3c, t_model, 0, &orig_model), a->hook(G + 0x878208, listed, 0, &orig_list), a->hook(G + 0x10f9a90, t_bgm, 0, &orig_bgm));
+    extras_hooks(); hooks_bad = bad; hooks_main[0] = a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin); hooks_main[1] = a->hook(G + 0xab649c, wait_step, 0, &orig_wait); hooks_main[2] = a->hook(G + 0xab2c20, each_frame, 0, &orig_each); hooks_main[3] = a->hook(G + 0x793a3c, t_model, 0, &orig_model); hooks_main[4] = a->hook(G + 0x878208, listed, 0, &orig_list); hooks_main[5] = a->hook(G + 0x10f9a90, t_bgm, 0, &orig_bgm);
 }
+__declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
+    mod_hooks(a); options(); a->log("star: story mode %d, Star Allies partner %d\n", story_want, friend_want);
+#ifdef PAD2
+    pad2_load();
+#endif
+    ready = load(); a->log("star: scripts %d, functions missing %d, hooks %d %d %d %d %d %d\n", ready, hooks_bad, hooks_main[0], hooks_main[1], hooks_main[2], hooks_main[3], hooks_main[4], hooks_main[5]);
+}
+__declspec(dllexport) int mod_busy(void) { return the_boss && home_ && !room_over; }      /* 1 = the room of his fight still stands */
+__declspec(dllexport) int mod_stop(void) { if (ready) api->log("star: the scripts used %d KB of their memory\n", used >> 10); running = ready = 0; if (!sound_end()) return 0; for (int i = 0; i < TOOK; i++) if (took[i].p) { VirtualFree(took[i].p, 0, 0x8000); took[i].p = 0; } return 1; }
+__declspec(dllexport) int mod_block(int i, u64 *at, u64 *n) { if (i < 0 || i >= TOOK) return 0; *at = P(took[i].p); *n = took[i].n; return 1; }

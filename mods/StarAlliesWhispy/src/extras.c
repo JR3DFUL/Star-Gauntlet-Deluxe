@@ -101,11 +101,12 @@ static void mouth_log(void) { u64 m = mouth_(); if (!m) return; static int l[3];
 #else
 #define mouth_log()
 #endif
-static void extras_start(void) {
+static void extras_hooks(void) {
     if (!api->hook(G + 0x10fdc20, settings_w, 0, &settings_o)) api->log("star: the settings were not found\n");
 #ifdef BONE_DUMP
     api->hook(G + 0x8470b0, fxs_w, 0, &fxs_o[0]); api->hook(G + 0xaff124, fxs_w, (void *)1, &fxs_o[1]);
     for (int i = 0; i < 23; i++) if (!api->hook(G + mouth_at[i], mouth_w, (void *)(u64)i, &mouth_o[i])) api->log("star: mouth function %d not found\n", i);
 #endif
-    if (!api->hook(G + 0xcf47a8, swallow, 0, &orig_swallow)) api->log("star: the swallowing function was not found\n"); sa_anims(heart_anims, sizeof heart_anims - 1); sa_anims(folk_anims, sizeof folk_anims - 1); sa_node = real_node; }
+    if (!api->hook(G + 0xcf47a8, swallow, 0, &orig_swallow)) api->log("star: the swallowing function was not found\n"); }
+static void extras_start(void) { sa_anims(heart_anims, sizeof heart_anims - 1); sa_anims(folk_anims, sizeof folk_anims - 1); sa_node = real_node; }
 static void extras_step(Ctx *c) { each(carried_ground, c); ability_log(); settings_log(); mouth_log(); }
