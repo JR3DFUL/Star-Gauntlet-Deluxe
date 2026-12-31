@@ -185,10 +185,12 @@ static ImportFn orig_dying; static void death_state(Ctx *c, void *u) { (void)u; 
     if (h && h == px_hero && dying && last_fight == DL1_F_LOST) { u64 q = dxg_peek(h + 200); u32 lim = q ? (u32)dxg_peek(q + 2708) : 0, *n = &DXAT(s, 16, u32); if (lim > 2 && *n + 1 >= lim && *n < lim && waits < 400) { if (!waits) api->log("dl1: %d Deluxe waits at %d for the end of his death\n", frames, (int)*n); waits++; *n = lim - 2; } }
     else if (!dying) waits = 0; else if (waits) api->log("dl1: %d his death is over, Deluxe has waited %d steps\n", frames, waits), waits = 0;
     orig_dying(c); }
-static ImportFn orig_se; static void his_sound(Ctx *c, void *u) { (void)u; u64 h = px_hero, b = h ? dxg_peek(h + 656) : 0, r = c->x[0]; int his = b && r >= b + 8 && r < b + 1304, no = his && on && !ride && idle <= 6;      /* on Landia: Deluxe's, the original has nothing of that */
+static int dead_sound(u64 name) { return dxg_peek(name) == 0x5f6f7265485f4553ull && (dxg_peek(name + 8) & 0xffffffffffull) == 0x64616544; }      /* SE_Hero_Dead */
+static ImportFn orig_se; static void his_sound(Ctx *c, void *u) { (void)u; u64 h = px_hero, b = h ? dxg_peek(h + 656) : 0, r = c->x[0]; int his = b && ((r >= b + 8 && r < b + 1304) || (r == b + 1304 && dead_sound(c->x[2]))) /* his death's sound is one of the game's sources */, no = his && on && !ride && idle <= 6;      /* on Landia: Deluxe's, the original has nothing of that */
 #ifdef SND_LOG
     static int n; if (n++ < 600) api->log("se: %d %s source %d, asked from %x, the original's own Kirby %s, state %d: %s\n", frames, his ? "KIRBY'S" : "another's", b && r >= b && r < b + 2000 ? (int)(r - b) : -1, (u32)(c->x[30] - DXG), on ? "walks" : "is off", dv.kstate, no ? "silent" : "heard");
 #endif
+    if (no && r == b + 1304) api->log("dl1: %d Deluxe's own death sound left out\n", frames);
     if (!no) orig_se(c); }
 /* the hub, behind all modules, asks for every model that goes on a list: is it the Kirby who is not to be seen */
 __declspec(dllexport) int star_hides(u64 g) { px_pass = 1; if (!g || pix_hero_shown) return 0; u64 m = px_body(); return m && g >= m && g < m + 0x20000; }

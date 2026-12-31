@@ -95,10 +95,19 @@ static ImportFn orig_swallow; static void swallow(Ctx *c, void *u) { (void)u; u6
 static int ability_of(Obj *o) { return gives(slot_of(o)); }
 static ImportFn orig_dead; static void dead_check(Ctx *c, void *u) { (void)u; idle++; u64 h = peek(c->x[0]); if (here_() && h && whispy && dv.fight >= DL2_F_WON && dv.fight <= DL2_F_WON_OVER) for (int i = 0; i < 4; i++) if (known[i] == h && AT(AT(h, 592, u64), 0, int) <= 0) AT(AT(h, 592, u64), 0, int) = 1;      /* nobody falls any more once he is beaten */
     orig_dead(c); }
+/* A fight that the original Kirby has lost: his death with its tune is over by now, so Deluxe's own is not shown a second time. Its death state (e4d468) counts at +16 and begins to fade out at +2708 of the player's parameters: once it has set itself up (+48) the count goes right before that.
+   60 steps after its beginning it would ask for its own tune (efbbf8: BGM_NOLP_DEAD1): it gets "_NO_SOUND", which Deluxe itself has asked for at the beginning. Its own death sound (SE_Hero_Dead, source hero+656, 1304) is left out */
+static u64 lost_h; static int lost_now(void) { return lost_h && dl_kirby && here_(); }
+static ImportFn orig_dying; static void death_state(Ctx *c, void *u) { (void)u; u64 s = c->x[0], h = s ? peek(s + 8) : 0;
+    if (h && lost_now() && h == lost_h && AT(s, 48, u8)) { u64 q = peek(h + 200); int lim = q ? AT(q, 2708, int) : 0, *n = &AT(s, 16, int); if (lim > 1 && *n >= 0 && *n < lim - 1) { api->log("dl2: %d Deluxe's death goes from step %d to its end, %d\n", frames_, *n, lim); *n = lim - 1; } }
+    orig_dying(c); }
+static ImportFn orig_tune; static void death_tune(Ctx *c, void *u) { (void)u; if (lost_now() && c->x[30] == G + 0xefbbf8) { api->log("dl2: %d Deluxe's own death tune left out\n", frames_); c->x[2] = G + 0x12c22a1; } orig_tune(c); }
+static int dead_sound(u64 name) { return peek(name) == 0x5f6f7265485f4553ull && (peek(name + 8) & 0xffffffffffull) == 0x64616544; }      /* SE_Hero_Dead */
+static ImportFn orig_own; static void own_sound(Ctx *c, void *u) { (void)u; if (lost_now() && dead_sound(c->x[2])) { u64 b = peek(lost_h + 656); if (b && c->x[0] == b + 1304) { api->log("dl2: %d Deluxe's own death sound left out\n", frames_); return; } } orig_own(c); }
 /* the original Kirby plays: Deluxe's waits, and his bar shows the other's health */
 static int parked, lost_told; static void park(Ctx *c) {
     u64 h = hero_(); if (!h) return; if (!parked) { parked = 1; safe_(c, h, 1); } pix_hero_put((PixV3){dl_left + 2.5f, W.ground, 0});
-    int *hp = &AT(AT(h, 592, u64), 0, int), v = (dv.health * hp[1] + 11) / 12; if (v < 1 && dv.fight != DL2_F_LOST_OVER) v = 1; if (dv.fight == DL2_F_LOST_OVER) { if (!lost_told) { lost_told = 1; safe_(c, h, 0); *hp = 0; bar_(c, h, 0); api->log("dl2: %d the original Kirby has lost, over to the game\n", frames_); } return; }
+    int *hp = &AT(AT(h, 592, u64), 0, int), v = (dv.health * hp[1] + 11) / 12; if (v < 1 && dv.fight != DL2_F_LOST_OVER) v = 1; if (dv.fight == DL2_F_LOST_OVER) { if (!lost_told) { lost_told = 1; lost_h = h; safe_(c, h, 0); *hp = 0; bar_(c, h, 0); api->log("dl2: %d the original Kirby has lost, over to the game\n", frames_); } return; }
     if (*hp != v && *hp > 0) { int up = v > *hp; *hp = v; bar_(c, h, up); } }
 
 /* ---- the picture: the original's own pixels, every one where it has it; 16 to a block */
@@ -273,7 +282,7 @@ static void begin(Ctx *c) {
     int made = 0; if (px_comp == boss_home) { px_c = c; for (int i = 0; i < PX_ONE; i++) made += px_make(c, i); }      /* everything that has to be read is read now, behind the game's curtain; then Redream's fast loading has to run out: half a second (star_whispy.c: ahead) */
     Sleep(540); api->log("dl2: fight on, home %d %d, room x 0 at %d, ground %d, Deluxe gives him %d of %d, Kirby %d of %d, %d carriers, %s Kirby\n", m_(hx), m_(hy), m_(dl_left), m_(g), last_hp, h ? (int)h[1] : 0, heroes[0].hp, heroes[0].hp_max, made, dl_kirby ? "the original" : "Deluxe's"); }
 static void fresh(void) {      /* before every fight, the first and all others */
-    boss_home = 0; wet_man = 0; dl_part = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = parked = lost_told = spat = blow_n = sword_left = taken_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 3; i++) blow_sum[i] = 0; for (int i = 0; i < 4; i++) mouth_was_[i] = 0, sword_had[i] = -1, known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
+    boss_home = 0; wet_man = 0; dl_part = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; lost_h = 0; beaten = clock_off = won_at = parked = lost_told = spat = blow_n = sword_left = taken_was = hidden_ = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 3; i++) blow_sum[i] = 0; for (int i = 0; i < 4; i++) mouth_was_[i] = 0, sword_had[i] = -1, known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
 static void wait_begin(Ctx *c, void *u) {
     struck_ = 0; the_gauge = 0; gauge_was = 1; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); fresh();
 #ifdef TEST_KIRBY2      /* test only: who plays the second fight */
@@ -314,7 +323,7 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     pix_frame = show; for (int i = 0; i < NF; i++) bad += !a->hook(G + fn_at[i], through, (void *)(u64)i, &fn[i]);
     bad += !a->hook(G + 0x7940b4, pass_, &f_clear, &f_clear); bad += !a->hook(G + 0x793f64, pass_, &f_body, &f_body); bad += !a->hook(G + 0xe18108, pass_, &f_ability, &f_ability); bad += !a->hook(G + 0xe19330, pass_, &f_wear, &f_wear); bad += !a->hook(G + 0xe17c50, pass_, &f_strip, &f_strip); bad += !a->hook(G + 0xfa8d70, pass_, &f_named, &f_named);
     bad += !a->hook(G + 0xafecf4, no_trail, 0, &orig_trail); bad += !a->hook(G + 0x10fcd98, no_spin, 0, &orig_spin); bad += !a->hook(G + 0xd06b10, no_crash, 0, &orig_crash); bad += !a->hook(G + 0x7844a4, no_sweep, 0, &orig_sweep); bad += !a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show);
-    bad += !a->hook(G + 0xe721e0, dead_check, 0, &orig_dead); bad += !a->hook(G + 0xf9873c, gauge, 0, &orig_gauge); bad += !a->hook(G + 0xf97ffc, name_, 0, &orig_name); bad += !a->hook(G + 0xafecf4, no_fx, 0, &orig_fx0);
+    bad += !a->hook(G + 0xe721e0, dead_check, 0, &orig_dead); bad += !a->hook(G + 0xe4d468, death_state, 0, &orig_dying); bad += !a->hook(G + 0x10f9a90, death_tune, 0, &orig_tune); bad += !a->hook(G + 0x10fcd98, own_sound, 0, &orig_own); bad += !a->hook(G + 0xf9873c, gauge, 0, &orig_gauge); bad += !a->hook(G + 0xf97ffc, name_, 0, &orig_name); bad += !a->hook(G + 0xafecf4, no_fx, 0, &orig_fx0);
 #ifdef TEST_FX
     a->hook(G + 0xafecf4, fx_seen, (void *)0, &orig_fxs[0]); a->hook(G + 0x87d504, fx_seen, (void *)1, &orig_fxs[1]); a->hook(G + 0x8491a8, fx_seen, (void *)2, &orig_fxs[2]);
 #endif
