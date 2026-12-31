@@ -6,7 +6,9 @@ static Heart hearts[100]; static Heart *ht(Obj *o) { Heart *h = o >= pool_o && o
 static int can_help(int k) { return k > 1 && k != 9 && k != 16 && k != 25 && (k < 28 || k == 31 || k > 55); }
 static int able_of[100]; static void able_set(Obj *o, int k) { able_of[ht(o) - hearts] = k; } static int able_get(Obj *o) { return able_of[ht(o) - hearts]; }
 NAT("Storage.Data.StepAbilityKindUtil.CanCreateHelper(int)") RI(can_help(a[1].i))
-static int heart_by; static void ht_new(Obj *o) { Heart *h = ht(o); m_set(h, 0, sizeof *h); able_of[h - hearts] = 0; h->o = o; h->by = heart_by; h->state = h->able = 1; f32 r = o->radius > 0 ? o->radius : .5f; h->box = (Box3){{-r, 0, -r}, {r, 2 * r, r}}; }
+static int heart_by; static void ht_new(Obj *o) { Heart *h = ht(o); m_set(h, 0, sizeof *h); able_of[h - hearts] = 0; h->o = o; h->by = heart_by; h->state = h->able = 1; }
+/* the box a heart has to hit: twice as wide and high as his centre is high, 3 deep, round that centre (196540 to 196588). The centre is from his Setting; InitAfterCreateModule may name another box after it (setBaseAmbit) */
+static void ht_box(Obj *o) { f32 r = o->center.y < 0 ? -o->center.y : o->center.y; V3 c = o->center; ht(o)->box = (Box3){{c.x - r, c.y - r, c.z - 1.5f}, {c.x + r, c.y + r, c.z + 1.5f}}; }
 static int ht_on(Heart *h) { return h->ok && h->state && h->able && h->o && h->o->live && !h->o->dying; }
 #define HT(i) ((Heart *)a[i].p)
 /* the heart over who takes one (engine 243720, 2438b4, 243ca8): each time a player raises a heart (AnimScriptThrowHelperBall) it comes up in 12 frames, sin 90t + 0.4 sin 180t, stays 60 and shrinks in 8, cos 90t; asked for again it stays longer. setIsShowForce keeps it */
