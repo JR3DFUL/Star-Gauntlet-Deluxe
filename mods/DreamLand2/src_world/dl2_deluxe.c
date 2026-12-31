@@ -100,7 +100,9 @@ static int parked, lost_told; static void park(Ctx *c) {
 
 /* ---- the picture: the original's own pixels, every one where it has it; 16 to a block */
 #include "../src/dl_shades.h"
-static u32 dl_rgb[4] = DL_GREEN;      /* the shades of the Game Boy's screen, light to dark */
+static u32 dl_rgb[4];      /* the shades of the Game Boy's screen, light to dark: green, grey, pink, blue. The menu has one setting for both games, DL1_PALETTE */
+static int number(const char *name, int none, int top);
+static void colours(void) { static const u32 S[4][4] = DL_SHADE_ROWS; const u32 *q = S[number("DL1_PALETTE", 0, 3)]; for (int i = 0; i < 4; i++) dl_rgb[i] = q[i]; }
 #define WALL_Z -.9f
 #define LEVEL_BUSY 40
 #include "dl2_level.h"
@@ -135,7 +137,7 @@ static u32 place_tick; static ImportFn orig_place, orig_new; static void place(C
 static void new_kirby(Ctx *c, void *u) { u64 m = c->x[0]; (void)u; if (running && (!px_hero || !px_body() || m == px_body())) { running = 0; boss_home = 0; show_off("a new room"); } orig_new(c); }
 static void show(Ctx *c) {
     int on = running && the_boss && boss_home && px_comp == boss_home; if (!on) { if (showing) { show_off("no fight here"); pix_begin(c); pix_end(c); } return; }
-    if (!showing) { showing = 1; level_made = 0; api->log("dl2: %d the original's picture is on, look %d, middle %d %d\n", frames_, dl_look, m_(dl_left + PICTURE_W / 2), m_(W.ground + 2.5f)); }
+    if (!showing) { showing = 1; level_made = 0; colours(); api->log("dl2: %d the original's picture is on, look %d, middle %d %d\n", frames_, dl_look, m_(dl_left + PICTURE_W / 2), m_(W.ground + 2.5f)); }
     pix_ortho(1, VIEW_H, 0); pix_view(1, dl_left + PICTURE_W / 2, W.ground + PICTURE_H - 1 + VIEW_UP - VIEW_H / 2); pix_hide_stage(1); pix_hide_boss(1); pix_hide_kirby(dl_kirby || hidden_);
     paint_begin(); pix_begin(c); pix_backdrop(0, -20); if (dv.lcd_on) { level(); for (int i = 0; i < dv.ngroup; i++) thing(&dv.group[i], i); } curtains(); pix_end(c); paint_end();
     PixV3 k = pix_hero_at(); if (k.x < far_l) far_l = k.x; if (k.x > far_r) far_r = k.x; if (k.y > far_u) far_u = k.y;
@@ -294,7 +296,7 @@ static int load(void) {
     { static int calls; if (calls) dl_boss = (dl_boss + calls) % DL2_BOSSES; calls++; }
 #endif
     static char path[600]; u32 n = GetEnvironmentVariableA("DL2_ROM", path, 600); if (!n || n >= 600) cp(path, "C:\\Games\\DreamLand2\\rom\\dl2.gb", 600); static int z; static u8 *b; if (!b) b = slurp(path, &z); if (!b) { api->log("dl2: cannot read %s\n", path); return 0; }
-    dl_look = number("DL2_LOOK", LOOK0, 2); dl_kirby = number("DL2_KIRBY", KIRBY0, 1); u32 t = GetTickCount(); int power = dl_kirby ? power_kept_() : -1, friend_ = dl_kirby ? number("DL2_FRIEND", 0, DL2_FRIENDS - 1) : 0; power_ready = power; dl_ok = dl2_start_with(&dl, b, (u32)z, dl_boss, power, friend_); api->log("dl2: %s, %d bytes, the original is at %s: %d, after %d ms; look %d, Kirby %d\n", path, z, THE.name, dl_ok, (int)(GetTickCount() - t), dl_look, dl_kirby); return dl_ok; }
+    colours(); dl_look = number("DL2_LOOK", LOOK0, 2); dl_kirby = number("DL2_KIRBY", KIRBY0, 1); u32 t = GetTickCount(); int power = dl_kirby ? power_kept_() : -1, friend_ = dl_kirby ? number("DL2_FRIEND", 0, DL2_FRIENDS - 1) : 0; power_ready = power; dl_ok = dl2_start_with(&dl, b, (u32)z, dl_boss, power, friend_); api->log("dl2: %s, %d bytes, the original is at %s: %d, after %d ms; look %d, Kirby %d\n", path, z, THE.name, dl_ok, (int)(GetTickCount() - t), dl_look, dl_kirby); return dl_ok; }
 #ifdef TEST_FAULT
 #include "dl2_fault.h"
 #endif

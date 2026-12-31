@@ -14,9 +14,18 @@ MASKS = os.path.join('lyt', 'YyCmn', 'OmenSs', 'Parts.arc.cmp')
 # the characters: the name hub.c asks for (it puts "Sg" in front), which pictures, and the masks he is chosen with ([]: with none yet). One more: a line here and one in hub.c (CHARACTER)
 WHO = [('Kirby1992', 'kirby1992', ['KirbyGreen']), ('Kirby1993', 'kirby1993', ['KirbyBlue']), ('Kirby1995', 'kirby1995', ['KirbyYellow']),
        ('WaddleDee', 'waddledee', ['Waddledee', 'CastWaddleDee']), ('KnuckleJoe', 'knuckle', ['Bonkers'])]
+# The Kirbys of the Game Boy in the other colours of the menu's setting (grey, pink, blue; without a letter: green): the figure in its shades, the card in one that goes with them
+# (that of 1995 a little darker, as they are two). hub.c puts the letter behind the name
+TINTS = {'a': (((0xF8, 0xF8, 0xF8), (0xB0, 0xB0, 0xB0), (0x60, 0x60, 0x60), (0x18, 0x18, 0x18)), (0x80, 0x80, 0x80)),
+         'b': (((0xFF, 0xF0, 0xF4), (0xF8, 0xA8, 0xC0), (0xB8, 0x50, 0x78), (0x40, 0x18, 0x28)), (0xD0, 0x70, 0x94)),
+         'c': (((0xE8, 0xF4, 0xFF), (0x88, 0xB4, 0xF0), (0x38, 0x60, 0xA8), (0x10, 0x18, 0x38)), (0x58, 0x84, 0xCC))}
 HURT = (0xD8, 0x30, 0x38)                               # the card's colour when he is hurt; beaten it turns grey
 CARDS = {'kirby1992': ((0x5C, 0x96, 0x60), (0x3C, 0x62, 0x40)), 'kirby1993': ((0x3F, 0x8F, 0xA8), (0x29, 0x5D, 0x6D)), 'kirby1995': ((0x5A, 0x6E, 0xB4), (0x3A, 0x48, 0x78))}      # well, tired
 SIGNS = {'waddledee': ('AbilityParasolImage^t', (0xF2, 0x7B, 0x3A)), 'knuckle': ('AbilityFighterImage^t', (0x3F, 0x74, 0xDC))}
+
+for _t, (_, _c) in TINTS.items():
+    for _w, _d in ('kirby1992', 1), ('kirby1995', .78):
+        CARDS[_w + _t] = tuple(tuple(int(v * d * _d) for v in _c) for d in (1, .65))
 
 
 def disc(size, r):
@@ -47,7 +56,7 @@ def white(im):
     return Image.merge('RGBA', (Image.new('L', im.size, 255),) * 3 + (im.getchannel('A'),))
 
 
-def kirby(rom, dll, function='dl1_kirby'):
+def kirby(rom, dll, function='dl1_kirby', shades=SHADES):
     """well, tired, hurt, beaten"""
     f = getattr(ctypes.CDLL(os.path.abspath(dll)), function)
     f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
@@ -59,7 +68,7 @@ def kirby(rom, dll, function='dl1_kirby'):
     r = []
     for i in range(4):
         im = Image.new('RGBA', (32, 32), (0, 0, 0, 0))
-        im.putdata([SHADES[c - 1] + (255,) if c else (0, 0, 0, 0) for c in out.raw[1024 * i:1024 * i + 1024]])
+        im.putdata([shades[c - 1] + (255,) if c else (0, 0, 0, 0) for c in out.raw[1024 * i:1024 * i + 1024]])
         r.append(im.crop(box[4 * i:4 * i + 4]))
     return r
 
@@ -334,6 +343,31 @@ def panel_with(D, F, who, texture):
     return r
 
 
+def shown_as(anim, name, texture):
+    """The animation of the character choice that shows a picture, once more by another name and with another picture"""
+    parts = []
+    for k, s in sections(anim):
+        if k == b'pat1':
+            at, groups = U('<II', s, 12)
+            n = name.encode()
+            n += bytes(4 - len(n) % 4)
+            s = bytearray(s[:at] + n + s[groups:])
+            P('<I', s, 16, at + len(n))
+            P('<I', s, 4, len(s))
+        if k == b'pai1':
+            count, table = U('<HI', s, 14)
+            assert U('<H', s, 12)[0] == 1 and U('<I', s, 20)[0] == 4, 'another animation than expected'
+            t = struct.pack('<I', 4) + texture.encode() + bytes(1)
+            t += bytes(-len(t) % 4)
+            at, new = U('<%dI' % count, s, table), 20 + len(t)
+            rest = table + 4 * count
+            s = bytearray(s[:20]) + t + struct.pack('<%dI' % count, *(x - rest + new + 4 * count for x in at)) + s[rest:]
+            P('<I', s, 16, new)
+            P('<I', s, 4, len(s))
+        parts.append(bytes(s))
+    return joined(anim, parts)
+
+
 # ---- the picture on Landia: the game's own with its Kirby, and in his place the character's round card, behind Landia's head. Where he sits is where the pictures of the four colours differ
 STATE = ('Normal', 'Pinch', 'Damage')
 RIDER = (90, 110, 63)                                   # middle and size of the card: as wide as the game's Kirby there
@@ -404,8 +438,11 @@ def main():
             p = kirby(rom, dll, function) if function else kirby1993(rom, dll)
             if p:
                 k[name] = p
+                for t, (shades, _) in TINTS.items() if function else ():
+                    k[name + t] = kirby(rom, dll, function, shades)
     s = signs(a[a.index('--star-allies') + 1]) if '--star-allies' in a else {}
     who = [w for w in WHO if w[1] in k or w[1] in s]
+    who += [(n + t, w + t, []) for n, w, _ in who for t in TINTS if w + t in k]
     if not who:
         return
     for file, D, like in ((PANEL, FOOT, 'InfoFaceMahoN01^u'), (RIDERS, RIDE, 'LandiaIconKirbyBNormal^u'), (MASKS, None, 'OmenImg_KirbyGreen^u')):
@@ -426,6 +463,10 @@ def main():
                 if masks:
                     f = data(faces(pictures, 128, 112, k, s)[0], tex, like)
                     instead.update({'OmenImg_%s^u' % m: f for m in masks})
+                    for t in TINTS if name + 'a' in [w[0] for w in who] else ():
+                        x = 'OmenImg_Sg%s^u' % (name + t)
+                        new[x] = data(faces(pictures + t, 128, 112, k, s)[0], tex, like)
+                        F.append(('anim/YyCmnOmenSs_Sg%s.bflan' % (name + t), shown_as(dict(F)['anim/YyCmnOmenSs_%s.bflan' % masks[0]], 'Sg' + name + t, x)))
         have = [n for n, r in records(tex)]
         assert all(n in have for n in instead), 'other pictures than expected in %s' % file
         b = archive(d, [(n, textures(b, list(new.items()), like, instead) if b[:4] == b'BNTX' else b) for n, b in F])

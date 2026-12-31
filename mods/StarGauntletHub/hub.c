@@ -347,8 +347,14 @@ static int face_for(int p) { int k = worn(p), f = 0;
     if (p == 0 && k) f = chosen_mod == M_DREAM2 ? C_1992 : chosen_mod == M_ADV2 ? C_1993 : chosen_mod == M_DL2K ? C_1995 : 0;      /* a fight that brings its own Kirby: he is the one who plays */
     for (int i = 1; i < CHARACTERS && !f && k; i++) if (CHARACTER[i].mask == k && CHARACTER[i].players >> p & 1 && (!CHARACTER[i].star || (chosen_mod >= 0 && chosen_mod <= M_SA))) f = i;
     return f && (CHARACTER[f].star || there[CHARACTER[f].part] || there[CHARACTER[f].part2]) ? f : 0; }
+/* The Kirbys of the Game Boy have their faces and the picture in the character choice in all four colours of the menu's setting (player_faces.py): green under the name itself, the others with a letter behind it */
+enum { CHOICE_FROM = 0x7d02e0 };      /* the character choice asks for its picture here, by the mask's name */
+static int colour_set(void) { char b[4]; return GetEnvironmentVariableA("DL1_PALETTE", b, 4) == 1 && b[0] > '0' && b[0] < '4' ? b[0] - '0' : 0; }      /* the menu puts its settings there (settings_tell) */
+static const char *in_colour(int f) { static char w[2][16]; int p = colour_set(), i = 0; const char *n = CHARACTER[f].name; if (!p || (f != C_1992 && f != C_1995)) return n; char *d = w[f == C_1995]; while (n[i]) d[i] = n[i], i++; d[i++] = (char)('a' + p - 1); d[i] = 0; return d; }
+static void own_choice(Ctx *c) { static const struct { char mask[12]; int f; } M[2] = {{"KirbyGreen", C_1992}, {"KirbyYellow", C_1995}}; char w[12] = {0}; u64 n = 0; if ((u32)c->x[30] != CHOICE_FROM || !colour_set() || !c->x[1] || !ReadProcessMemory((void *)-1, (const void *)c->x[1], w, 12, &n)) return;
+    for (int i = 0; i < 2; i++) { int j = 0; while (j < 12 && w[j] == M[i].mask[j] && w[j]) j++; if (j < 12 && !w[j] && !M[i].mask[j] && (there[CHARACTER[M[i].f].part] || there[CHARACTER[M[i].f].part2])) { c->x[1] = (u64)in_colour(M[i].f); return; } } }
 static void own_face(Ctx *c) { int p = 0; if ((u32)c->x[30] != FACE_FROM) return; while (p < 4 && face_of[p] != c->x[19]) p++; if (p == 4) return;
-    int f = face_for(p); static int n; if (n++ < 200) api->log("hub: the face of player %d: %s\n", p + 1, f ? CHARACTER[f].name : "his own"); if (f) c->x[1] = (u64)CHARACTER[f].name; }
+    int f = face_for(p); static int n; if (n++ < 200) api->log("hub: the face of player %d: %s\n", p + 1, f ? in_colour(f) : "his own"); if (f) c->x[1] = (u64)in_colour(f); }
 #ifdef FACE_LOG      /* test only: what the display really shows: every pane "N_..." of the face with its switch */
 static int seen_at(u64 a, void *o, u64 n) { u64 g = 0; return ReadProcessMemory((void *)-1, (const void *)a, o, n, &g) && g == n; }
 static void panes_of(u64 pane, int deep) { u64 head = pane + 32, at = head, v[2]; if (deep > 6) return; for (int i = 0; i < 40; i++) { if (!seen_at(at, v, 16)) return; at = v[1]; if (at == head || !at) return; u64 q = at - 8; char w[320]; if (!seen_at(q, w, sizeof w)) return;
@@ -366,7 +372,7 @@ static void icon_log(Ctx *c) { static const char *const k[] = {"KirbyPink", "Kir
 static int can_read(u64 a, void *o, u64 n) { u64 g = 0; return ReadProcessMemory((void *)-1, (const void *)a, o, n, &g) && g == n; }
 static void on_play(Ctx *c, void *user) { (void)user; own_face(c); if (is_question(c->x[1])) asked = reads ? reads : 1; static int n; char w[49] = {0}, o[33] = {0}; if (!begun && n < 1500) { int ok = can_read(c->x[1], w, 48); u64 nm = 0; (void)nm; for (int i = 0; i < 48; i++) if (w[i] && (w[i] < 32 || w[i] > 126)) w[i] = 0; (void)o; if (ok && w[0]) n++, api->log("hub: menu: %x plays %s, from %x\n", (u32)c->x[0], w, (u32)c->x[30]); } orig_play(c); }
 #else
-static void on_play(Ctx *c, void *user) { (void)user; own_face(c); if (is_question(c->x[1])) { static int n; asked = reads ? reads : 1; if (n++ < 20) api->log("hub: the menu asks something\n"); } icon_log(c); orig_play(c); }
+static void on_play(Ctx *c, void *user) { (void)user; own_face(c); own_choice(c); if (is_question(c->x[1])) { static int n; asked = reads ? reads : 1; if (n++ < 20) api->log("hub: the menu asks something\n"); } icon_log(c); orig_play(c); }
 #endif
 static void on_setup(Ctx *c, void *user) {
     uint64_t g, screens, sign;
