@@ -97,6 +97,47 @@ def named(b, new):
     return bytes(h) + body
 
 
+LETTERS = [chr(c) for c in range(0x20, 0x7f)] + ['\u2605']
+WRITTEN_IN = ('VDL-LogoG', 'GLB-VDL-LogoG', 'FOT-RodinWanpaku', 'GLB-FOT-RodinWanpaku', 'FOT-RodinNTLG', 'GLB-FOT-RodinNTLG', 'FOT-Kurokane', 'GLB-FOT-Kurokane')
+
+
+def letters(b, more=LETTERS, fonts=WRITTEN_IN):
+    """The game draws only the characters that msg/Ark/<language>/Filter.bin lists for a font, and it lists those of its own texts: no brackets
+    and not every digit in the font of the names. b the file, with every character of our names in the fonts they are written in"""
+    count, = struct.unpack_from('<I', b, 20)
+    items = []
+    for i in range(count):
+        o, = struct.unpack_from('<I', b, 24 + 4 * i)
+        n, k = struct.unpack_from('<2I', b, o)
+        size, = struct.unpack_from('<I', b, n)
+        name, own = b[n + 4:n + 4 + size], list(struct.unpack_from('<%dH' % k, b, o + 8))
+        if own and name.decode().startswith(fonts):
+            own = sorted(own + [ord(c) for c in more if ord(c) not in own])       # the game's lists hold some characters twice: they stay as they are
+        items.append((o, name, own))
+    order = sorted(range(count), key=lambda i: items[i][0])
+    at, place = 24 + 4 * count + 31 & ~31, {}
+    for i in order:                                   # the lists, each on a multiple of 32
+        place[i] = at
+        end = at + 8 + 2 * len(items[i][2])
+        at = end + 31 & ~31
+    at, texts, where = end + 3 & ~3, b'', {}
+    for i in sorted(range(count), key=lambda i: struct.unpack_from('<I', b, items[i][0])[0]):      # then the fonts' names
+        name = items[i][1]
+        where[i] = at + len(texts)
+        text = struct.pack('<I', len(name)) + name + b'\0'
+        texts += text + bytes(-len(text) % 4)
+        last = at + len(texts)
+    out = bytearray(at) + texts
+    out[:24] = b[:24]
+    for i, (_, name, own) in enumerate(items):
+        struct.pack_into('<I', out, 24 + 4 * i, place[i])
+        struct.pack_into('<2I%dH' % len(own), out, place[i], where[i], len(own), *own)
+    size, foot = struct.unpack_from('<I', b, 8)[0], struct.unpack_from('<I', b, 16)[0]
+    struct.pack_into('<I', out, 8, last - (foot - size))
+    struct.pack_into('<I', out, 16, last)
+    return bytes(out) + b[foot:]
+
+
 def names(game):
     """The names in the character select, made on this PC from the game's own text files"""
     from_game = {'KirbyGreen': 'DreamLand/dl1_world.off', 'KirbyYellow': 'DreamLand2/dl2_world.off', 'KirbyBlue': 'Adventure/adv_world.off'}
@@ -109,6 +150,11 @@ def names(game):
             os.makedirs(os.path.dirname(q), exist_ok=True)
             with open(p, 'rb') as f, open(q, 'wb') as g:
                 g.write(named(f.read(), new[os.path.basename(p)]))
+    for p in glob.glob(os.path.join(game, 'msg', 'Ark', '*', 'Filter.bin')):
+        q = os.path.join(NAMES, 'romfs.off', os.path.relpath(p, game))
+        os.makedirs(os.path.dirname(q), exist_ok=True)
+        with open(p, 'rb') as f, open(q, 'wb') as g:
+            g.write(letters(f.read()))
 
 
 def option(name, allowed, default):
