@@ -10,7 +10,7 @@
   <img alt="Status: in testing" src="https://img.shields.io/badge/status-in%20testing-yellow">
 </p>
 
-<p align="center">More than 120 fights from five games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
+<p align="center">More than 130 fights from six games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
 
 > [!IMPORTANT]
 > Star Gauntlet Deluxe does not include any game. You need a legal dump of **Kirby's Return to Dream
@@ -74,8 +74,9 @@ Some settings need a restart.
 
 ## Co-op (experimental)
 
-Up to four players on one computer, joining as in Return to Dream Land Deluxe. The fights of Star Allies have been
-tested with two to four players, the others less. It is experimental and has known bugs.
+Up to four players on one computer, joining as in Return to Dream Land Deluxe. Eight of the
+fourteen fights of Star Allies have been won with two players in tests. Three and four players are hardly tested. It is
+experimental and has known bugs.
 
 ## Saves
 
