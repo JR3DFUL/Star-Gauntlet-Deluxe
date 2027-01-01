@@ -2,9 +2,9 @@
 
     import setup_dream_land_3 as dl3
     rom4 = dl3.rom([named file or None], REPO)              the bytes of the player's own copy, or None
-    fight4, files4 = dl3.build(c, work, HERE, rom4)         compiled on this PC (only if rom4), and the state from which every fight begins, made from the ROM
+    fight4, world4, files4 = dl3.build(c, work, HERE, rom4)         compiled on this PC (only if rom4), and the state from which every fight begins, made from the ROM
     more += ['--dream-land-3'] + files4                     for next_pictures.py: the ROM, that state, dl3_portrait.dll
-    dl3.install(mods, fight4, files4)
+    dl3.install(mods, fight4, world4, files4)
 
 The fight draws with the same empty models as the bosses of Dream Land (tools/dx_carrier.py there).
 """
@@ -46,13 +46,14 @@ def rom(named, repo):
 
 
 def build(c, work, mods_source, data):
-    """The fights, and what is made from the ROM. c: the Compiler of setup_star_gauntlet.py; mods_source: the folder mods of this project"""
+    """The fights, the original Kirby for all other rooms (dl3_world.dll), and what is made from the ROM. c: the Compiler of setup_star_gauntlet.py; mods_source: the folder mods of this project"""
     here, r = os.path.join(mods_source, 'DreamLand3'), []
     for name, files, end in (('dl3_machine.c', ('snes.c', 'dl3.c'), ''), ('dl3_portraits.c', ('snes.c', 'dl3.c', 'dl3_portrait.c'), MEM)):
         r.append(os.path.join(work, name))
         with open(r[-1], 'w') as f:
             f.write(''.join('#include "%s"\n' % os.path.join(here, 'src', n).replace('\\', '/') for n in files) + end)
     fight = c.dll('dl3_fight.dll', [(os.path.join(here, 'src_world', 'host', 'dl3_host.c'), ['-DSHIP']), (r[0], [])])
+    world = c.dll('dl3_world.dll', [(os.path.join(here, 'src_mod', 'dl3_walk.c'), ['-DDL3_LOOK=2']), (r[0], [])])
     files = [os.path.join(work, 'dl3.sfc'), os.path.join(work, 'dl3_start.bin'), c.dll('dl3_portrait.dll', [(r[1], [])])]
     with open(files[0], 'wb') as f:
         f.write(data)
@@ -65,12 +66,13 @@ def build(c, work, mods_source, data):
     with open(files[1], 'wb') as f:
         f.write(out.raw[:n])
     print("  made the start of Kirby's Dream Land 3", flush=True)
-    return fight, files
+    return fight, world, files
 
 
-def install(mods, fight, files):
+def install(mods, fight, world, files):
     d = os.path.join(mods, 'DreamLand3')
     os.makedirs(d, exist_ok=True)
     shutil.copyfile(fight, os.path.join(d, 'dl3_fight.off'))
+    shutil.copyfile(world, os.path.join(d, 'dl3_world.off'))
     for p in files[:2]:
         shutil.copyfile(p, os.path.join(d, os.path.basename(p)))

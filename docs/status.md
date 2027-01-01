@@ -14,7 +14,7 @@ This page lists partial and planned features, and known issues.
 | Feature | State |
 | --- | --- |
 | Void Termina EX (Star Allies) | In testing |
-| Playable Kirby (1997) and Gooey, from Dream Land 3 | In testing |
+| Playable Gooey, from Dream Land 3 | In testing |
 | Kirby 64 | Started |
 | One window to choose your games, install and play | Not started |
 

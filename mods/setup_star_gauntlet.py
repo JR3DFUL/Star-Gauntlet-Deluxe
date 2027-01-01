@@ -156,7 +156,7 @@ def main():
     if rom3:
         fight3, world3, portraits3 = adv.build(c, work, HERE)
     if rom4:
-        fight4, files4 = dl3.build(c, work, HERE, rom4)
+        fight4, world4, files4 = dl3.build(c, work, HERE, rom4)
     seen = os.path.join(mods, 'StarGauntletHub', 'star_allies.txt')      # where they were the last time
     if not allies_files and os.path.isfile(seen):
         with open(seen, encoding='utf-8') as f:
@@ -237,7 +237,7 @@ def main():
         adv.install(mods, fight3, world3, rom3)
         shutil.copytree(romfs, os.path.join(mods, 'StarGauntletHub', 'romfs'), dirs_exist_ok=True)
     if rom4:
-        dl3.install(mods, fight4, files4)
+        dl3.install(mods, fight4, world4, files4)
         shutil.copytree(romfs, os.path.join(mods, 'StarGauntletHub', 'romfs'), dirs_exist_ok=True)
     if dump:
         sa.install(mods, made)

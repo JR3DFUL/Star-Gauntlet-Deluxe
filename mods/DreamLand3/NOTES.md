@@ -12,6 +12,11 @@ Everything the player sees and hears is made on their own PC from their own ROM.
 
 No emulator's source file was open while these files were written, but the author (Claude) knows such programs from training. The ares formula was recognised afterwards, by comparing.
 
+## His death
+When Deluxe's health is at 0 the original takes its last blow through its own routine and dies its own death to its end, as in Dream Land 2 ("dying" in src_mod/dl3_walk.c; the hooks 10f9a90, e4d468 and 10fcd98 are explained in ../DreamLand2/NOTES.md).
+- It is over when the original wants to leave the room (39c1): then its tune has ended, 190 to 260 pictures after the last blow. Gooey alone never makes the original leave: 240 pictures, as long as his sound.
+- In a fight of the original's own (src_world/dl3_deluxe.c) the original dies inside the fight; after it Deluxe's count goes right before its fade, without a second tune.
+
 ## Notice for the formula of the table
 
 The formula in dsp_table (src/dsp.h) is that of ares (https://github.com/ares-emulator/ares,

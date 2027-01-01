@@ -55,13 +55,13 @@ static ImportFn orig_create, orig_update, orig_begin, orig_map, orig_setup, orig
 static int sign_up, begun, hands_off, reads;
 
 /* ---- the bosses' own code mods */
-enum { M_ALLIES, M_YGGY, M_KRACKO, M_ZAN, M_MORPHO, M_FLAMBERGE, M_FRANCISCA, M_ZAN_EX, M_FLAMBERGE_EX, M_FRANCISCA_EX, M_HYNESS, M_META, M_DEDEDE, M_PONCON, M_VOID, M_VOID_EX, M_SA = M_VOID_EX /* the last one of Star Allies */, M_DREAM, M_DREAM2, M_DL2, M_DL2K, M_ADV, M_ADV2, M_DL3, M_WALK, M_WALK2, M_WALK3, MODS };
+enum { M_ALLIES, M_YGGY, M_KRACKO, M_ZAN, M_MORPHO, M_FLAMBERGE, M_FRANCISCA, M_ZAN_EX, M_FLAMBERGE_EX, M_FRANCISCA_EX, M_HYNESS, M_META, M_DEDEDE, M_PONCON, M_VOID, M_VOID_EX, M_SA = M_VOID_EX /* the last one of Star Allies */, M_DREAM, M_DREAM2, M_DL2, M_DL2K, M_ADV, M_ADV2, M_DL3, M_DL3K, M_WALK, M_WALK2, M_WALK3, M_WALK4, MODS };
 static const struct { const char *file, *files, *env, *val; } MOD[MODS] = {      /* code; folder of its files (0: names of its own, always there); its setting while it starts */
     {"StarAlliesWhispy\\star_whispy.off", "StarAlliesWhispy\\romfs", 0, 0}, {"StarAlliesYggy\\star_whispy.off", "StarAlliesYggy\\romfs", 0, 0},
     {"StarAlliesKracko\\star_whispy.off", "StarAlliesKracko\\romfs", 0, 0}, {"StarAlliesZan\\star_whispy.off", "StarAlliesZan\\romfs", 0, 0}, {"StarAlliesMorpho\\star_whispy.off", "StarAlliesMorpho\\romfs", 0, 0}, {"StarAlliesFlamberge\\star_whispy.off", "StarAlliesFlamberge\\romfs", 0, 0}, {"StarAlliesFrancisca\\star_whispy.off", "StarAlliesFrancisca\\romfs", 0, 0},
     {"StarAlliesZanEx\\star_whispy.off", "StarAlliesZanEx\\romfs", 0, 0}, {"StarAlliesFlambergeEx\\star_whispy.off", "StarAlliesFlambergeEx\\romfs", 0, 0}, {"StarAlliesFranciscaEx\\star_whispy.off", "StarAlliesFranciscaEx\\romfs", 0, 0}, {"StarAlliesHyness\\star_whispy.off", "StarAlliesHyness\\romfs", 0, 0},
     {"StarAlliesMetaKnight\\star_whispy.off", "StarAlliesMetaKnight\\romfs", 0, 0}, {"StarAlliesDedede\\star_whispy.off", "StarAlliesDedede\\romfs", 0, 0}, {"StarAlliesPonCon\\star_whispy.off", "StarAlliesPonCon\\romfs", 0, 0}, {"StarAlliesVoid\\star_whispy.off", "StarAlliesVoid\\romfs", 0, 0}, {"StarAlliesVoidEx\\star_whispy.off", "StarAlliesVoidEx\\romfs", 0, 0},
-    {"DreamLand\\dl1_fight.off", 0, "DL1_KIRBY", "0"}, {"StarGauntletHub\\dl1_fight2.off", 0, "DL1_KIRBY", "1"}, {"DreamLand2\\dl2_fight.off", 0, "DL2_KIRBY", "0"}, {"StarGauntletHub\\dl2_fight2.off", 0, "DL2_KIRBY", "1"}, {"Adventure\\adv_fight.off", 0, "ADV_KIRBY", "0"}, {"StarGauntletHub\\adv_fight2.off", 0, "ADV_KIRBY", "1"}, {"DreamLand3\\dl3_fight.off", 0, "DL3_KIRBY", "0"}, {"DreamLand\\dl1_world.off", 0, "DL1_WORLD", "1"}, {"DreamLand2\\dl2_world.off", 0, "DL2_WORLD", "1"}, {"Adventure\\adv_world.off", 0, "ADV_WORLD", "1"}};
+    {"DreamLand\\dl1_fight.off", 0, "DL1_KIRBY", "0"}, {"StarGauntletHub\\dl1_fight2.off", 0, "DL1_KIRBY", "1"}, {"DreamLand2\\dl2_fight.off", 0, "DL2_KIRBY", "0"}, {"StarGauntletHub\\dl2_fight2.off", 0, "DL2_KIRBY", "1"}, {"Adventure\\adv_fight.off", 0, "ADV_KIRBY", "0"}, {"StarGauntletHub\\adv_fight2.off", 0, "ADV_KIRBY", "1"}, {"DreamLand3\\dl3_fight.off", 0, "DL3_KIRBY", "0"}, {"StarGauntletHub\\dl3_fight2.off", 0, "DL3_KIRBY", "1"}, {"DreamLand\\dl1_world.off", 0, "DL1_WORLD", "1"}, {"DreamLand2\\dl2_world.off", 0, "DL2_WORLD", "1"}, {"Adventure\\adv_world.off", 0, "ADV_WORLD", "1"}, {"DreamLand3\\dl3_world.off", 0, "DL3_WORLD", "1"}};
 static const struct { const char *name; int mod; } BOSS[] = {      /* HUB_BOSS, from the starter */
     {"a boss of Deluxe's own", -1}, {"Whispy Woods (Star Allies)", M_ALLIES}, {"Yggy Woods (Star Allies)", M_YGGY}, {"Whispy Woods (Dream Land)", M_DREAM}, {"a boss of Dream Land 2", M_DL2}, {"a boss of Adventure", M_ADV},
     {"Kracko (Star Allies)", M_KRACKO}, {"Zan Partizanne (Star Allies)", M_ZAN}, {"Morpho Knight (Star Allies)", M_MORPHO}, {"Flamberge (Star Allies)", M_FLAMBERGE}, {"Francisca (Star Allies)", M_FRANCISCA},
@@ -70,12 +70,12 @@ static const struct { const char *name; int mod; } BOSS[] = {      /* HUB_BOSS, 
     {"a boss of Dream Land 3", M_DL3}};
 enum { BOSSES = sizeof BOSS / sizeof *BOSS };
 /* Characters: the mask a player wears (its number in the game's list of masks, kept in the save) */
-enum { MASK_KIRBY_BLUE = 2, MASK_KIRBY_GREEN = 3, MASK_KIRBY_YELLOW = 4, MASK_WADDLE_DEE = 9, MASK_BONKERS = 13, MASK_STAFF_DEE = 84, MASKS = 86, WORN = 11520, OWNED = 11544, CLERK_OPEN = 10681 /* in the story he opens later */, CLERK_KIND = 105, CLERK_X = 880, CLERK_Y = 512, SPARE_START = 20, SIDE_L = 608, SIDE_R = 1056, SIDE_FLOOR = 400, WALL_L = 35, WALL_R = 62      /* the middle of the ship is x 38 to 59, its floor at y 32 */ };
+enum { MASK_KIRBY = 1 /* "Kirby", which nothing else in the game uses */, MASK_KIRBY_BLUE = 2, MASK_KIRBY_GREEN = 3, MASK_KIRBY_YELLOW = 4, MASK_WADDLE_DEE = 9, MASK_BONKERS = 13, MASK_STAFF_DEE = 84, MASKS = 86, WORN = 11520, OWNED = 11544, CLERK_OPEN = 10681 /* in the story he opens later */, CLERK_KIND = 105, CLERK_X = 880, CLERK_Y = 512, SPARE_START = 20, SIDE_L = 608, SIDE_R = 1056, SIDE_FLOOR = 400, WALL_L = 35, WALL_R = 62      /* the middle of the ship is x 38 to 59, its floor at y 32 */ };
 static u64 save_at; static int worn(int p) { return save_at ? PEEK(save_at + WORN + 4 * p, int32_t) : 0; }
 #ifdef FACE_LOG
 static void face_log(void);
 #endif
-#define OLD_KIRBY(p) (worn(p) == MASK_KIRBY_GREEN || worn(p) == MASK_KIRBY_BLUE || worn(p) == MASK_KIRBY_YELLOW)      /* 1992, 1993, 1995 */
+#define OLD_KIRBY(p) (worn(p) == MASK_KIRBY_GREEN || worn(p) == MASK_KIRBY_BLUE || worn(p) == MASK_KIRBY_YELLOW || worn(p) == MASK_KIRBY)      /* 1992, 1993, 1995, 1997 */
 static void (*star_leave[MODS])(Ctx *); static Ctx *leave_with; static int in_run; /* star_leave: a walk module gives everything back that it changed, before another one takes over in the same room; x0: the frame it is in, or nothing between two rooms */ static void (*new_options[MODS])(void); static int friend_now = -1;
 static int there[MODS], chosen = -2, chosen_mod = -1, loading = -1; static char mods_dir[260];
 static int (*move_file)(const char *, const char *, u32); static int (*set_env)(const char *, const char *);
@@ -86,7 +86,7 @@ typedef struct { int mod, always; void (*repl)(Ctx *, void *); void *user; Impor
 #ifndef OLD_IN_OTHERS
 #define OLD_IN_OTHERS 1      /* the picked old Kirby stays himself in the fights of the other old games */
 #endif
-static int also = -1;      /* in a fight of Star Allies the original Kirby of 1992, 1993 or 1995 goes along: his module works beside the fight's own */
+static int also = -1;      /* in a fight of Star Allies the original Kirby of 1992, 1993, 1995 or 1997 goes along: his module works beside the fight's own */
 static int active(void) { return chosen_mod; }
 static void through_gate(Ctx *c, void *u) { Gate *g = u; if (g->always || g->mod == active() || (also >= 0 && g->mod == also)) g->repl(c, g->user); else (*g->orig)(c); }
 /* a stage begins, a room is taken down, a boss is taken away: whoever used them must know, also when another fight or none has been chosen meanwhile */
@@ -213,17 +213,17 @@ static int run_at, run_n, dl_loaded[MODS]; static void choose(int i) { int b = i
     put_on();
 #endif
    
-    int old = OLD_KIRBY(0), m = i >= 0 ? BOSS[b].mod : -1, k = worn(1), f = k == MASK_WADDLE_DEE || k == MASK_STAFF_DEE ? 1 : k == MASK_BONKERS ? 2 : 0; int walk = !old ? -1 : worn(0) == MASK_KIRBY_YELLOW ? M_WALK2 : worn(0) == MASK_KIRBY_BLUE ? M_WALK3 : M_WALK, with = -1; if (old) {      /* the one who was picked plays everywhere: in his own game it is the original with its own Kirby, in every other fight his walk goes along beside the fight, in the place where Deluxe's Kirby would play */
-        if (m == -1) m = walk; else if (m == M_DREAM && walk == M_WALK) m = M_DREAM2; else if (m == M_DL2 && walk == M_WALK2) m = M_DL2K; else if (m == M_ADV && walk == M_WALK3) m = M_ADV2; else if (OLD_IN_OTHERS && m > M_SA) with = walk; else if (OLD_IN_STAR && m <= M_SA) with = walk; else if (m == M_DREAM) m = M_DREAM2; else if (m == M_DL2) m = M_DL2K; else if (m == M_ADV) m = M_ADV2; }
+    int old = OLD_KIRBY(0), m = i >= 0 ? BOSS[b].mod : -1, k = worn(1), f = k == MASK_WADDLE_DEE || k == MASK_STAFF_DEE ? 1 : k == MASK_BONKERS ? 2 : 0; int walk = !old ? -1 : worn(0) == MASK_KIRBY_YELLOW ? M_WALK2 : worn(0) == MASK_KIRBY_BLUE ? M_WALK3 : worn(0) == MASK_KIRBY ? M_WALK4 : M_WALK, with = -1; if (old) {      /* the one who was picked plays everywhere: in his own game it is the original with its own Kirby, in every other fight his walk goes along beside the fight, in the place where Deluxe's Kirby would play */
+        if (m == -1) m = walk; else if (m == M_DREAM && walk == M_WALK) m = M_DREAM2; else if (m == M_DL2 && walk == M_WALK2) m = M_DL2K; else if (m == M_ADV && walk == M_WALK3) m = M_ADV2; else if (m == M_DL3 && walk == M_WALK4) m = M_DL3K; else if (OLD_IN_OTHERS && m > M_SA) with = walk; else if (OLD_IN_STAR && m <= M_SA) with = walk; else if (m == M_DREAM) m = M_DREAM2; else if (m == M_DL2) m = M_DL2K; else if (m == M_ADV) m = M_ADV2; }
     if (f != friend_now && m >= 0 && m <= M_SA) { friend_now = f; if (f || !starter_friend) { set_env("SA_FRIEND", f == 1 ? "dee" : f == 2 ? "joe" : "0"); for (int i = 0; i <= M_SA; i++) if (new_options[i]) new_options[i](); } api->log("hub: player two is %s\n", f == 1 ? "Parasol Waddle Dee" : f == 2 ? "Knuckle Joe" : "as chosen at the start"); }
     if (i == chosen && m == chosen_mod && with == also) return; int also_was = also; chosen = i; also = with; set_env("OLD_HELD", with >= 0 && m <= M_SA ? "1" : 0); name_for(i);
     if (m == M_DL2 || m == M_DL2K) { int q = fight[i].dl1; if (dl_loaded[m] != q && new_options[m]) { char d[3] = {(char)(q > 9 ? '0' + q / 10 : '0' + q), (char)(q > 9 ? '0' + q % 10 : 0), 0}; set_env("DL2_BOSS", d); set_env("DL2_KIRBY", MOD[m].val); new_options[m](); set_env("DL2_KIRBY", "0"); dl_loaded[m] = q; } }
     if (m == M_ADV || m == M_ADV2) { int n = fight[i].dl1, q = n * 2 + fight[i].extra; if (dl_loaded[m] != q && new_options[m]) { char d[3] = {(char)('0' + n / 10), (char)('0' + n % 10), 0}; set_env("ADV_BOSS", d); set_env("ADV_EXTRA", fight[i].extra ? "1" : "0"); set_env("ADV_KIRBY", MOD[m].val); new_options[m](); set_env("ADV_KIRBY", "0"); dl_loaded[m] = q; } }      /* the starter begins with number 0, no extra */
-    if (m == M_DL3) { int q = fight[i].dl1; if (dl_loaded[m] != q && new_options[m]) { char d[3] = {(char)('0' + q / 10), (char)('0' + q % 10), 0}; set_env("DL3_BOSS", d); set_env("DL3_KIRBY", MOD[m].val); new_options[m](); dl_loaded[m] = q; } }      /* the starter begins with number 0 */
+    if (m == M_DL3 || m == M_DL3K) { int q = fight[i].dl1; if (dl_loaded[m] != q && new_options[m]) { char d[3] = {(char)('0' + q / 10), (char)('0' + q % 10), 0}; set_env("DL3_BOSS", d); set_env("DL3_KIRBY", MOD[m].val); new_options[m](); set_env("DL3_KIRBY", "0"); dl_loaded[m] = q; } }      /* the starter begins with number 0 */
     if (m == M_DREAM || m == M_DREAM2) { int q = fight[i].dl1 * 2 + fight[i].extra; if (dl_loaded[m] != q && new_options[m]) { char d[2] = {(char)('0' + fight[i].dl1), 0}; set_env("DL1_BOSS", d); set_env("DL1_EXTRA", fight[i].extra ? "1" : "0"); set_env("DL1_KIRBY", MOD[m].val); new_options[m](); set_env("DL1_KIRBY", "0"); dl_loaded[m] = q; } }
     if (chosen_mod >= 0 && chosen_mod != m && star_leave[chosen_mod]) star_leave[chosen_mod](leave_with); if (also_was >= 0 && also_was != with && star_leave[also_was]) star_leave[also_was](leave_with);
     playing = 0; chosen_mod = m; for (int i = 0; i < MODS; i++) if (i != m) folder(i, 0); if (m >= 0) folder(m, 1); set_env("STAR_LAST", STAR_LAST_ON && (!in_run || run_at + 1 >= run_n) ? "1" : "0"); /* the last fight of a run, or a single one: read by the boss file when it is loaded */ if (m >= 0 && is_guest[m]) guest_load(m);
-    api->log("hub: %s %s%s%s (entry %d, room %d), player one is %s%s\n", i >= 0 ? "the next boss is" : "no boss for now", i >= 0 ? BOSS[b].name : "", i >= 0 && m >= M_DREAM ? ", number " : "", i >= 0 && m >= M_DREAM ? (char[2]){NUMBER(fight[i].dl1), 0} : "", i, i >= 0 ? room_for(i) : 0, old && (m == M_WALK || m == M_WALK2 || m == M_WALK3 || m == M_DREAM2 || m == M_DL2K || m == M_ADV2 || also >= 0) ? "the original Kirby" : "Deluxe's Kirby", m >= 0 && !there[m] ? " (its mod is not there)" : ""); }
+    api->log("hub: %s %s%s%s (entry %d, room %d), player one is %s%s\n", i >= 0 ? "the next boss is" : "no boss for now", i >= 0 ? BOSS[b].name : "", i >= 0 && m >= M_DREAM ? ", number " : "", i >= 0 && m >= M_DREAM ? (char[2]){NUMBER(fight[i].dl1), 0} : "", i, i >= 0 ? room_for(i) : 0, old && (m == M_WALK || m == M_WALK2 || m == M_WALK3 || m == M_WALK4 || m == M_DREAM2 || m == M_DL2K || m == M_ADV2 || m == M_DL3K || also >= 0) ? "the original Kirby" : "Deluxe's Kirby", m >= 0 && !there[m] ? " (its mod is not there)" : ""); }
 
 /* ---- the ship */
 static int room_of(u64 room) { return PEEK(PEEK(room, u64) + 1684, int32_t); }
@@ -391,9 +391,10 @@ static int is_question(u64 name) { static const char q[] = "2BtnWithText"; char 
    Star Allies; the parts one of which must be there. */
 #define FACE_PANEL 0x7100fa7d34ull
 enum { FACE_FROM = 0x7ebe74, PANEL_FACE = 216, PANEL_PLAYER = 1540 };
-enum { C_OWN, C_1992, C_1993, C_1995, C_DEE, C_DEE2, C_JOE, CHARACTERS };
+enum { C_OWN, C_1992, C_1993, C_1995, C_1997, C_DEE, C_DEE2, C_JOE, CHARACTERS };
 static const struct { const char *name; u8 mask, players, star, part, part2; } CHARACTER[CHARACTERS] = {
     [C_1992] = {"SgKirby1992", MASK_KIRBY_GREEN, 1, 0, M_WALK, M_DREAM2}, [C_1993] = {"SgKirby1993", MASK_KIRBY_BLUE, 1, 0, M_WALK3, M_ADV2}, [C_1995] = {"SgKirby1995", MASK_KIRBY_YELLOW, 1, 0, M_WALK2, M_DL2K},
+    [C_1997] = {"SgKirby1997", MASK_KIRBY, 1, 0, M_WALK4, M_DL3K},
     [C_DEE] = {"SgWaddleDee", MASK_WADDLE_DEE, 2, 1, M_ALLIES, M_YGGY}, [C_DEE2] = {"SgWaddleDee", MASK_STAFF_DEE, 2, 1, M_ALLIES, M_YGGY}, [C_JOE] = {"SgKnuckleJoe", MASK_BONKERS, 2, 1, M_ALLIES, M_YGGY}};
 static ImportFn orig_face_panel; static u64 face_of[4];
 /* the game puts a face up with FACE_SET(face, kind) and the name with NAME_SET(display + 16, kind), always both (0xfa8d70). Another character in the same room: both once more */
@@ -410,7 +411,7 @@ static int face_for(int p) { int k = worn(p), f = 0;
 #ifdef BOT      /* test only: HUB_FACES=<a digit for each player>: the character's number in the list above */
     { char w[8]; if (GetEnvironmentVariableA("HUB_FACES", w, 8) > (u32)p) return w[p] > '0' && w[p] < '0' + CHARACTERS ? w[p] - '0' : 0; }
 #endif
-    if (p == 0 && k) f = chosen_mod == M_DREAM2 ? C_1992 : chosen_mod == M_ADV2 ? C_1993 : chosen_mod == M_DL2K ? C_1995 : 0;      /* a fight that brings its own Kirby: he is the one who plays */
+    if (p == 0 && k) f = chosen_mod == M_DREAM2 ? C_1992 : chosen_mod == M_ADV2 ? C_1993 : chosen_mod == M_DL2K ? C_1995 : chosen_mod == M_DL3K ? C_1997 : 0;      /* a fight that brings its own Kirby: he is the one who plays */
     for (int i = 1; i < CHARACTERS && !f && k; i++) if (CHARACTER[i].mask == k && CHARACTER[i].players >> p & 1 && (!CHARACTER[i].star || (chosen_mod >= 0 && chosen_mod <= M_SA))) f = i;
     return f && (CHARACTER[f].star || there[CHARACTER[f].part] || there[CHARACTER[f].part2]) ? f : 0; }
 /* The Kirbys of the Game Boy have their faces and the picture in the character choice in all four colours of the menu's setting (player_faces.py): green under the name itself, the others with a letter behind it */
@@ -511,6 +512,7 @@ static void on_list(Ctx *c, void *u) { int32_t *l = (int32_t *)c->x[0]; (void)u;
     for (int i = 0; i < 2 * LIST_MAX; i++) pick[i] = things[i % (2 * had)];
     if (worn(0) == MASK_KIRBY_GREEN) for (int i = 0; i < LIST_MAX; i++) { static const u8 own[5] = {5 /* Fire: curry */, 25 /* Mike */, 15 /* Bomb */, 18 /* Ice: mint leaf */, 3 /* Leaf: mint leaf */}; int k = (int)roll(5), q = (int)roll(4); q += q >= k; if (k > 2 && q > 2) q = (int)roll(3); pick[2 * i] = own[k]; pick[2 * i + 1] = own[q]; }      /* the original Kirby finds what gives him his own powers (src/dl1_powers.h) */
     if (worn(0) == MASK_KIRBY_YELLOW) for (int i = 0; i < LIST_MAX; i++) { static const u8 own[7] = {5 /* Fire */, 11 /* Parasol */, 9 /* Stone */, 2 /* Cutter */, 6 /* Needle */, 8 /* Spark */, 18 /* Ice */}; int k = (int)roll(7), q = (int)roll(6); q += q >= k; pick[2 * i] = own[k]; pick[2 * i + 1] = own[q]; }      /* the seven of 1995 (src/dl2_powers.h) */
+    if (worn(0) == MASK_KIRBY) for (int i = 0; i < LIST_MAX; i++) { static const u8 own[7] = {5 /* Fire */, 9 /* Stone */, 18 /* Ice */, 6 /* Needle */, 11 /* Parasol */, 8 /* Spark */, 2 /* Cutter */}; int k = (int)roll(7), q = (int)roll(6); q += q >= k; pick[2 * i] = own[k]; pick[2 * i + 1] = own[q]; }      /* those of 1997 that both games have (src/dl3_powers.h); Broom has no counterpart */
     if (worn(0) == MASK_KIRBY_BLUE) for (int i = 0; i < LIST_MAX; i++) { static const u8 own[14] = {1 /* Sword */, 2 /* Cutter */, 5 /* Fire */, 6 /* Needle */, 7 /* Beam */, 8 /* Spark */, 9 /* Stone */, 11 /* Parasol */, 13 /* Hi-Jump */, 14 /* Tornado */, 17 /* Hammer */, 18 /* Ice */, 24 /* Crash */, 25 /* Mike */}; int k = (int)roll(14), q = (int)roll(13); q += q >= k; pick[2 * i] = own[k]; pick[2 * i + 1] = own[q]; }      /* those of 1993 that both games have (src_mod/adv_powers.h); Sleep is never laid out: nobody would take it */
     list_window(l); api->log("hub: run: to pick up:"); for (int i = 0; i < 2 * LIST_MAX; i++) api->log(" %d", pick[i]); api->log("\n");
     api->log("hub: run: %d fights, order", run_n); for (int i = 0; i < run_n; i++) api->log(" %d", order[i]); api->log("\n"); }
