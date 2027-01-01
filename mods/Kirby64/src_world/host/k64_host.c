@@ -84,7 +84,7 @@ static Carrier striker_[4]; static Obj *struck_by_[4]; static int struck_at_[4];
 #define REACH 1e-6f
 static int idle_[4], wait_[4];      /* put back to 0 before every fight (fresh), or the players of the next one could not be hurt for as long as the last one took */
 static void strikes(Ctx *c) {
-    int wait = wait_[who]; if (frames_ < 5) { striker = (Carrier){0}; idle_[who] = wait_[who] = 0; return; } u64 h = hero_(); Obj *k = ME, *by = 0; if (!h || own_(who)) return; if (down[who].on || k->state[0]) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; } f32 x = k->pos.x, y = k->pos.y + .5f; int safe = (int)(peek(peek(h + 560) + 24) & 255);
+    int wait = wait_[who]; if (frames_ < 5) { striker = (Carrier){0}; idle_[who] = wait_[who] = 0; return; } u64 h = hero_(); Obj *k = ME, *by = 0; if (!h || own_(who)) return; if (down[who].on || k->state[0]) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; } f32 x = k->pos.x, y = k->pos.y + .5f; int safe = is_safe(h);
     if (hurt_[who].on && frames_ > hurt_[who].till) hurt_[who].on = 0; if (hurt_[who].on) by = &pool_o[hurt_[who].slot == kw_main ? 0 : hurt_[who].slot];      /* the original's own test says who is touched (k64_players.c) */
     if (striker.made && !alive(&striker)) striker = (Carrier){0};
     if (by && !safe && !k->captor) {

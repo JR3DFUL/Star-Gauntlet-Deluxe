@@ -10,7 +10,7 @@
   <img alt="Status: in testing" src="https://img.shields.io/badge/status-in%20testing-yellow">
 </p>
 
-<p align="center">More than 140 fights from seven games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
+<p align="center">154 fights from seven games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
 
 > [!IMPORTANT]
 > Star Gauntlet Deluxe does not include any game. You need a legal dump of **Kirby's Return to Dream
@@ -20,10 +20,10 @@
 
 ## Download
 
-There is no release yet. Star Gauntlet Deluxe is built on
-[Kirby: Redream](https://github.com/josiahg2502-glitch/Kirby-Redream), the native PC port of Return to Dream Land
-Deluxe: install that first, then download
-[Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/main.zip).
+There is no release yet: download the
+[current version](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/main.zip) and extract the whole ZIP.
+It is built on [Kirby: Redream](https://github.com/josiahg2502-glitch/Kirby-Redream), the native PC port of Return to
+Dream Land Deluxe, and sets that up as well. If you have Kirby: Redream already, it uses yours.
 
 The [documentation](docs/README.md) has pages for players ([install](docs/player/install.md),
 [controls](docs/player/controls.md), [bosses](docs/player/bosses.md), [characters](docs/player/characters.md),
@@ -31,8 +31,11 @@ The [documentation](docs/README.md) has pages for players ([install](docs/player
 
 ## Getting started
 
-Put your copies of the optional games into a folder named `games`, open `Setup Star Gauntlet.bat`, then
-`Play Star Gauntlet.bat`. Choose a file, and the game begins inside Magolor's ship.
+Open `Star Gauntlet Deluxe.bat`. In its window, choose your copy of Return to Dream Land Deluxe, your keys and any of the
+optional games, then select **Install**. The first time takes about 40 minutes on a fast PC, and about 20 more with
+Kirby Star Allies. After that, the same window has the **Play** button, and adds more games later.
+
+Choose a file, and the game begins inside Magolor's ship.
 
 | Game | Needed | Adds |
 | --- | --- | --- |
@@ -41,7 +44,7 @@ Put your copies of the optional games into a folder named `games`, open `Setup S
 | Adventure | Optional | 44 fights, Kirby (1993) |
 | Dream Land 2 | Optional | 15 fights, Kirby (1995) |
 | Dream Land 3 | Optional | 12 fights, Kirby (1997), Gooey |
-| Kirby 64 | Optional | 5 fights |
+| Kirby 64 | Optional | 18 fights |
 | Star Allies | Optional | 15 fights |
 
 [Install](docs/player/install.md#supported-games) has the supported versions, with their sizes and checksums.
@@ -94,14 +97,13 @@ are welcome. Known gaps are listed in [Status](docs/status.md).
 ## Building from source
 
 No game files are in this repository, and everything is built on your PC from your own copies. There is nothing to build by
-hand: `Setup Star Gauntlet.bat` compiles the mods with the compiler that Kirby: Redream brings along. The same from a
+hand: the launcher compiles itself with the C# compiler of Windows, and the game and the mods with a compiler that it downloads. The same from a
 command line:
 
 ```powershell
 git clone https://github.com/JR3DFUL/Star-Gauntlet-Deluxe
 cd Star-Gauntlet-Deluxe
-.\"Setup Star Gauntlet.bat"
-.\"Play Star Gauntlet.bat"
+.\"Star Gauntlet Deluxe.bat"
 ```
 
 [Development](docs/DEVELOPMENT.md) describes how the port of Return to Dream Land Deluxe works.

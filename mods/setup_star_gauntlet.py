@@ -132,7 +132,7 @@ def main():
     if not os.path.isfile(os.path.join(build, 'state.json')) and os.path.isfile(os.path.join(usual, 'state.json')):
         build = build_location.save(usual)
     if not os.path.isfile(os.path.join(build, 'state.json')):
-        stop('Kirby: Redream is not installed yet (nothing in %s). Double-click "Install Kirby Redream.bat" first.' % build)
+        stop('Kirby: Redream is not installed yet (nothing in %s). Open "Star Gauntlet Deluxe.bat" and choose Install.' % build)
     mods, work = out or os.path.join(build, 'mods'), os.path.join(build, 'cache', 'star_gauntlet')
     os.makedirs(work, exist_ok=True)
     print('Star Gauntlet: setting up in %s' % mods, flush=True)
@@ -256,7 +256,7 @@ def main():
     for there, name in ((rom, 'Kirby\'s Dream Land'), (rom2, 'Kirby\'s Dream Land 2'), (rom3, 'Kirby\'s Adventure'), (rom4, 'Kirby\'s Dream Land 3'), (rom5, 'Kirby 64')):
         if not there:
             print('For the bosses of %s, put your own copy (as a file or .zip) into the folder "games" and start this again.' % name)
-    print('Start it with "Play Star Gauntlet.bat".')
+    print('Start it with "Star Gauntlet Deluxe.bat".')
     return 0
 
 

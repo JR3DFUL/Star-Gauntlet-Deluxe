@@ -107,7 +107,9 @@ def main():
         f.write('rooms in order:\n')
         f.writelines('  %s\n' % r for r in w.rooms)
     print('Test over. Results: %s' % out)
-    return 0
+    if p.returncode:
+        print('The game stopped with code %d. Its log: %s' % (p.returncode, log))
+    return 1 if p.returncode else 0
 
 
 if __name__ == '__main__':

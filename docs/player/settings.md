@@ -38,7 +38,7 @@ Press F1 or Home, or hold - and + for a second.
 | Fast-forward | Speed while you hold Tab or press both sticks: 2x, 3x or 4x |
 | Faster menus, loading | Runs the game 4x as fast while it opens files and 3x for a moment after a menu press |
 | Controls | Rebinds any button for any controller or the keyboard |
-| Updates | Updates Kirby: Redream, not Star Gauntlet Deluxe |
+| Updates | Belongs to Kirby: Redream. Update Star Gauntlet Deluxe in its launcher. |
 | Quit to desktop | Closes the game |
 
 Settings marked with `*` take effect at the next start. All of them are also in `config\graphics.ini`, each with an explanation.

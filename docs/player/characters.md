@@ -42,6 +42,9 @@ go of the ability.
 Player two can be Gooey: player two talks to the mask clerk and takes the Gooey mask. He has the abilities of Kirby (1997), his
 tongue in place of Kirby's breath, and eight points of health. He rides no animal friends.
 
+With two players the list of masks is open for both, and it closes when both have confirmed. Gooey is the 14th mask in the
+second row.
+
 When player one is Kirby (1997), the fights of Dream Land 3 run with both of them, as in their own game. If Gooey is beaten
 there, Kirby calls him back with ZL or ZR, for two points of Kirby's health. When Kirby (1992), Kirby (1993) or Kirby (1995)
 fights a boss of his own game, only player one takes part.

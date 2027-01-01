@@ -21,6 +21,14 @@ machine of our own, its pictures are drawn and its sound is worked out while the
   are the original's rule. A star that a player makes from a swallowed piece counts as its ability, in this fight only.
 - **Several players:** the original has one Kirby. It goes where the first living player goes, unseen, and the original's
   camera follows it. The bosses keep their health.
+- **Who is struck** is asked from the original for each player. Deluxe would also let a player lose health who only stands
+  beside the one that is struck. So before the game answers the blows of a frame, those
+  that are meant for somebody else are taken out of the player's list (Dream Land's `host/near.h`), unless the original
+  touches them as well. Should Deluxe take something all the same, it is given back at once.
+- **Deep rooms:** some of the original's rooms go down further than Deluxe's room does. When somebody comes near the lower edge, the
+  whole room with everybody in it is moved up by whole blocks, and down again later. On the screen nothing jumps.
+- **The way to a boss:** each fight begins in the boss's room. The scenes that the story shows before it are left out. Adeleine's
+  paintings and the two parts of King Dedede come in the original's order and time, from its own program.
 - **The music and sounds** are the original's. They are played about a tenth of a second after the picture, and their pitch is
   up to two thousandths off, so that they keep step with the PC's own clock.
 

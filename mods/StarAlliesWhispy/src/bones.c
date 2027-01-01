@@ -23,7 +23,7 @@ static int bone_mtx(Obj *o, const char *name, M34 *out) {
         f32 l = sq(v[3] * v[3] + v[4] * v[4] + v[5] * v[5] + v[6] * v[6]); if (l > 0) for (int i = 3; i < 7; i++) v[i] /= l; quat_m(v + 3, r);
         if (turned && s_eq(turned, (const char *)s->bone + 76 * k)) { V3 f = o->node_dir[0], u = o->node_dir[1], q = {u.y * f.z - u.z * f.y, u.z * f.x - u.x * f.z, u.x * f.y - u.y * f.x}; r[0][0] = q.x; r[1][0] = q.y; r[2][0] = q.z; r[0][1] = u.x; r[1][1] = u.y; r[2][1] = u.z; r[0][2] = f.x; r[1][2] = f.y; r[2][2] = f.z; }
         if (o->node_deg_on && s_eq((const char *)s->bone + 76 * k, node_name((Node){o, o->node_deg_on - 1, 0}) ? node_name((Node){o, o->node_deg_on - 1, 0}) : "")) { f32 e[3][3], q[3][3]; deg_m(o->node_deg, e); for (int i = 0; i < 3; i++) for (int c = 0; c < 3; c++) q[i][c] = r[i][0] * e[0][c] + r[i][1] * e[1][c] + r[i][2] * e[2][c]; m_cpy(r, q, 36); }
-        if (bedit_of) edit_bone((const char *)s->bone + 76 * k, v, r);
+        if (bedit_of || o->edited) { void *was = bedit_of; if (!was) bedit_of = o; edit_bone((const char *)s->bone + 76 * k, v, r); bedit_of = was; }
         M34 a, b; int seg = *(i32 *)(s->bone + 76 * k + 32) >> 16 & 1; (void)seg; for (int i = 0; i < 3; i++) { for (int c = 0; c < 3; c++) a.m[i][c] = r[i][c] * v[c] / (seg ? up[i] : 1); a.m[i][3] = v[7 + i]; }
         for (int i = 0; i < 3; i++) for (int c = 0; c < 4; c++) b.m[i][c] = m.m[i][0] * a.m[0][c] + m.m[i][1] * a.m[1][c] + m.m[i][2] * a.m[2][c] + (c == 3 ? m.m[i][3] : 0); m = b; for (int i = 0; i < 3; i++) up[i] = v[i]; }
     *out = m; return 1;

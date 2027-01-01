@@ -14,19 +14,17 @@ This page lists partial and planned features, and known issues.
 | Feature | State |
 | --- | --- |
 | Void Termina EX (Star Allies) | In testing |
-| The 20 other fights of Kirby 64 | In testing |
+| The 7 other fights of Kirby 64 | In testing |
 | Playable Kirby (2000), from Kirby 64 | Not started |
-| One window to choose your games, install and play | Started |
 
 ## Known issues
 
 | Issue | Where |
 | --- | --- |
+| The game can close when the ship comes back after the first part on the ground, if a player has inhaled something in that fight. Inhaling once at nothing before that should avoid it (not tried yet). A repair is being tested. | Void Termina (Star Allies) |
 | Large parts of the picture are black. | Francisca EX (Star Allies) |
 | A friend heart makes an enemy disappear, but he does not join you yet; Burning Leo stays. | Every fight of Star Allies with enemies |
 | Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
-| The game can close by itself after many fights in one session, seen after 22 and 28 minutes of play without a break. | Kracko (Star Allies) |
-| The bosses lose health when a player only touches them. A fix is being tested. | Pon & Con (Star Allies) |
 | The game can close by itself in the second half of the fight. A fix is in place for one build of Kirby: Redream only. | Mr. Dooter and Mr. Dooter EX |
 
 ## Known issues of Kirby: Redream

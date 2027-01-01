@@ -49,7 +49,7 @@ def build(c, work, mods_source):
     for d in ('src', 'src_world', 'src_mod'):
         shutil.copytree(os.path.join(two, d), os.path.join(t, d))
     shutil.copytree(os.path.join(one, 'src_dx'), os.path.join(t, 'src_dx'))
-    for a, b in (('src_world/host/star_whispy.c', 'src_world/host/star_whispy.c'), ('src_mod/dl1_snd.c', 'src_mod/dl2_snd.c'), ('src_world/host/sa_host.h', 'src_world/host/sa_host.h')):
+    for a, b in (('src_world/host/star_whispy.c', 'src_world/host/star_whispy.c'), ('src_mod/dl1_snd.c', 'src_mod/dl2_snd.c'), ('src_world/host/sa_host.h', 'src_world/host/sa_host.h'), ('src_world/host/near.h', 'src_world/host/near.h')):
         with open(os.path.join(one, a), encoding='utf-8') as f:
             s = f.read()
         os.makedirs(os.path.dirname(os.path.join(t, b)), exist_ok=True)

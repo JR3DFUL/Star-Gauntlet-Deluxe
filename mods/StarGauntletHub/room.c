@@ -8,6 +8,8 @@
  *  3. A large piece that is given back (71008c67a4) loses its memory again.
  *  4. What nobody touches leaves real memory: pictures and shapes the graphics card has its own copy of, files read once for the whole game. A thread goes round and takes such pages out of the working set. No page
  *     loses what it holds, one that is used comes back with the next touch.
+ * Windows can refuse a step: every program on the PC together may only promise as much as memory and paging file hold, and another program can use that up for a moment. Then the step is asked for again for up to
+ * ROOM_WAIT seconds (10), and the log says so: once for the refusal with Windows' error code and the memory the PC could still promise, once for how it ended.
  * Switches: ROOM_BLOCK=0 (without 1), ROOM_SWEEP=0 (without 4), ROOM_AIM=<MB in use above which 4 works, 1600>. */
 __declspec(dllimport) void Sleep(u32);
 typedef struct { u64 base, abase; u32 aprot, part; u64 size; u32 state, prot, type, pad; } RoomArea;      /* MEMORY_BASIC_INFORMATION */
@@ -25,16 +27,48 @@ static u32 room_num(const char *n, u32 v) {
 /* ---- 1: the block */
 #define ROOM_STEP (256ull << 10)
 static ImportFn room_block_, room_read_[2]; static u64 room_lo, room_hi; static volatile long room_touched;
-static int room_have(u64 from, u64 to) {      /* takes the steps from..to lies in; what is taken already stays as it is */
+/* A refused step. The handler may stand anywhere, also where somebody holds the log: it only notes, and room_says, a thread of its own, writes. state: 0 free, 1 being filled, 2 waiting,
+ * 4 it was given after all, 5 it stays refused. */
+typedef struct { volatile long state; int said, file; u32 error, mb, kb, ms; u64 at; } RoomNo;
+static RoomNo room_no[32]; static u32 room_wait = 10000; static volatile long room_noes;
+static u32 (*room_error)(void); static void (*room_error_)(u32); static int (*room_pc)(void *, u32);
+static u32 room_free(void) {      /* MB the whole PC can still promise (PERFORMANCE_INFORMATION) */
+    u64 p[13]; if (!room_pc || !room_pc(p, 104)) return 0;
+    return p[2] > p[1] ? (u32)((p[2] - p[1]) * (p[10] >> 10) >> 10) : 0; }
+static u32 room_says(void *u) {
+    (void)u; u32 lines = 0;
+    for (;; Sleep(10)) for (int i = 0; i < 32; i++) {
+        RoomNo *n = &room_no[i]; long st = __atomic_load_n(&n->state, __ATOMIC_ACQUIRE);
+        if (st < 2) continue;
+        if (!n->said) {
+            n->said = 1;
+            if (++lines <= 200 || st == 5) api->log("room: Windows refused %u KB at block + %u KB (%s), error %u, the PC can still promise %u MB; refusal %d, asking again\n", n->kb, (u32)((n->at - room_lo) >> 10), n->file ? "for a file" : "first touch", n->error, n->mb, (int)room_noes); }
+        if (st == 4) { if (lines <= 200) api->log("room: the %u KB at block + %u KB were given after %u ms\n", n->kb, (u32)((n->at - room_lo) >> 10), n->ms); }
+        else if (st == 5) api->log("room: the %u KB at block + %u KB stay refused after %u ms (error %u, the PC can still promise %u MB). THE GAME CANNOT GO ON: this PC has no memory left to promise, please close other programs or let the paging file grow\n", n->kb, (u32)((n->at - room_lo) >> 10), n->ms, n->error, n->mb);
+        else continue;
+        n->said = 0; __atomic_store_n(&n->state, 0, __ATOMIC_RELEASE); } }
+static int room_ask(u64 at, u64 size, int file) {      /* Windows said no: ask again for a while */
+    u32 error = room_error ? room_error() : 0, t0 = GetTickCount(), ms = 0; RoomNo *n = 0; int ok = 0;
+    __atomic_add_fetch(&room_noes, 1, __ATOMIC_RELAXED);
+    for (int i = 0; i < 32 && !n; i++) { long none = 0; if (__atomic_compare_exchange_n(&room_no[i].state, &none, 1, 0, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) n = &room_no[i]; }
+    if (n) { n->file = file; n->error = error; n->mb = room_free(); n->kb = (u32)(size >> 10); n->at = at; __atomic_store_n(&n->state, 2, __ATOMIC_RELEASE); }
+    while (!ok && ms < room_wait) { Sleep(20); ok = room_take_((void *)at, size, 0x1000, 4) != 0; if (!ok && room_error) error = room_error(); ms = GetTickCount() - t0; }
+    if (n) {
+        n->ms = ms; if (!ok) { n->error = error; n->mb = room_free(); }
+        __atomic_store_n(&n->state, ok ? 4 : 5, __ATOMIC_RELEASE);
+        for (int i = 0; !ok && i < 100 && __atomic_load_n(&n->state, __ATOMIC_ACQUIRE) == 5; i++) Sleep(10); }      /* the line has to be out before the game ends */
+    return ok; }
+static int room_have(u64 from, u64 to, int file) {      /* takes the steps from..to lies in; what is taken already stays as it is */
     if (!room_lo || to <= room_lo || from >= room_hi) return 1;
     from &= ~(ROOM_STEP - 1); to = (to + ROOM_STEP - 1) & ~(ROOM_STEP - 1);
     if (from < room_lo) from = room_lo;
     if (to > room_hi) to = room_hi;
-    return room_take_((void *)from, to - from, 0x1000, 4) != 0; }
+    return room_take_((void *)from, to - from, 0x1000, 4) || room_ask(from, to - from, file); }
 static long room_touch(RoomFaults *e) {
     RoomFault *f = e->f;
     if (f->code != 0xC0000005u || f->n < 2 || f->q[0] == 8 || f->q[1] < room_lo || f->q[1] >= room_hi) return 0;      /* not ours */
-    if (!room_have(f->q[1], f->q[1] + 1)) return 0;
+    u32 error = room_error ? room_error() : 0; int ok = room_have(f->q[1], f->q[1] + 1, 0); if (room_error_) room_error_(error);      /* the error code belongs to whoever was interrupted */
+    if (!ok) return 0;
     __atomic_add_fetch(&room_touched, 1, __ATOMIC_RELAXED); return -1; }
 static void room_block(Ctx *c, void *u) {
     (void)u; u64 to = c->x[0]; room_block_(c);
@@ -44,8 +78,8 @@ static void room_block(Ctx *c, void *u) {
     if (!room_away((void *)b, a.size, 0x4000)) { api->log("room: the block stays as it was\n"); return; }
     room_hi = b + a.size; __atomic_store_n(&room_lo, b, __ATOMIC_SEQ_CST);
     api->log("room: a block of %u MB is taken only where it is used\n", (u32)(a.size >> 20)); }
-static void room_r0(Ctx *c, void *u) { (void)u; room_have(c->x[2], c->x[2] + c->x[3]); room_read_[0](c); }
-static void room_r1(Ctx *c, void *u) { (void)u; room_have(c->x[3], c->x[3] + c->x[4]); room_read_[1](c); }
+static void room_r0(Ctx *c, void *u) { (void)u; room_have(c->x[2], c->x[2] + c->x[3], 1); room_read_[0](c); }
+static void room_r1(Ctx *c, void *u) { (void)u; room_have(c->x[3], c->x[3] + c->x[4], 1); room_read_[1](c); }
 static u32 room_empty(void *p, u64 n) {      /* 0: done */
     u64 a = (u64)p;
     if (room_lo && a >= room_lo && a + n <= room_hi) return room_away(p, n, 0x4000) ? 0 : 1;
@@ -111,9 +145,11 @@ static void room_start(void) {
     room_take_ = (void *(*)(void *, u64, u32, u32))GetProcAddress(k, "VirtualAlloc"); room_away = (int (*)(void *, u64, u32))GetProcAddress(k, "VirtualFree"); room_query = (u64 (*)(const void *, RoomArea *, u64))GetProcAddress(k, "VirtualQuery");
     room_leave = (int (*)(void *, u64))GetProcAddress(k, "VirtualUnlock"); room_use = (int (*)(void *, RoomUse *, u32))GetProcAddress(k, "K32GetProcessMemoryInfo"); room_there = (int (*)(void *, void *, u32))GetProcAddress(k, "K32QueryWorkingSetEx");
     room_drop = (u32 (*)(void *, u64))GetProcAddress(k, "DiscardVirtualMemory");
+    room_error = (u32 (*)(void))GetProcAddress(k, "GetLastError"); room_error_ = (void (*)(u32))GetProcAddress(k, "SetLastError"); room_pc = (int (*)(void *, u32))GetProcAddress(k, "K32GetPerformanceInfo");
+    room_wait = room_num("ROOM_WAIT", 10) * 1000;
     if (first && room_take_ && room_away && room_query && room_num("ROOM_BLOCK", 1)) {      /* nn::fs::ReadFile (handle, offset, to, size) and (read, handle, offset, to, size) */
         int n = !!api->hook(0x710110a5d0ull, room_r0, 0, &room_read_[0]) + !!api->hook(0x7101109590ull, room_r1, 0, &room_read_[1]);
         if (n < 2) api->log("room: the file reads were not found, the block stays as it was\n");
-        else { first(1, (void *)room_touch); if (!api->hook(0x710110a810ull, room_block, 0, &room_block_)) api->log("room: the block was not found\n"); } }
+        else { CreateThread(0, 65536, room_says, 0, 0, 0); first(1, (void *)room_touch); if (!api->hook(0x710110a810ull, room_block, 0, &room_block_)) api->log("room: the block was not found\n"); } }
     if (!api->hook(0x71008c652cull, room_one, 0, &room_get) || !api->hook(0x71008c692cull, room_two, 0, &room_get2) || !api->hook(0x71008c67a4ull, room_out, 0, &room_give)) api->log("room: the game's heaps were not found\n");
     if (room_query && room_leave && room_use && room_there && room_num("ROOM_SWEEP", 1)) CreateThread(0, 65536, room_round, 0, 0, 0); }

@@ -48,13 +48,14 @@ static void mem_give(void *p) { while (__sync_lock_test_and_set(&took_busy, 1)) 
 static const KirbyModApi *api;
 
 /* ---- functions of the game, called the way its own scripts call them: a block of 8-byte arguments, the answer goes in front of it */
-enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, F_WON, F_TIME, F_ANIMNOW, F_ANIMPLAY, F_SAFE, F_UNSAFE, F_SHIELD, F_FALL, F_STARS, F_ONEUP, F_SENAME, F_SEID, F_ANIMAT, F_ANIMALL, F_ANIMRATE, F_ANIMBL, F_BARS, F_BARS_OFF, F_BARS_CUT, F_HUD_OUT, F_HUD_IN, F_DEMO, F_DEMO_END, F_MAPCOLL, F_GETTEX, F_GAUGE, F_GAUGE_UP, F_BGM_STOP, F_SKIP_ON, F_FADE_COL, F_FADE_OFF, F_FADE_IN, F_FADE_OUT, F_BAR_AWAY, F_ANIMCLEAR, F_NODEMTX, F_MTX, F_HUD_CUT, F_HUD_SET, F_SH_BASE, F_SH_TIE, F_SH_NEW, F_SH_DELETE, F_SH_MAN, F_SIGN_ON, F_SIGN_PRESS, F_SIGN_OFF, F_SIGN_DONE, NF };
-static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796d90, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730, 0x796ef8, 0x796d68, 0x7782ac, 0x777a40, 0x76cd38, 0x76cd48, 0x76cc3c, 0x772f78, 0xf41cb8, 0xfaa608, 0x74cc64, 0x74cbb4, 0x778370, 0x7783c0, 0x778510, 0x777aa0, 0x769708, 0x76971c, 0x769788, 0x7699d0, 0x769a60, 0x76aae8, 0x76ab10, 0x76d998, 0x73b648, 0xfa8344, 0x7eb1a4, 0x10f9944, 0x776630, 0x76a05c, 0x769f94, 0x769fec, 0x76a034, 0x7696b4 /* Info.BossPanel.disappear */, 0x7782c4 /* Gobj.Anim.clear() */, 0x77a1dc /* Gobj.ModelRecipe.useNodeLocalMatrix */, 0x739250 /* G3d.Model.UpdateWorldMtx */, 0x769af0 /* InfoGameStatus.disappearFast */, 0x769b80 /* appearFast */, 0x869494, 0xafebd4 /* a shadow's client: its base part, its model (under.c) */, 0x531a90, 0x532430 /* the game's new and delete */, 0xafb4a4 /* a manager of shadows */, 0x7697fc, 0x769868, 0x76980c, 0x7698d4 /* Info.HeroPanel.helpShake*: tempt.c */};
+enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, F_WON, F_TIME, F_ANIMNOW, F_ANIMPLAY, F_SAFE, F_UNSAFE, F_SHIELD, F_FALL, F_STARS, F_ONEUP, F_SENAME, F_SEID, F_ANIMAT, F_ANIMALL, F_ANIMRATE, F_ANIMBL, F_BARS, F_BARS_OFF, F_BARS_CUT, F_HUD_OUT, F_HUD_IN, F_DEMO, F_DEMO_END, F_MAPCOLL, F_GETTEX, F_GAUGE, F_GAUGE_UP, F_BGM_STOP, F_SKIP_ON, F_FADE_COL, F_FADE_OFF, F_FADE_IN, F_FADE_OUT, F_BAR_AWAY, F_ANIMCLEAR, F_NODEMTX, F_MTX, F_HUD_CUT, F_HUD_SET, F_SH_BASE, F_SH_TIE, F_SH_NEW, F_SH_DELETE, F_SH_MAN, F_SIGN_ON, F_SIGN_PRESS, F_SIGN_OFF, F_SIGN_DONE, F_LOC_END, F_RECIPE_END, F_MODEL_END, F_ANIM_END, F_DOF_END, F_VIBFILE, F_VIBYAML, F_VIBSTOP, F_VIBVOL, F_VIBREAD, F_HOLD, F_HOLD_END, F_FORE, F_FORE_OFF, NF };
+static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796d90, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730, 0x796ef8, 0x796d68, 0x7782ac, 0x777a40, 0x76cd38, 0x76cd48, 0x76cc3c, 0x772f78, 0xf41cb8, 0xfaa608, 0x74cc64, 0x74cbb4, 0x778370, 0x7783c0, 0x778510, 0x777aa0, 0x769708, 0x76971c, 0x769788, 0x7699d0, 0x769a60, 0x76aae8, 0x76ab10, 0x76d998, 0x73b648, 0xfa8344, 0x7eb1a4, 0x10f9944, 0x776630, 0x76a05c, 0x769f94, 0x769fec, 0x76a034, 0x7696b4 /* Info.BossPanel.disappear */, 0x7782c4 /* Gobj.Anim.clear() */, 0x77a1dc /* Gobj.ModelRecipe.useNodeLocalMatrix */, 0x739250 /* G3d.Model.UpdateWorldMtx */, 0x769af0 /* InfoGameStatus.disappearFast */, 0x769b80 /* appearFast */, 0x869494, 0xafebd4 /* a shadow's client: its base part, its model (under.c) */, 0x531a90, 0x532430 /* the game's new and delete */, 0xafb4a4 /* a manager of shadows */, 0x7697fc, 0x769868, 0x76980c, 0x7698d4 /* Info.HeroPanel.helpShake*: tempt.c */, 0x779718, 0x779f34, 0x779b1c, 0x7772b0 /* the deletes of the first, second, fifth and sixth: made.c */, 0x6ebe24 /* and of the depth blur: depth.c */, 0x8a58e0, 0x8a5644, 0x8a430c, 0x715b70, 0x110a7b0 /* the shaking of the controllers (vib.c) */, 0x765c5c, 0x765d44 /* OStop.Manager.requestStopNormal, releaseStopNormal */, 0x76f754, 0x76f764 /* Hero.Model.setRenderFore, unsetRenderFore: tempt.c, rec_game */};
 static ImportFn fn[NF]; static u64 argb[16]; static struct { u64 pad[17]; u64 *args; } fakef; static void *fakep = &fakef;
 static void through(Ctx *c, void *u) { fn[(int)(u64)u](c); }
+static void made(int k, u64 p);      /* made.c */
 static u64 call(Ctx *c, int k, int n, const u64 *a) {
-    u64 keep[31]; if (!fn[k]) return 0; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; for (int i = 0; i < n; i++) argb[2 + i] = a[i]; fakef.args = argb + 2; if (k != F_GETFILE && k != F_GETTEX && k != F_MAKE) argb[1] = 0;
-    c->x[0] = (u64)&fakep; fn[k](c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return argb[1];
+    u64 keep[31]; if (!fn[k]) return 0; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; for (int i = 0; i < n; i++) argb[2 + i] = a[i]; fakef.args = argb + 2; if (k != F_GETFILE && k != F_GETTEX && k != F_MAKE && k != F_HOLD) argb[1] = 0;
+    c->x[0] = (u64)&fakep; fn[k](c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; made(k, argb[1]); return argb[1];
 }
 #define P(x) ((u64)(x))
 static void plain(Ctx *c, int k, u64 a, u64 b, u64 d) { u64 keep[31]; if (!fn[k]) return; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; c->x[0] = a; c->x[1] = b; c->x[2] = d; fn[k](c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; }      /* an inner function of the game: arguments in the registers */
@@ -78,9 +79,9 @@ static u64 peek(u64 a); static void bar_(Ctx *c, u64 h, int up) { if (!c) return
 }
 static struct Down { int on, over, left, charge, fresh; } down[4];
 /* ---- pictures */
-typedef struct { int id; u64 loc, model, anim, motion; char shown[96]; int bad; char pre[32]; int eye, tinted, nplay, started;  int bind; /* 1 + the bone his animations begin at, 0: all */ int sa, eye2; } Pic; static Pic pic[96];
+typedef struct { int id; u64 loc, model, anim, motion; char shown[96]; int bad; char pre[32]; int eye, tinted, nplay, started;  int bind; /* 1 + the bone his animations begin at, 0: all */ int sa, eye2, edit; } Pic; static Pic pic[96];
 #define NPAR 48
-typedef struct { u64 loc, model, anim; char name[32]; int busy, ncol, naura; u64 col[16][3], aura[16][3]; int npar; struct { const char *name, *mat; u64 ref[3]; f32 def, now; int vec; f32 d[4]; } par[NPAR]; const char *off[NMESH]; } Spare;
+typedef struct { u64 loc, model, anim; char name[32]; int busy, mem, ncol, naura; u64 col[16][3], aura[16][3]; int npar; struct { const char *name, *mat; u64 ref[3]; f32 def, now; int vec; f32 d[4]; } par[NPAR]; const char *off[NMESH]; } Spare;
 #ifdef SA_BOSS
 #define NSPARE 512
 #else
@@ -248,8 +249,10 @@ static void draw(Ctx *c, Pic *p, Obj *o) {
 #endif
 }
 #include "glow.c"
+#include "made.c"
 static void pictures(Ctx *c) {
-    for (int i = 0; i < 96; i++) { Obj *o = &pool_o[i]; Pic *p = &pic[i]; glow_step(c, i, o, o->visible ? o->scale * o->scale_base * o->scale_model * o->scale_state : .0001f); if (p->id && (!o->live || p->id != o->id)) drop(p); if (!o->live) continue; if (!p->id) { p->id = o->id; p->bad = !make(c, p, o); } if (!p->bad) draw(c, p, o); }
+    for (int i = 0; i < 96; i++) { Obj *o = &pool_o[i]; Pic *p = &pic[i]; if (p->id && p->sa && !p->bad && o->edited && !p->edit) drop(p);      /* now it needs the table for turned bones */
+        glow_step(c, i, o, o->visible ? o->scale * o->scale_base * o->scale_model * o->scale_state : .0001f); if (p->id && (!o->live || p->id != o->id)) drop(p); if (!o->live) continue; if (!p->id) { p->id = o->id; p->bad = !make(c, p, o); } if (!p->bad) draw(c, p, o); }
 }
 
 __declspec(dllimport) int ReadProcessMemory(void *, const void *, void *, u64, u64 *);
@@ -323,7 +326,7 @@ static int put_carrier(Ctx *c, Carrier *k, V3 p, int ability) {
 }
 /* his attacks with a reach of their own (growing puffs, leftover fire, his landing): where one of his boxes meets Kirby, a hidden carrier is put
    on Kirby, so that the game itself hurts him, with its flinch and its moment of safety */
-static Carrier striker_[4]; static Obj *struck_by_[4]; static int struck_at_[4];
+static Carrier striker_[4]; static Obj *struck_by_[4]; static int struck_at_[4]; static Branch struck_q[4];
 #define striker striker_[who]
 #define struck_by struck_by_[who]
 #define struck_at struck_at_[who]
@@ -331,12 +334,18 @@ static Carrier striker_[4]; static Obj *struck_by_[4]; static int struck_at_[4];
 static int beam(Ctx *c, Obj *by, Branch *t, f32 mx, f32 my, int safe);
 #endif
 static int tempt_hit(Ctx *c, int i, Obj *by, Branch *t, int safe); static Obj *tempt_blow(int to, f32 x, f32 y, Branch **q, f32 *mx, f32 *my); static int tempt_on(int i); static int tempt_state(int i, int take);      /* tempt.c */
+#ifdef TEST_NEAR
+static int near_who = -1; static void near_real(Obj **o, Branch **t); static void near_step(Ctx *c);      /* near.c */
+#endif
 static void strikes(Ctx *c) {
     Branch *hit_by = 0; f32 mx = 0, my = 0;
     static int idle_[4], wait_[4]; int wait = wait_[who]; if (frames_ < 5) { striker = (Carrier){0}; idle_[who] = wait_[who] = 0; return; } u64 h = hero_(); Obj *k = ME, *by = 0; if (!h || own_(who)) return; if (down[who].on || k->state[0]) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; } f32 x = k->pos.x; int safe = (int)(peek(peek(h + 560) + 24) & 255), size = hero_body(who); if (hxg[who].on && safe_now(&ghosts[who]) >= 1) safe = 1;      /* a state that is done to him protects him as its own script says */
     for (int i = 0; i < 96 && !by; i++) { Obj *o = &pool_o[i]; if (!o->live || o->dying || car[i].pull) continue;      /* what he is swallowing does not hurt him */
         for (int b = 0; b < 9 && !by; b++) { Branch *t = b < 8 ? &o->atk[b] : &o->root; if (t->is_hit || !t->active || t->power <= 0 || t->power >= 999 || (b == 8 && o->sflag[0].on && !o->body_attacks)) continue;
             for (int q = 0; q < t->n && q < 8; q++) if (body_meets(o, t, q, x, k->pos.y, size)) { by = o; hit_by = t; mx = BOX_X(o, t, q); my = BOX_Y(o, t, q); break; } } }
+#ifdef TEST_NEAR
+    if (who == 0) near_step(c); if (frames_ >= 300) { by = 0; if (near_who == who && whispy) { by = whispy; hit_by = &whispy->root; mx = x; my = k->pos.y; near_real(&by, &hit_by); } }
+#endif
     if (!by) by = tempt_blow(who, x, k->pos.y, &hit_by, &mx, &my); if (by && !k->captor && tempt_hit(c, who, by, hit_by, safe)) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; }
 #ifdef REACTIONS      /* series of hits and what they do to the player: a stage of its own, together with thrown, frozen, paralysed and pressed flat */
     if (beam(c, by, hit_by, mx, my, safe)) { if (striker.made) { lose(c, &striker); striker = (Carrier){0}; } return; }
@@ -344,6 +353,7 @@ static void strikes(Ctx *c) {
     if (striker.made && !alive(&striker)) striker = (Carrier){0};
     if (by && !safe && !k->captor) {
         idle_[who] = 0; if (!striker.made && frames_ >= wait) { striker.id = 1; put_carrier(c, &striker, (V3){x - OX, k->pos.y - OY, 0}, 0); { u64 q = striker.made ? peek(striker.e + 544) : 0; if (q && peek(q + 40) == striker.e) { if (AT(q, 48, u8) & 1) plain(c, F_INHALE, q, 0, 0); } } wait_[who] = frames_ + 15; static int n; if (n++ < 40) api->log("star: %d %s reaches Kirby at %d %d\n", frames_, by->type + 27, m_(x), m_(k->pos.y)); sa_attacked(by); struck_by = by; struck_at = frames_; }
+        struck_q[who] = *hit_by;
         if (striker.made) { f32 *l = &AT(AT(striker.e, 200, u64), 32, f32); l[0] = x - OX; l[1] = k->pos.y - OY; AT(AT(AT(striker.e, 224, u64), 16, u64), 261, u8) = 0; }
     } else if (striker.made && (safe || idle_[who]++ > 2)) { lose(c, &striker); striker = (Carrier){0}; }
 }
@@ -698,6 +708,7 @@ static int last_hp; static f32 unit = 1;
 static void pass_on(Ctx *c, void *u) { (*(ImportFn *)u)(c); }
 #include "friend.c"
 #include "tempt.c"
+#include "vib.c"
 #include "gear.c"
 #include "under.c"
 #include "gift.c"
@@ -834,38 +845,7 @@ static void wind(Ctx *c) {
     if (!own_(who)) l[0] += W.hero_push[who].x, l[1] += W.hero_push[who].y;      /* sa_host.c: hero_push */
     for (int i = 0; i < 8; i++) if (winds[i].used && x >= winds[i].box.lo.x && x <= winds[i].box.hi.x && y >= winds[i].box.lo.y && y <= winds[i].box.hi.y) { if (own_(who)) o->pos.x += winds[i].v.x; else l[0] += winds[i].v.x; static int n; if (n++ % 60 == 0 && n < 400) api->log("star: wind %d on Kirby at %d\n", m_(winds[i].v.x), m_(x)); }
 }
-/* sucked in, chewed, spat out, bouncing and dazed: the original's own hero states (Captured.StateWhispywoodsVacuum, Damage.StateReleasedWhispywoods, ...Bound, Common.StateFaint, StateWakeUp) run in ghosts[],
-   and Kirby takes over their place, pose, turning, pause, sight and what they cost him. The game has him back when the last one is over */
-static void turned(u64 h, f32 rad) { u64 q = peek(peek(h + 304) + 24) + 5784; f32 v = rad * 57.29578f; if (!AT(AT(q, 0, u64), 0, u8)) v = -v; AT(q, 44, f32) = v; AT(q, 48, f32) = rad * 57.29578f; }
-/* which way he faces, and his turning about the two other axes (Chara.ModelRotCtrl: facing at 0, then for each axis now, target, rate and rest from 12, 28, 44) */
-static void facing(u64 h, Obj *g) { u64 q = peek(peek(h + 304) + 24) + 5784; AT(AT(q, 0, u64), 0, u8) = g->right != 0; AT(q, 12, f32) = g->rh.cur * 57.29578f; AT(q, 16, f32) = g->rh.target * 57.29578f; AT(q, 28, f32) = AT(q, 32, f32) = g->rv.cur * 57.29578f; }
-static int hero_safe(int i) { if (own_(i)) return safe_now(&heroes[i]) >= 1; u64 h = player_(i), iv = h ? peek(h + 560) : 0; return iv && peek(iv + 24) & 255; }      /* dx 76cea0 isInvincible */
-static void mouth(Ctx *c) {
-    u64 h = hero_(); Obj *o = ME, *g = &ghosts[who]; HX *x = &hxg[who]; static char was[4][128]; if (!h || own_(who)) return;
-#ifdef TEST_SUCK      /* test: he starts to breathe in at that frame */
-    if (frames_ == TEST_SUCK && who == 0 && whispy) { Reg r = {.p = whispy}; vm_call(vm_fn("Scn.Step.Chara.Whispywoods.Whispywoods.StateVacuum", "ChangeState(Scn.Step.Chara.Obj)"), 1, &r); }
-#endif
-#ifdef TEST_LOW      /* test: almost no health left when he is sucked in */
-    if (o->captor && !x->on) AT(AT(h, 592, u64), 0, int) = o->hp = TEST_LOW;
-#endif
-    f32 *l = &AT(AT(h, 264, u64), 32, f32); u64 an = peek(peek(h + 304) + 24);
-    int back = o->has_next && has(o->next, "Common.StateSlidingHit"); if (back && (fallen_(h) || down[who].on || x->on)) o->has_next = back = 0;
-    Fn *thrown = sa_thrown[who], *pain = ache_due(h, an); sa_thrown[who] = 0; if (pain && !thrown && !x->on) thrown = pain; else pain = 0; if (thrown && (fallen_(h) || down[who].on)) thrown = 0; if (thrown && x->on) { Reg r = {.p = g}; o->captor = 0; vm_call(thrown, 1, &r); thrown = 0; }
-    int turned_ = tempt_state(who, 0); if ((o->captor || back || thrown || turned_) && !x->on) { hero_on(4 + who, "Scn.Step.Hero.Kirby", 0); g->pos = (V3){l[0] + OX, l[1] + OY, 0}; g->right = o->right; if (an) g->rh.cur = AT(an, 5796, f32) / 57.29578f; g->hp = g->hp_max = 1000; g->signal = o->cap_sig ? o->cap_sig : 0xffffffffu; was[who][0] = 0; if (back) { o->has_next = 0; g->safe[12] = o->safe[12]; o->safe[12] = 0; g->hitstop = o->hitstop; o->hitstop = 0; Reg r = {.p = g}; vm_call(vm_fn("Scn.Step.Hero.Common.StateSlidingHit", "ChangeState(Scn.Step.Hero.Obj)"), 1, &r); } else if (thrown) { Reg r[3] = {{.p = g}, {.p = &ache_cost[who]}, {.i = 30}}; vm_call(thrown, pain ? 3 : 1, r); } else if (turned_) tempt_start(g, tempt_state(who, 1)); safe_(c, h, 1); call(c, F_FALL, 1, (u64[]){h}); api->log(pain ? "star: %d player %d has a stomach ache, at %d %d\n" : thrown ? "star: %d player %d is thrown out of the hall, from %d %d\n" : back ? "star: %d player %d is thrown back by the swords, from %d %d\n" : turned_ ? "star: %d player %d turns round and round, at %d %d\n" : "star: %d player %d is sucked in, from %d %d\n", frames_, who + 1, m_(g->pos.x), m_(g->pos.y)); }
-    if (!x->on) return; held = 1;
-    g->captor = o->captor; g->cap_off = o->cap_off; g->cap_set = o->cap_set; g->cap_res = o->cap_res; g->cap_kind = o->cap_kind; g->cap_next = o->cap_next; g->cap_nset = o->cap_nset; g->cap_nd = o->cap_nd; g->cap_ndon = o->cap_ndon; g->cap_mon = o->cap_mon; m_cpy(g->cap_mx, o->cap_mx, 48); if (W.stop <= 0) { buttons(x, friend_buttons(who)); hx_step(x); if (o->captor) o->resist = g->resist; }
-    if (!s_eq(was[who], g->state)) { cp(was[who], g->state, 128); api->log("star: %d player %d: %s at %d %d\n", frames_, who + 1, g->state + 14, m_(g->pos.x), m_(g->pos.y)); }
-    if (g->hp < 1000) { int d = 1000 - g->hp, *hp = &AT(AT(h, 592, u64), 0, int), n = share_of(spared(o, *hp, d), o->hp_max); g->hp = 1000; if (ghost_drop[who] && *hp > n) { call(c, F_HURT, 3, (u64[]){h, (u64)n, 1}); o->hp = *hp; api->log("star: %d player %d loses %d and his ability, %d left\n", frames_, who + 1, n, *hp); } else take(c, d); ghost_drop[who] = 0; }
-    call(c, F_MAPCOLL, 2, (u64[]){peek(h + 368), 0});      /* Hero.MapColl.setIsValid(false), as those states have it: else the ground holds him. Where he bounces and lands is told by theirs */
-    controls(h, 0); l[0] = g->pos.x + g->shk.x - OX; l[1] = g->pos.y + g->shk.y - OY; l[2] = g->pos.z; u64 v = peek(h + 280); if (v) { AT(v, 8, u64) = 0; AT(v, 16, f32) = 0; }
-    int kind = has(g->anim_name, "BackJump") ? 23 /* SlidingHit */ : has(g->anim_name, "WakeUp") ? 118 : has(g->anim_name, "Faint") ? 116 : 37; pose(c, h, kind); if (an) { call(c, F_SETFRAME, 2, (u64[]){an + 4824, fl(g->frame)}); facing(h, g); turned(h, g->rd.cur); }
-    call(c, F_KSHOW, 2, (u64[]){h, (u64)(g->visible != 0)}); { u64 q = peek(h + 496); if (q && g->hitstop > 0) AT(q, 0, int) = g->hitstop, AT(q, 4, int) = 0; }
-#ifdef SUCK_LOG      /* test: where his picture is and what it does */
-    if (frames_ % 4 == 0) { u64 q = peek(peek(h + 304) + 24) + 5784; f32 *mt = 0; api->log("suck: %d %s %s frame %d of %d kind %d, at %d %d %d, shake %d %d, seen %d, turn %d %d %d, place now %d %d %d\n", frames_, g->state + 20, g->anim_name, m_(g->frame), (int)g->anim_len, (int)call(c, F_ANIMNOW, 1, (u64[]){an + 4824}), m_(g->pos.x), m_(g->pos.y), m_(g->pos.z), m_(g->shk.x), m_(g->shk.y), g->visible, m_(g->rd.cur), m_(g->rh.cur), m_(g->rv.cur), m_(l[0]), m_(l[1]), m_(l[2])); (void)q; (void)mt; }
-#endif
-    int mine = o->captor || has(g->state, "HeroStateBlowUp") || (g->has_next && has(g->next, "HeroStateBlowUp")) || (g->has_next && has(g->next, "StateSlidingHit")) || has(g->state, "Common.StateSlidingHit") || has(g->state, "Captured.") || has(g->state, "StateReleased") || has(g->state, "Common.StateFaint") || has(g->state, "StateWakeUp") || has(g->state, "StateStomachache") || (g->has_next && has(g->next, "StateStomachache")) || has(g->state, "StateTemptedStart") || (g->has_next && has(g->next, "StateTemptedStart")); if (mine && (AT(AT(h, 592, u64), 0, int) > 0 || cannot_die(who)) && !down[who].on) return;      /* see Hero.Dead.suspend in rest.c */
-    call(c, F_MAPCOLL, 2, (u64[]){peek(h + 368), 1}); x->on = 0; held = 0; spat_at[who] = frames_; l[2] = 0; if (an) { u64 q = an + 5784; AT(q, 28, f32) = AT(q, 32, f32) = 0; turned(h, 0); } call(c, F_KSHOW, 2, (u64[]){h, 1}); controls(h, 1); safe_(c, h, 0); int rest = g->safe[1] > g->safe[12] ? g->safe[1] : g->safe[12]; /* after a scene, after a blow */ if (rest > 0) call(c, F_SHIELD, 2, (u64[]){peek(h + 560), (u64)rest}); api->log("star: %d player %d is himself again (%s), unhurtable for %d\n", frames_, who + 1, g->state + 14, rest);
-}
+#include "captured.c"      /* sucked in, chewed, spat out */
 /* his health. The game takes every hit off its own counter {now, max, least, ...}, and Star Allies' script decides what follows; what the counter and the bar show is his script's health.
    The counter never stops a hit short (its least value is far below nothing), and right after each hit, when the game tells the bar (0xf9873c), the hit is read off and the counter put right again */
 static ImportFn orig_gauge; static int struck_; static u64 the_gauge; static f32 gauge_was;
@@ -891,16 +871,16 @@ static void panel(Ctx *c) {
 #ifdef SA_BOSS
 #include "body_blow.c"
 #endif
-#if defined(PTEST) && defined(SA_BOSS)      /* test builds only: the hub's blows are taken off the count and touch nobody, so they go to one who could be struck in this step, or are lost: never to one who hides or has fallen */
-static Obj *could_be(void) { if (own_first && body_made > 0 && own_first->hp > 0) return own_first; for (int i = 0; i < 96; i++) if (own_b[i].cl && own_b[i].shapes > 0 && own_b[i].id == pool_o[i].id && pool_o[i].live && pool_o[i].hp > 0) return &pool_o[i]; return 0; }
+#ifdef SA_BOSS      /* whoever has no shape to be struck in this step is not struck (Star Allies asks the shapes only): one who hides, or Pon when he has fallen and Con fights on (StateDead: BodyColl.clearNode). What is taken off the count of Deluxe's boss without touching anybody, as by the test hub, goes to one who could be struck, or is lost. The shapes alone say it, not the health: the last body of Void Termina stands at 0 of 0 and is struck all the same */
+static Obj *could_be(void) { if (own_first && body_made > 0) return own_first; for (int i = 0; i < 96; i++) if (own_b[i].cl && own_b[i].shapes > 0 && own_b[i].id == pool_o[i].id && pool_o[i].live) return &pool_o[i]; return 0; }
 static int lost_blows;
 #endif
 static void health(Ctx *c) {
     u32 *h = AT(the_boss, 1032, u32 *); if (!h || !whispy) return; read_off(); int cut = struck_; struck_ = 0;
     /* the boss of Deluxe that stands behind the fight is kept in his waiting state, and there Deluxe lets no blow hurt him (its Invincible.setPerm, ab632c; it ends only with that state, aaa9b0). Who can be hurt, and when, is for the scripts of Star Allies to say: sa_hit asks them */
     { u64 safe = AT(the_boss, 984, u64); if (safe && HP_ > 0) AT(safe, 20, u8) = AT(safe, 28, u8) = 0; }
-#if defined(PTEST) && defined(SA_BOSS)
-    if (cut > 0 && !could_be()) { cut = 0; if (lost_blows++ < 40) api->log("star: %d a test blow is lost, nobody can be struck now\n", frames_); }
+#ifdef SA_BOSS
+    if (cut > 0 && !could_be()) { cut = 0; if (lost_blows++ < 40) api->log("star: %d a blow is lost, nobody can be struck now\n", frames_); }
 #endif
     if (cut > 0 && tempt_on(hitter())) { api->log("star: %d a turned player's blow does him nothing\n", frames_); cut = 0; }      /* Hero.TemptedSetup: team 2 only */
     if (cut > 0 && HP_ > 0) { int d = (int)(cut * unit + .5f); api->log("star: hit for %d, %d left\n", d, HP_ - d); who = sa_hitter = hitter(); sa_break = 0; { int kind = (int)(peek(peek(hero_() + 544) + 48) & 0xffffffff); sa_element = kind == 5 || kind == 29 ? 4 : 1; }
@@ -909,11 +889,7 @@ static void health(Ctx *c) {
 #endif
     sa_pause = pause_of(d); api->log("star: %d pause %d, Kirby %d\n", frames_, sa_pause, (int)(peek(peek(hero_() + 496)) & 0xffff)); V3 from = {ME->pos.x, ME->pos.y + .5f, 0}; 
 #ifdef SA_BOSS
-#ifdef PTEST
     Obj *body = could_be();
-#else
-    Obj *body = own_first;
-#endif
     V3 at = body ? body_at(body, from) : from;
 #ifdef OWNTEST      /* test builds only: is the number the game takes off the one in the note of the blow */
     { int p = 0; u64 cl = peek(the_boss + 1080); int on = own_told(c, cl, &p); api->log("ownt: %d Deluxe took %d off, its note says %d %d\n", frames_, cut, on, p); own_who(cl); }
@@ -1005,7 +981,7 @@ static void each_frame(Ctx *c, void *u) {
 #endif
     if (!running) return; idle = 0; for (int i = 0; i < 4; i++) known[i] = player_(i); { extern int sa_ability[4], sa_out[4]; for (int i = 0; i < 4; i++) { u64 b = known[i] ? peek(known[i] + 544) : 0; sa_ability[i] = b ? (int)peek(b + 48) : 0; sa_out[i] = down[i].over; } } frames_++; boss_home = home_ = AT(the_boss, 0, u64); { u64 h = hero_(); his_ability = h ? peek(h + 544) : 0; }
     /* Deluxe's Helper Magolor throws Kirby ability stars when he is hurt: not part of this fight. The game's own switch for it (Boss.Manager.setIsActiveOtasukeMahoroa) */
-    { u64 bm = peek(boss_home + 408); if (bm && (int)peek(bm + 424) == 1 && AT(bm, 1893, u8) == 1) { AT(bm, 1893, u8) = 0; api->log("star: %d Helper Magolor stays out of this fight\n", frames_); } } if (W.stop > 0) { W.stop = stop_end - drawn_; if (W.stop < 0) W.stop = 0; } heroes_in(); each(pain, c); planned();
+    { u64 bm = peek(boss_home + 408); if (bm && (int)peek(bm + 424) == 1 && AT(bm, 1893, u8) == 1) { AT(bm, 1893, u8) = 0; api->log("star: %d Helper Magolor stays out of this fight\n", frames_); } } if (rec_who) stop_end = drawn_ + REC_MOST; if (W.stop > 0) { W.stop = stop_end - drawn_; if (W.stop < 0) W.stop = 0; } heroes_in(); each(pain, c); planned();
 #ifdef TEST_STAR
     if (frames_ >= 200 && frames_ % 100 == 0) { f32 *l = &AT(AT(hero_(), 264, u64), 32, f32); l[0] = 108.5f - OX; }
     if (frames_ >= 200 && frames_ % 50 == 0) { V3 at = {heroes[0].pos.x + 2.5f, W.ground + 1, 0}; Obj *o = sa_create(53, 1, 1, 0, 0, at, at); static int n; if (n++ < 5) api->log("test: star made %d\n", o != 0); }
@@ -1015,7 +991,7 @@ static void each_frame(Ctx *c, void *u) {
 #ifdef REAL_LAND
     land_step(c);
 #endif
-    tempt_step(); tempt_sign(c); friend_strikes(); counter(c); friend_mouth(); friend_out(c); gift_step(c); screen_start(c); over(c); hear(c); panel(c); staging(c); numbers_(0); panels_step(c); scene(c); light_step(); space_step(); sky_step(); start_log("before"); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } { walls(1); f32 half = W.cam_height * 8 / 9; W.left = W.cam_target.x - half; W.right = W.cam_target.x + half; } each(wind, c); each(edges, c); extras_step(c); each(mouth, c); carriers(c); each(strikes, c); each(throw_, c); each(ride_, c); each(fallen, c); hold_back();
+    tempt_step(); tempt_sign(c); tempt_colour(); friend_strikes(); counter(c); friend_mouth(); friend_out(c); gift_step(c); vib_run(c); screen_start(c); over(c); hear(c); panel(c); staging(c); numbers_(0); panels_step(c); scene(c); light_step(); space_step(); sky_step(); start_log("before"); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } { walls(1); f32 half = W.cam_height * 8 / 9; W.left = W.cam_target.x - half; W.right = W.cam_target.x + half; } each(wind, c); each(edges, c); extras_step(c); each(mouth, c); rec_game(c); carriers(c); each(strikes, c); each(throw_, c); each(ride_, c); each(fallen, c); hold_back();
 #ifdef SA_BOSS
     bodies(c);
 #endif
@@ -1026,16 +1002,23 @@ static void each_frame(Ctx *c, void *u) {
     friend_draw(c); gear_draw(c); gift_draw(c); half_pics(c); wipe_step(); wipe_pose(c); under_make(c); fx_step(c); ui_step(c); ui_faces(c);
     static char last[128]; if (!s_eq(last, whispy->state)) { cp(last, whispy->state, 128); api->log("star: %d %s at %d %d, camera %d %d high %d\n", frames_, last + 27, m_(whispy->pos.x), m_(whispy->pos.y), m_(W.cam_target.x), m_(W.cam_target.y), m_(W.cam_height)); }
 }
+/* every place where we keep a picture's model: after made_end() they are gone */
+static void pics_gone(void) { nspare = 0;
+#ifdef SA_BOSS
+    gpics_reset();
+#endif
+    hp_reset(); wipe_free(); glow_reset(); friend_reset(); gear_reset(); gift_reset(); for (int i = 0; i < 96; i++) { pic[i].id = 0; pic[i].model = pic[i].loc = pic[i].anim = 0; pic[i].bad = 0; } }
 static void wait_begin(Ctx *c, void *u) {
+    made_begin(c);
 #ifdef REAL_LAND
     land_gone();
 #endif
     walls(0); panels_out = 0; for (int i = 0; i < 4; i++) number_out[i] = 0; struck_ = 0; the_gauge = 0; gauge_was = 1; panel_up = panel_want = panel_gone = bar_cure = 0; for (int i = 0; i < 4; i++) spat_at[i] = -99, held_[i] = 0, hxg[i].on = 0; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); home_ = AT(the_boss, 0, u64); boss_gone = room_gone = room_over = 0; running = 0; frames_ = 0; idle = 0; nwarm = 0; staged = 0; for (int i = 0; i < 4; i++) known[i] = 0;
-    sa_reset(); whispy = 0; beaten = 0; screen_reset(); want_music = -1; want_pitch = 1; mus_cut = 1; sound_stop(-1, 0); nspare = 0;
+    sa_reset(); whispy = 0; beaten = 0; screen_reset(); want_music = -1; want_pitch = 1; mus_cut = 1; sound_stop(-1, 0);
 #ifdef SA_BOSS
-    gpics_reset(); body_made = -1;
+    body_made = -1;
 #endif
-    cull_off = 0; under_free(c); under_reset(); swing_reset(); hp_reset(); wipe_free(); env_reset(); glow_reset(); friend_reset(); gear_reset(); gift_reset(); demo_reset(); for (int i = 0; i < 4; i++) run_at[i] = 0; for (int i = 0; i < 96; i++) { pic[i].id = 0; pic[i].model = pic[i].loc = 0; pic[i].bad = 0; car[i] = (Carrier){0}; }
+    cull_off = 0; under_free(c); under_reset(); swing_reset(); env_reset(); pics_gone(); demo_reset(); for (int i = 0; i < 4; i++) run_at[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0};
     u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static ImportFn orig_model; static void t_model(Ctx *c, void *u) { orig_model(c); }
 u64 model_of(Ctx *c, u64 cm) { u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; argb[1] = 0; argb[2] = cm; fakef.args = argb + 2; c->x[0] = (u64)&fakep; orig_model(c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return argb[1]; }
@@ -1079,7 +1062,7 @@ static ImportFn orig_players; static void players_first(Ctx *c, void *u) { (void
     for (int i = 0; i < 4; i++) if (part[i]) AT(part[i], 16, u8) = 1;
     settled_ = begun_; }
 static ImportFn orig_boss_end, orig_room_end;
-static void boss_end(Ctx *c, void *u) { (void)u; if (the_boss && c->x[0] == the_boss) { boss_gone = 1; api->log("star: %d Deluxe takes the boss away, his room is %s\n", frames_, room_gone ? "going too" : "still there"); } orig_boss_end(c); }
+static void boss_end(Ctx *c, void *u) { (void)u; if (the_boss && c->x[0] == the_boss) { boss_gone = 1; if (room_gone) { made_end(c); pics_gone(); } api->log("star: %d Deluxe takes the boss away, his room is %s\n", frames_, room_gone ? "going too" : "still there"); } orig_boss_end(c); }
 static void room_end(Ctx *c, void *u) {
     (void)u; u64 r = c->x[0]; if (!the_boss || !home_ || r != home_) { orig_room_end(c); return; }
     if (opened) { u64 a = peek(r + 280); for (int k = 0; k < 2; k++) if (room_[k] && (!a || peek(a + 16 + 8 * k) != room_[k])) { room_[k] = 0; api->log("star: room list %d is not there any more\n", k); } walls(0); }      /* put back while it is still the room's: the next fight's start would write into memory that is somebody else's */
@@ -1089,7 +1072,7 @@ static void room_end(Ctx *c, void *u) {
 #ifdef CULL_LOG
     low_tell();
 #endif
-    numbers_(1); under_free(c); room_gone = 1; begun_ = settled_ = 0; orig_room_end(c);
+    numbers_(1); under_free(c); if (boss_gone) { made_end(c); pics_gone(); } room_gone = 1; begun_ = settled_ = 0; orig_room_end(c);
     running = 0; room_over = 1; the_boss = home_ = boss_home = the_gauge = dx_model = room_music = his_ability = 0; for (int i = 0; i < 4; i++) known[i] = 0, run_at[i] = 0, striker_[i] = (Carrier){0}; for (int i = 0; i < 96; i++) car[i] = (Carrier){0};
 #ifdef REAL_LAND
     for (int i = 0; i < 16; i++) ld_[i].g = 0; ld_man = 0;
@@ -1128,7 +1111,9 @@ __declspec(dllexport) void mod_hooks(const KirbyModApi *a) {
     if (!a->hook(G + 0xedddf8, astray, 0, &orig_lost)) a->log("star: the way back of a lost player was not found\n");
     if (!a->hook(G + 0xe721e0, dead_check, 0, &orig_dead)) a->log("star: how a player falls was not found\n"); fx_hooks();
 #ifdef SA_BOSS
-    body_hooks(); own_hooks();
+    body_hooks(); own_hooks(); guard_hook(); guard_check(); vib_hooks();
+#else
+    guard_hook(); told_hook(); vib_hooks();      /* whom a blow is for (near.c) and what a guard lets through (guard2.c) */
 #endif
     if (!a->hook(G + 0x10255ac, beat_, 0, &orig_beat)) a->log("star: the game's step was not found\n"); place_hook(); sky_hooks(); sky_logs(); mirror_hooks(); depth_hooks(); half_hooks(); wipe_hooks(); env_hooks(); under_hooks(); if (!a->hook(G + 0x878a14, cull_, 0, &orig_cull)) a->log("star: the step that leaves models out was not found\n"); if (!bg_place_hook()) a->log("star: the background's place not found\n"); ui_hooks(); if (!a->hook(G + 0x8c238c, wet_, 0, &orig_wet)) a->log("star: the question for water was not found\n"); if (!a->hook(G + 0xf9873c, gauge, 0, &orig_gauge)) a->log("star: his health bar was not found\n"); if (!a->hook(G + 0xf97ffc, name_, 0, &orig_name)) a->log("star: his name was not found\n");
 #ifdef PAD2
