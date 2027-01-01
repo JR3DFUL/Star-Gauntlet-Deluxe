@@ -7,6 +7,15 @@ from port_whispy import Img, relocations
 U,P=struct.unpack_from,struct.pack_into
 def heads(d):
     f=fres.F(d); n=f.dic(f.q(0x50)) if d[8:12]==bytes.fromhex('01010800') else f.dic(f.q(0x70)); return f,n
+def turning(d):
+    """does one of its material animations exchange pictures (a number of the shader called _TP_...)"""
+    f,n=heads(d); q=f.q
+    for i in range(len(n)):
+        b=q(0x48)+120*i+8
+        for m in range(U('<H',d,b+0x5c)[0]):
+            a=q(b+0x28)+0x40*m
+            if any(f.str(q(q(a+8)+0x18*k)).startswith('_TP_') for k in range(U('<H',d,a+0x32)[0])): return True
+    return False
 def pointers(d):
     r=U('<I',d,0x18)[0]; assert d[r:r+4]==b'_RLT'; n=U('<I',d,r+8)[0]; e=r+16+24*n; out=[]
     for i in range(sum(U('<I',d,r+16+24*k+20)[0] for k in range(n))):
@@ -15,7 +24,10 @@ def pointers(d):
             for b in range(s): out.append(p+8*(a*(s+g)+b))
     return out
 def add(base,sources,mats={}):
-    r=U('<I',base,0x18)[0]; w=Img(base[:r]); w.ptrs=pointers(base); o=w.o; w.room(0,8); names=[s[0] for s in sources]; assert len(set(names))==len(names)
+    r=U('<I',base,0x18)[0]; w=Img(base[:r]); w.ptrs=pointers(base); return w,into(w,sources,mats)
+def into(w,sources,mats={}):
+    """into a file that is still being written"""
+    o=w.o; w.room(0,8); names=[s[0] for s in sources]; assert len(set(names))==len(names)
     t0=w.room(0x70*len(names)); lost=0
     for i,(nm,sd,old) in enumerate(sources):
         f,have=heads(sd); q=f.q; s=q(0x48)+120*have.index(old); t=t0+0x70*i; assert sd[s:s+4]==b'FMAA'
@@ -41,6 +53,6 @@ def add(base,sources,mats={}):
         assert (pats,curs)==(npat,ncur),(nm,pats,curs,npat,ncur)
         if ntex:
             v=q(b+0x38); w.ptr(t+0x30,w.room(8*ntex)); w.ptr(t+0x38,w.names([f.str(q(v+8*k)) for k in range(ntex)])); w.ptr(t+0x50,w.put(b'\xff'*8*ntex))
-    w.ptr(0x68,t0); w.ptr(0x70,w.table(names)); return w,len(names)
+    w.ptr(0x68,t0); w.ptr(0x70,w.table(names)); return len(names)
 def finish(w,n,at):
     o=w.o; P('<H',o,at,n); w.room(0,8); e=len(o); o+=relocations(w.ptrs,[(0,e)]+[(e,0)]*4,e); P('<II',o,0x18,e,len(o)); return bytes(o)

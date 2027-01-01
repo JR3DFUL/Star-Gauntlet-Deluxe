@@ -567,6 +567,6 @@ CE("release()") { fx_ask(2, FX(0), 0, NOP3, 0); } CE("releaseAndVanish()") { fx_
 CE("changePtclEmissionParticleScale(const ref Hel.Vector3)") { FxReq *q = fx_ask(4, FX(0), 0, *V(1), 1); W.nev--; } CE("changePtclEmissionRatio(float)") { FxReq *q = fx_ask(5, FX(0), 0, NOP3, a[1].f); W.nev--; }
 NAT("Scn.Step.Core.PermEffectDetail.requestP(int,const ref Hel.Vector3,float)") { fx_ask(1, 0, a[1].i, *V(2), a[3].f); }
 /* camera shakes: scripts of their own that move the camera */
-typedef struct { Fiber f; V3 off; int live; } Quake; static Quake quakes[8];
+typedef struct { Fiber f; V3 off, up; int live; } Quake; static Quake quakes[8];
 NAT("#d6dfd83c") { ((Quake *)a[0].p)->off = *V(1); } NAT("#f7cf4649") RF(rnf()) NAT("#8fa6029b") RF(m_cos(a[1].f * PI / 180))
 #include "sa_host2.c"

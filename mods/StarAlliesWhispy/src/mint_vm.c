@@ -135,6 +135,9 @@ void vm_start(Fiber *t, Fn *f, int n, const Reg *a) {
 static void fault(Fiber *t, const char *w, u32 q) { Frame *f = &t->fr[t->depth - 1]; vm_errors++; vm_logf("STOP %s, word %x, in %s :: %s at %d", w, q, f->f->c->name, f->f->name, (int)(f->pc - f->f->code) - 1); t->live = 0; t->depth = 0; }
 #define KX(n) ((n) < 128 ? r[n] : (Reg){.u = *(const u32 *)(m->sdata + ((n) - 128) * 4)})
 #define BAD(p) ((u64)(p) < 0x10000)
+/* a call that answers with a structure: the script has made room for it and left the address in z, as the last thing it did with z. Its size, or 0 if the answer is no structure. Only for a call nobody answers: the original's caller
+   would find its own room there, so it must not find address 0 */
+static int room_for(Module *m, const u32 *code, const u32 *at, u32 z) { while (--at >= code) { u32 q = *at, op = q & 255, k = q >> 8 & 255; if (op >= 0x44 && op <= 0x46) continue; if (k == z) return op == 0x53 || op == 0x54 ? size_of(m, q >> 16) : 0; if (op == 6 && k + 1 == z) return 0; } return 0; }
 int vm_run(Fiber *t) {
     if (!t->live) return 0; if (t->wait > 0 && --t->wait > 0) return 1;
     Frame *f = &t->fr[t->depth - 1]; const u32 *pc = f->pc; Reg *r = f->r; Module *m = f->f->c->m; int budget = 2000000;
@@ -206,7 +209,7 @@ int vm_run(Fiber *t) {
         case 0x4a: case 0x4b: case 0x4c: {
             Native *g = nat_of(m, v); g->calls++; f->pc = pc;
             if (op != 0x4a) { void *o = r[op == 0x4c ? z + 1 : z].p; if (BAD(o)) { vm_logf("nothing given to %s", g->name); fault(t, "empty object", q); return 0; } }
-            vm_last = g->name; vm_from = m->name; if (g->fn) { u64 was = r[z].u; g->fn(t, &r[z]); if (op == 0x4c && r[z].u == was && !((u8 *)was >= t->stk && (u8 *)was < t->stk + NSTK) && was > 0x10000 && g->calls < 4 && r[z + 1].u != was) vm_logf("no answer from %s in %s", g->name, m->name); } else if (op == 0x4c || op == 0x4a) { static u64 blank[64]; if (op == 0x4c && !BAD(r[z].p) && (u8 *)r[z].p >= t->stk && (u8 *)r[z].p < t->stk + NSTK) ; else r[z].u = 0; (void)blank; }
+            vm_last = g->name; vm_from = m->name; if (g->fn) { u64 was = r[z].u; g->fn(t, &r[z]); if (op == 0x4c && r[z].u == was && !((u8 *)was >= t->stk && (u8 *)was < t->stk + NSTK) && was > 0x10000 && g->calls < 4 && r[z + 1].u != was) vm_logf("no answer from %s in %s", g->name, m->name); } else if (op == 0x4c || op == 0x4a) { int n = room_for(m, f->f->code, pc - 1, z); if (n && (u8 *)r[z].p >= t->stk && (u8 *)r[z].p + n <= t->stk + NSTK) { m_set(r[z].p, 0, n); if (g->calls < 4) vm_logf("an emptied answer of %d bytes instead of %s in %s", n, g->name, m->name); } else r[z].u = 0; }
             if (!t->live) return 0; break; }
         case 0x4f: { int n = r[z].i; f->pc = pc; if (n <= 0) break; t->wait = n; return 1; }
         case 0x50: m_cpy(r[z].p, r[x].p, r[y].i); break;

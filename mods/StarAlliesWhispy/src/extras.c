@@ -49,8 +49,7 @@ static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && 
 /* two numbers a player of Deluxe has to give himself: his ability (Hero.AbilityCtrl.kind: 1 is none; with one only that it is another and a Kirby's, below 32, is asked for) and how much is in his mouth (the game's own sum, as in
    swallow() above). Francisca's frozen ball asks for both: round a full Kirby without an ability it is 1.25 times as large */
 static int kind_of(HX *h) { for (int i = 0; i < nhero && i < 4; i++) if ((h == &hxg[i] || h == &hxs[i]) && !own_(i)) { extern int sa_ability[4]; return sa_ability[i] ? 2 : 1; } return h->kind; }
-NAT("Scn.Step.Vacuum.Attacker.eatWeight()const") { Obj *o = O(1); int i = o >= ghosts && o < ghosts + 4 ? (int)(o - ghosts) : o >= heroes && o < heroes + 4 ? (int)(o - heroes) : -1, w = 0; u64 h = i >= 0 && !own_(i) ? player_(i) : 0, m = h ? peek(h + 528) : 0; if (m) w = (int)peek(m + 4696);
-    if (i >= 0) { static int n; if (n++ < 20) vm_logf("player %d: ability %d, in the mouth %d", i + 1, kind_of(&hxg[i]), w); } a[0].u = 0; a[0].i = w; }
+#include "eaten.c"
 /* what Kirby is doing, in the game's own words */
 static void ability_log(void) { static int lastk = -1, n; if (frames_ < 2) lastk = -1; u64 h = hero_(), a = h ? peek(h + 544) : 0; if (!a) return; int kind = (int)peek(a + 48); if (kind != lastk && n++ < 200) api->log("star: %d Kirby's ability is %d\n", frames_, kind); lastk = kind; }
 

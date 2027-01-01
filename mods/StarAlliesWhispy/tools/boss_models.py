@@ -37,6 +37,7 @@ def main(boss, S, D, O):
             if not m.shapes: print('  no shapes, bones only:', f, k); continue
             target.append((k, [(n, m.bones[m.parent[i]] if m.parent[i] >= 0 else None, *m.srt(i)) for i, n in enumerate(m.bones)], [(m, i, m.bones[m.shape(i)['bone']]) for i in range(len(m.shapes)) if '__Light' not in m.shapes[i] and not is_light(m, i)]))      # a shape whose material is a point light has no picture (port_star_glow.py, port_meshlights.py)
         I = fres.info(d)
-        if target: out(f, port_scenery.build(land, target, ('MLand', 'LogGround02M')))
-        if I['skel'] or I['mat'] or I['vis']: r, l = boss_anims.make(mo, d); out(f + 'Motion', r)
+        turns = [(a, d, a) for a in I['mat']] if target and faces.turning(d) else []; assert not turns or not (I['skel'] or I['vis']), f      # pictures that are exchanged: the animations stay in the model's file (port_scenery.build)
+        if target: out(f, port_scenery.build(land, target, ('MLand', 'LogGround02M'), turns=turns))
+        if not turns and (I['skel'] or I['mat'] or I['vis']): r, l = boss_anims.make(mo, d); out(f + 'Motion', r)
 if __name__ == '__main__': main(*sys.argv[1:5])

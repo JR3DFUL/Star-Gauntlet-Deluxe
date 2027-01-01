@@ -1,5 +1,5 @@
 /* boss_pic.c : pictures of a boss whose files keep Star Allies' own names: gfx/StarAllies/<path of his model>. Which model, which part of the file and which motion file: what his scripts say (ModelDesc). Included by star_whispy.c.
-   A motion file that has the model's own name lies beside it as <name>Motion. */
+   A motion file that has the model's own name lies beside it as <name>Motion; animations that exchange pictures are in the model's own file. */
 static int sa_file(const char *p) { for (int i = 0; SA_FILES[i]; i++) if (s_eq(SA_FILES[i], p)) return 1; return 0; }
 static u64 sa_open(Ctx *c, const char *p) { static char f[96]; if (!sa_file(p)) return 0; cat(f, "StarAllies/", p, 96); return file_of(c, the_boss, f); }
 static int pic_edit;      /* the next picture can have its bones turned from outside (useNodeLocalMatrix): those are kept apart from the others */
@@ -11,6 +11,7 @@ static int pic_from(Ctx *c, Pic *p, const char *path, const char *entry, const c
     p->loc = call(c, F_LOC, 1, (u64[]){P(&zero)}); p->model = call(c, F_MODEL, 3, (u64[]){r, P(&ref), p->loc}); p->anim = call(c, F_ANIM, 1, (u64[]){p->model});
     { Spare *s = &spare[nspare++]; m_set(s, 0, sizeof *s); s->loc = p->loc; s->model = p->model; s->anim = p->anim; s->busy = 1; s->mem = mem; cp(s->name, key, 32); colours(c, s); s->npar = 0; } static int n; if (n++ < 60) api->log("star: picture %s of %s, %d in all %s\n", name, path, nspare, key);
 got: cp(file, path, 96); cp(mo, motion && motion[0] ? motion : path, 96); if (s_eq(mo, path)) cat(mo, mo, "Motion", 96); p->motion = 0; if (sa_file(mo)) { static char a[96], b[96]; cat(a, "StarAllies/", mo, 96); cat(b, "StarAllies/", file, 96); p->motion = motion_of(c, the_boss, a, b); }
+    else if (s_eq(file, motion && motion[0] ? motion : path)) { u64 f = sa_open(c, path), q = f ? peek(f + 216) : 0; if (q && AT(q, 228, u16)) p->motion = f; }      /* material animations that exchange pictures stay in the model's own file (boss_models.py): Deluxe looks for the pictures in the file the animation is in, and one without pictures ends the game (8857cc) */
     p->shown[0] = 0; p->eye = p->eye2 = 0; p->started = 0; p->nplay = 0; tint(c, p, 0, 0, 0, 0); for (int i = 0; i < nspare; i++) if (spare[i].model == p->model) for (int j = 0; j < spare[i].npar; j++) { if (!spare[i].par[j].ref[1]) continue; spare[i].par[j].now = spare[i].par[j].def; if (spare[i].par[j].vec > 1) set_some(spare[i].par[j].ref, spare[i].par[j].d, HOWMANY(spare[i].par[j].vec)); else set_number(spare[i].par[j].ref, spare[i].par[j].def); } return p->model != 0;
 }
 /* the numbers and colours his scripts have set (G3D.ShaderParamRef; HOWMANY in sa_host.h), looked up in the model the first time one is set */
