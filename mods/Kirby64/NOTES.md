@@ -23,6 +23,8 @@ machine of our own, its pictures are drawn and its sound is worked out while the
   camera follows it. The bosses keep their health.
 - **Deep rooms:** some of the original's rooms go down further than Deluxe's room does. When somebody comes near the lower edge, the
   whole room with everybody in it is moved up by whole blocks, and down again later. On the screen nothing jumps.
+- **The way to a boss:** each fight begins in the boss's room. The scenes that the story shows before it are left out. Adeleine's
+  paintings and the two parts of King Dedede come in the original's order and time, from its own program.
 - **The music and sounds** are the original's. They are played about a tenth of a second after the picture, and their pitch is
   up to two thousandths off, so that they keep step with the PC's own clock.
 

@@ -14,7 +14,7 @@ This page lists partial and planned features, and known issues.
 | Feature | State |
 | --- | --- |
 | Void Termina EX (Star Allies) | In testing |
-| The 14 other fights of Kirby 64 | In testing |
+| The 7 other fights of Kirby 64 | In testing |
 | Playable Kirby (2000), from Kirby 64 | Not started |
 
 ## Known issues
