@@ -65,7 +65,7 @@ static ImportFn orig_door; static f32 door_x, door_y; static int door_at = -100;
     for (int i = 376; i <= 384; i += 8) { u64 q = dxg_peek(d + i), v = q ? dxg_peek(q + 88) : 0; union { u32 u; f32 f; } x = {(u32)v}, y = {(u32)(v >> 32)}; f32 a = x.f - put_at.x, b = y.f - put_at.y; if (v && a > -1 && a < 1 && b > -1 && b < 1) door_x = a, door_y = b, door_at = frames; } }
 static u8 bot; static int by_door(void) { return up_taken() && (at_door() ? dl.asks : dv.konground); }      /* at a door the original's own state says whether he would take it, standing, falling or puffed up; talks are Deluxe's and need him on the ground */
 static ImportFn valid_again; static void on_valid(Ctx *c, void *u) { (void)u; valid_again(c); }
-static void no_ability(u64 m); static u64 his_powers;      /* the unseen Kirby's ability manager */
+static void no_ability(u64 m); static u64 his_powers, his_mouth;      /* the unseen Kirby's ability manager and what he has in his mouth */
 #ifdef HP_WATCH
 #include "hp_watch.h"
 #endif
@@ -103,7 +103,7 @@ static void walk(Ctx *c) { draw_due = 0;
     int hp = HP(h), top = HP_MAX(h), blow = 0 /* his own blow takes this much in the next step: it comes on top of his share, else it would be taken twice and he could die before Deluxe's does */; static int took = -9; if (hp < hp_was && hp > 0) { int r = dl1_world_hurt(&dl, 1, pix_hero_right()); if (r) blow = 1, took = frames; api->log("dl1: %d hurt by Deluxe, %d to %d: %d\n", frames, hp_was, hp, r); } if (hp <= 0 && hp_was > 0) dl.hurt_right = pix_hero_right(), dl1_world_health(&dl, 0), api->log("dl1: %d no health left\n", frames);
     if (hp > 0 && top > 0) { int n = (hp * 6 + top - 1) / top + blow; if (dv.health != n && dv.health) dl1_world_health(&dl, n < 1 ? 1 : n); } hp_was = hp;
     /* his mouth: what the unseen Kirby has caught */
-    u64 m = dxg_peek(h + 528); int mouth = m ? (int)dxg_peek(m + 40) : 0; int full = dv.kstate == DL1_KS_FULL || dv.kstate == DL1_KS_FULLAIR;
+    u64 m = his_mouth = dxg_peek(h + 528); int mouth = m ? (int)dxg_peek(m + 40) : 0; int full = dv.kstate == DL1_KS_FULL || dv.kstate == DL1_KS_FULLAIR;
     { u64 q = his_powers = dxg_peek(h + 544); static int had; int now = q ? (int)dxg_peek(q + 48) : 0; if (now != had) api->log("dl1: %d the unseen one's ability: %d\n", frames, now); if (now && now != RIDE && !led && !DXAT(q, 52, u8) && !DXAT(q, 112, u8)) { int p = pickup_power(now); if (p >= 0 && p != DL1_P_NONE) power_due = p; DXAT(q, 112, u8) = 1; DXAT(q, 116, int) = 0; DXAT(q, 120, u8) = 0; } /* Hero.AbilityManager.clearAbility 76a9c4 */ had = now; }
     no_ability(m); if (mouth != mouth_was) api->log("dl1: %d his mouth: %d\n", frames, mouth);
     if (mouth && !mouth_was) full_wait = 40, api->log("dl1: %d Deluxe's Kirby has something in his mouth (%d)\n", frames, mouth); if (!mouth) full_wait = spat_due = 0; if (spat_due) full_wait = 0; mouth_was = mouth;
@@ -167,7 +167,7 @@ static int idle; /* the controller was read so often since he last moved: a new 
     gb_buttons = (g & ~GB_UP) | (k->to == 1 ? GB_UP : 0);
     u64 out = b & 0x400; if (in_star) out |= b & 4; /* X: the friend heart of Star Allies (gift.c) */ if (want_a) out |= 1; if (want_b) out |= 2 | 8; if (up) { out |= 0x2000; if (at_door()) door_up = frames; } DXAT(st, 8, u64) = out; DXAT(st, 16, int) = 0; DXAT(st, 20, int) = 0; }
 /* Dream Land has no copy abilities: what he catches gives none (enemy +68, copied into the mouth by cf47a8). With one, Deluxe's Auto Swallow would gulp it down at once, and the unseen Kirby would strike with it */
-static ImportFn orig_catch; static void caught(Ctx *c, void *u) { u64 q = c->x[0], e = on && q ? dxg_peek(q + 40) : 0; (void)u; if (e) { static int n; if (n++ < 40) api->log("dl1: %d the unseen one catches something, its ability was %d\n", frames, (int)dxg_peek(e + 68)); DXAT(e, 68, int) = 0; } orig_catch(c); }
+static ImportFn orig_catch; static void caught(Ctx *c, void *u) { u64 q = c->x[0], e = on && q && his_mouth && dxg_peek(q + 80) == his_mouth /* not another player's */ ? dxg_peek(q + 40) : 0; (void)u; if (e) { static int n; if (n++ < 40) api->log("dl1: %d the unseen one catches something, its ability was %d\n", frames, (int)dxg_peek(e + 68)); DXAT(e, 68, int) = 0; } orig_catch(c); }
 /* the same for what comes in by another way (items, ability stars): the mouth keeps the abilities of what is in it in two lists (their lengths at +4176 and +4388) */
 static void no_ability(u64 m) { if (!m) return; int a = DXAT(m, 4176, int), b = DXAT(m, 4388, int); if (a > 0 || b > 0) { static int n; if (n++ < 40) api->log("dl1: %d %d and %d abilities in his mouth taken out\n", frames, a, b); DXAT(m, 4176, int) = DXAT(m, 4388, int) = 0; } }
 /* and where every ability in the end comes from, whatever gave it: e18108 (manager, ability) puts it on. The unseen Kirby gets none; the original one gets the power of his own that goes with it, if there is one */
