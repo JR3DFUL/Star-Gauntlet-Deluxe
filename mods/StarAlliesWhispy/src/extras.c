@@ -7,7 +7,8 @@ static void carried_ground(Ctx *c) {
 #define was was_[who]
     if (!h || land_off || o->captor || (own_(who) ? !o->use_map : o->state[0] != 0)) { was = 0; return; }
     f32 *l = &AT(AT(h, 264, u64), 32, f32), x = own_(who) ? o->pos.x : l[0] + OX, y = own_(who) ? o->pos.y : l[1] + OY, lo = 1e9f, hi = -1e9f;
-    for (int i = 0; i < land_n; i++) { f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
+    for (int i = 0; i < land_n; i++) { if (land[i].shape >= 26) continue;      /* a floor that lets him through from below is no wall (Pon & Con's floors) */
+        f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
     lo -= .5f; hi += .5f; if (x <= lo || x >= hi) { was = 0; return; }
     int left = x - lo < hi - x || hi > W.cage.hi.x - CAGE_SIDE; if (lo < W.cage.lo.x + CAGE_SIDE) left = 0; f32 to = left ? lo : hi; l[0] = to - OX; if (own_(who)) { o->pos.x = to; o->wall = left ? 2 : 1; if ((o->vel.x > 0) == left) o->vel.x = 0; }
     static int n; if (!was && n++ < 40) api->log("star: %d trunk keeps Kirby out, %d to %d\n", frames_, m_(x), m_(to)); was = 1; }
@@ -25,22 +26,31 @@ static void carried_ground(Ctx *c) {
 /* the stick enemy (his ability kind 13) carries Staff, which Deluxe does not have; the nearest it has is Spear, 16 */
 #define SPEAR 16
 #define WHIP 4      /* the spider (kind 15) carries Spider, which Deluxe does not have either: Whip also catches from afar and throws */
-#if !defined(SA_BOSS) && !defined(YGGY)
+#if defined(YGGY)
+#define BOSS_FOLK {{"Burningleo.Burningleo", 5}, {"WaterEnemy.WaterEnemy", 12}, {0, 0}}      /* what he drops when he is angry: their ability kinds 23 and 6 are Fire and Water in Deluxe too */
+#elif !defined(SA_BOSS)
 #define BOSS_FOLK {{"Burningleo.Burningleo", 5}, {"Bladeknight.Bladeknight", 1}, {"Chilly.Chilly", 18}, {0, 0}}      /* the enemies he drops: their ability kinds 23, 17 and 3 are Fire, Sword and Ice in Deluxe too */
 #endif
 #ifdef BOSS_FOLK
-static const struct { const char *type; int ability; } boss_folk[] = BOSS_FOLK; static int folk_(Obj *o) { for (int i = 0; boss_folk[i].type; i++) if (has(o->type, boss_folk[i].type)) return boss_folk[i].ability; return 0; }
+static const struct { const char *type; int ability; } boss_folk[] = BOSS_FOLK; static int folk_(Obj *o) { for (int i = 0; boss_folk[i].type; i++) if (whole(o->type, boss_folk[i].type)) return boss_folk[i].ability; return 0; }
 #else
 #define folk_(o) 0
 #endif
-static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : folk_(o) ? folk_(o) : FIRE; if (kind == FIRE && !folk_(o) && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
+static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy.StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : folk_(o) ? folk_(o) : FIRE; if (kind < 0) return 0;      /* an enemy that gives none */
+    if (kind == FIRE && !folk_(o) && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
     int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == kind) return 0; return kind; }
 static int ability_of(Obj *o) { u64 h = hero_(); return ability_in(o, h ? peek(h + 528) : 0); }      /* one is enough: the game mixes at random for three */
 static ImportFn orig_swallow; static u64 bot_mouth;
+#include "ache.c"
 static void swallow(Ctx *c, void *u) { (void)u; u64 q = c->x[0], e = running && q ? peek(q + 40) : 0;
-    if (e) { for (int i = 0; i < 96; i++) if (car[i].id && car[i].made && car[i].e == e) { AT(e, 68, int) = ability_in(&pool_o[i], peek(q + 80)); if (pool_o[i].eat_weight > 0) AT(e, 64, int) = pool_o[i].eat_weight; car[i].eaten = 1; static int n; if (n++ < 200) api->log("star: %d Kirby swallows %s, ability %d\n", frames_, pool_o[i].type + 27, AT(e, 68, int)); break; }
+    if (e) { for (int i = 0; i < 96; i++) if (car[i].id && car[i].made && car[i].e == e) { AT(e, 68, int) = ability_in(&pool_o[i], peek(q + 80)); if (pool_o[i].eat_weight > 0) AT(e, 64, int) = pool_o[i].eat_weight; car[i].eaten = 1; ache_taken(peek(q + 80), pool_o[i].ache); static int n; if (n++ < 200) api->log("star: %d Kirby swallows %s, ability %d\n", frames_, pool_o[i].type + 27, AT(e, 68, int)); break; }
         for (int i = 0; i < 4; i++) if (striker_[i].made && striker_[i].e == e) AT(e, 68, int) = 0; }
     u64 m = e ? peek(q + 80) : 0; int was = m ? (int)peek(m + 40) : 0; if (m) bot_mouth = m; orig_swallow(c); if (e) { static int n; if (n++ < 60) api->log("star: %d in his mouth: %d, then %d; weights %d\n", frames_, was, m ? (int)peek(m + 40) : 0, m ? (int)peek(m + 4696) : 0); } }
+/* two numbers a player of Deluxe has to give himself: his ability (Hero.AbilityCtrl.kind: 1 is none; with one only that it is another and a Kirby's, below 32, is asked for) and how much is in his mouth (the game's own sum, as in
+   swallow() above). Francisca's frozen ball asks for both: round a full Kirby without an ability it is 1.25 times as large */
+static int kind_of(HX *h) { for (int i = 0; i < nhero && i < 4; i++) if ((h == &hxg[i] || h == &hxs[i]) && !own_(i)) { extern int sa_ability[4]; return sa_ability[i] ? 2 : 1; } return h->kind; }
+NAT("Scn.Step.Vacuum.Attacker.eatWeight()const") { Obj *o = O(1); int i = o >= ghosts && o < ghosts + 4 ? (int)(o - ghosts) : o >= heroes && o < heroes + 4 ? (int)(o - heroes) : -1, w = 0; u64 h = i >= 0 && !own_(i) ? player_(i) : 0, m = h ? peek(h + 528) : 0; if (m) w = (int)peek(m + 4696);
+    if (i >= 0) { static int n; if (n++ < 20) vm_logf("player %d: ability %d, in the mouth %d", i + 1, kind_of(&hxg[i]), w); } a[0].u = 0; a[0].i = w; }
 /* what Kirby is doing, in the game's own words */
 static void ability_log(void) { static int lastk = -1, n; if (frames_ < 2) lastk = -1; u64 h = hero_(), a = h ? peek(h + 544) : 0; if (!a) return; int kind = (int)peek(a + 48); if (kind != lastk && n++ < 200) api->log("star: %d Kirby's ability is %d\n", frames_, kind); lastk = kind; }
 

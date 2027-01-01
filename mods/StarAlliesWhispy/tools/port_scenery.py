@@ -38,7 +38,7 @@ def archive(dx, template, items):
         bn, facts = done[key]; w.ptr(m, w.string(nm))
         op = q0(D + 0x18); r = w.put(dx.b[op:op + 0x50]); w.ptr(m + 0x18, r); on = dic0(q0(D + 0x20)); w.ptr(m + 0x20, w.table(on))
         for z in range(2): w.ptr(r + 0x28 * z, w.string(on[z])); w.ptr(r + 0x28 * z + 8, w.table(dic0(q0(op + 0x28 * z + 8))))
-        an = dic1(q1(S + 0x30)); at = sa.b[q1(S + 0x28):][:2 * len(an)]; keep = [z for z, x in enumerate(an) if not x.startswith('inst')]
+        an = dic1(q1(S + 0x30)); at = sa.b[q1(S + 0x28):][:2 * len(an)]; keep = [z for z, x in enumerate(an) if not x.startswith(('inst', 'eftinst'))]
         assert keep == list(range(len(keep))); an = an[:len(keep)]; at = bytes(v for z in keep for v in (at[2 * z], pw.place(an[z]))); w.ptr(m + 0x28, w.put(at)); w.ptr(m + 0x30, w.table([INPUT.get(x, x) for x in an])); loc = {at[2 * z + 1]: z for z in keep}
         sn = [x for x in dic1(q1(S + 0x40)) if x.startswith('albedo')]; sy = [('texture_a' + x[6:], x) for x in sn] + [(b, a) for a, b in DX_SAMPLERS]
         r = w.room(16 * len(sy)); w.ptr(m + 0x38, r); w.ptr(m + 0x40, w.table([x for _, x in sy]))
@@ -140,8 +140,10 @@ def skeletal(w, sources):
     return sk, [x[0] for x in L]
 
 
-def build(dxd, target, opaque, z3=1.0, facts=None, moves=()):
-    """dxd: a Deluxe scenery file for the engine-side records; opaque: (model, material) of a plain material in it."""
+def build(dxd, target, opaque, z3=1.0, facts=None, moves=(), other={}, anims=()):
+    """dxd: a Deluxe scenery file for the engine-side records; opaque: (model, material) of a plain material in it.
+    anims: port_moves.py. A shape may have a fourth value: its material is then one of its own of that name.
+    other: {model name: (render settings to replace, (picture container, picture name, sampler record) or None)}"""
     df, DM = multi.parts(dxd); tm = DM[opaque[0]]; D = tm.ma + 0xa8 * tm.mats.index(opaque[1]); q = df.q; A0 = Archive(dxd); w = Img(dxd[:0xf0]); o = w.o; o[0x20:0xd8] = bytes(0xb8); o[0xe0:0xf0] = bytes(16)
     room, ptr, string, table, put = w.room, w.ptr, w.string, w.table, w.put; string(''); N = len(target); mo = room(0x78 * N); info = room(0x20); ext = room(0x20); SA = {}
     index, vertex, pool, items, tex = bytearray(), bytearray(), [], [], {}; di = infos(df, dxd, q(D + 0x10), U('<H', dxd, D + 0x9a)[0]); keep_ = {}
@@ -153,8 +155,8 @@ def build(dxd, target, opaque, z3=1.0, facts=None, moves=()):
             P('<4hHHI10f', o, bo + 96 * i + 0x28, i, at[par] if par else -1, -1, -1, at.get(sp_.bones[z], 0xffff) if z < len(sp_.bones) else 0xffff, 0, fl, *srt)
         ptr(ks + 8, table([b[0] for b in bones])); ptr(ks + 0x10, bo); P('<HHH', o, ks + 0x38, len(bones), 0, 0)
         mats, names = [], []; K = len(shapes); vt, sh = room(0x58 * K), room(0x60 * K); multi_src = len({id(s[0]) for s in shapes}) > 1
-        for i, (sp, si, bone) in enumerate(shapes):
-            x = sp.shape(si); sad = sp.d; sq = sp.f.q; key = (sp.name + '_' if multi_src else '') + sp.mats[x['mat']]
+        for i, (sp, si, bone, *own) in enumerate(shapes):
+            x = sp.shape(si); sad = sp.d; sq = sp.f.q; key = (own[0] if own else sp.name + '_' if multi_src else '') + sp.mats[x['mat']]
             if key not in [k for k, _, _ in mats]: mats.append((key, sp, x['mat']))
             mat = [k for k, _, _ in mats].index(key); nm = bone + '_%d__' % i + key; names.append(nm); s8, v8 = sp.sh + 0x70 * si, sp.vt + 0x60 * x_vtx(sp, si); v, h = vt + 0x58 * i, sh + 0x60 * i; assert x['skin'] == 0
             nb = len(x['sizes']); ar = room(16 * len(x['attrs']))
@@ -177,6 +179,7 @@ def build(dxd, target, opaque, z3=1.0, facts=None, moves=()):
             si_ = infos(sf, sad, sq(S + 0x18), U('<H', sad, S + 0xa6)[0]); I = dict(di)
             see = si_['renderPass'][1] == ['xlu']; items.append((new, SA[id(sad)], old, z3, see))
             for k in ('displayFace',) + SEEN * see: I[k] = si_[k]
+            for k, v in other.get(mname, ({},))[0].items(): I[k] = (I[k][0], v)
             if see and 'IsShadowCastDisable' in I: I['IsShadowCastDisable'] = (I['IsShadowCastDisable'][0], [1])
             r = room(24 * len(I))
             for z, (k, (ty, L)) in enumerate(I.items()): ptr(r + 24 * z, string(k)); P('<Q', o, r + 24 * z + 16, len(L) | ty << 16); ptr(r + 24 * z + 8, w.names(L) if ty == 2 else put(struct.pack('<%d%s' % (len(L), 'i' if ty == 0 else 'f'), *L)))
@@ -185,8 +188,10 @@ def build(dxd, target, opaque, z3=1.0, facts=None, moves=()):
             if sn: ptr(g + 0x20, w.names([ss(sq(sq(a8 + 0x20) + 8 * z)) for z in range(len(sn))])); ptr(g + 0x28, table(sn))
             P('<IBBH', o, g + 0x40, U('<I', dxd, d8 + 0x40)[0], len(an), len(sn), 0); ptr(r0 + 0x20, g)
             if nt:
-                T = [ss(sq(sq(S + 0x38) + 8 * z)) for z in range(nt)]; tex[id(sad)][1].update(T)
-                for a, t in ((0x28, room(8 * nt)), (0x30, w.names(T)), (0x38, room(0x78 * nt)), (0x40, put(sad[sq(S + 0x48):][:32 * nt])), (0x48, table(sf.dic(sq(S + 0x50)))), (0x88, put(dxd[q(D + 0x88):][:8] * nt)), (0x90, put(dxd[q(D + 0x90):][:8] * nt))): ptr(r0 + a, t)
+                T = [ss(sq(sq(S + 0x38) + 8 * z)) for z in range(nt)]; swap = other.get(mname, (0, None))[1]
+                if swap: assert nt == 1; T = [swap[1]]; tex[id(swap[0])] = (swap[0], {swap[1]})
+                else: tex[id(sad)][1].update(T)
+                for a, t in ((0x28, room(8 * nt)), (0x30, w.names(T)), (0x38, room(0x78 * nt)), (0x40, put(swap[2] if swap else sad[sq(S + 0x48):][:32 * nt])), (0x48, table(sf.dic(sq(S + 0x50)))), (0x88, put(dxd[q(D + 0x88):][:8] * nt)), (0x90, put(dxd[q(D + 0x90):][:8] * nt))): ptr(r0 + a, t)
             pn = sf.dic(sq(S + 0x60)) if sq(S + 0x60) else []; pa, size = sq(S + 0x58), U('<H', sad, S + 0xae)[0]
             if pn:
                 r = put(sad[pa:pa + 32 * len(pn)])
@@ -198,6 +203,7 @@ def build(dxd, target, opaque, z3=1.0, facts=None, moves=()):
         P('<HHH', o, m + 0x68, K, K, len(mats))
     sk_, sn_ = skeletal(w, moves)
     if sn_: ptr(0x58, sk_); ptr(0x60, table(sn_)); P('<H', o, 0xe2, len(sn_))
+    if anims: import port_moves; port_moves.write(w, anims)
     for a, t in ((0x20, string('Model')), (0x28, mo), (0x30, table([t[0] for t in target])), (0xb0, info), (0xb8, ext), (0xc0, table(['Data.bfsha', 'Data.bntx'])), (0xd0, put(b'_STR' + struct.pack('<IQI', 0, 0x20, 0) + bytes(12), 16))): ptr(a, t)
     P('<IH', o, 0xd8, 0x20, N); P('<H', o, 0xec, 2); cpu = len(o); base = room(0, 0x1000); o += index; o += bytes(-len(o) % 8); vb = len(o) - base; o += vertex; ge = len(o); work = room(0x120, 0x1000); room(0, 0x1000)
     for x in pool:

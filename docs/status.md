@@ -6,26 +6,27 @@ This page lists partial and planned features, and known issues.
 
 | Feature | State |
 | --- | --- |
-| Kirby (1993) | Nine of his abilities cannot be picked up yet: Fireball, Laser, Wheel, Freeze, Ball, Light, Back Drop, Throw and U.F.O. |
-| Co-op | The fights of Star Allies have been tested with two to four players, the others less. |
+| Co-op | All fifteen fights of Star Allies have been won by two players in automatic tests, with help on damage. Three and four players are hardly tested. |
 | Fights | Most have been tested by scripted input only. |
 
 ## Planned
 
 | Feature | State |
 | --- | --- |
-| Void Termina and Void Termina EX (Star Allies) | In testing |
-| Dream Land 3, with its bosses and Kirby (1997) | In testing |
-| Kirby 64 | Not started |
-| One window to choose your games, install and play | Not started |
+| Void Termina EX (Star Allies) | In testing |
+| The 20 other fights of Kirby 64 | In testing |
+| Playable Kirby (2000), from Kirby 64 | Not started |
+| One window to choose your games, install and play | Started |
 
 ## Known issues
 
 | Issue | Where |
 | --- | --- |
 | Large parts of the picture are black. | Francisca EX (Star Allies) |
-| Two of the enemies he drops in the second half of the fight, Burning Leo and the water enemy, cannot be seen. | Yggy Woods (Star Allies) |
+| A friend heart makes an enemy disappear, but he does not join you yet; Burning Leo stays. | Every fight of Star Allies with enemies |
 | Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
+| The game can close by itself after many fights in one session, seen after 22 and 28 minutes of play without a break. | Kracko (Star Allies) |
+| The bosses lose health when a player only touches them. A fix is being tested. | Pon & Con (Star Allies) |
 | The game can close by itself in the second half of the fight. A fix is in place for one build of Kirby: Redream only. | Mr. Dooter and Mr. Dooter EX |
 
 ## Known issues of Kirby: Redream

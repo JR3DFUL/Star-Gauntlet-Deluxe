@@ -9,7 +9,7 @@
 #define BOSS_CLASS "Scn.Step.Chara.Kingdedede.Kingdedede"
 #define BOSS_CAT 72
 #define BOSS_KIND 12
-#define BOSS_BODY "Kingdedede.Dedede"
+#define BOSS_BODY "Kingdedede.Dedede1st|Kingdedede.Dedede2nd"
 #define BLOW_FULL 700
 #define STAGE_W 105             /* the room file's own size (the room of Deluxe holds the 34 columns that are seen) */
 #define STAGE_H 60

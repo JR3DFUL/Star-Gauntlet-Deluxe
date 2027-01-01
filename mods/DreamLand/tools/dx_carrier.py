@@ -47,12 +47,14 @@ def pictures(dx, want):
     """dx: the block star's picture container; want: {name: (w, h, bytes, block height exponent)} for each of its pictures, one level each."""
     q = lambda o: U('<Q', dx, o)[0]; st = lambda p: dx[p + 2:p + 2 + U('<H', dx, p)[0]].decode(); w = Img(dx[:0x198]); w.o[0x28:0x48] = bytes(32); a = q(0x28); L = []
     for i in range(U('<I', dx, 0x24)[0]): r = q(a + 8 * i); L.append((r, st(q(r + 0x60))))
+    if len(want) > len(L): L = [(L[0][0], n) for n in want]                           # pictures of our own, each made after the first one
     assert sorted(want) == sorted(n for _, n in L), [n for _, n in L]
     arr = w.room(8 * len(L)); w.ptr(0x28, arr); w.ptr(0x38, w.table([n for _, n in L])); w.ptr(0x40, 0x58); data = bytearray(16); mips = []
     for i, (r, n) in enumerate(L):
         W, H, b, e = want[n][:4]; p = w.put(dx[r:r + 0xa0], 16); w.ptr(arr + 8 * i, p); P('<Q', w.o, p + 0x78, 0); P('<Q', w.o, p + 0x90, 0)
         P('<H', w.o, p + 0x16, 1); P('<II', w.o, p + 0x24, W, H); P('<I', w.o, p + 0x34, U('<I', dx, r + 0x34)[0] & ~7 | e); P('<II', w.o, p + 0x50, len(b), 0x200)
         if len(want[n]) > 4: P('<I', w.o, p + 0x1c, want[n][4])
+        if len(want[n]) > 5: w.o[p + 0x58:p + 0x5c] = want[n][5]                       # which of its channels are red, green, blue and cover
         t = w.room(8); data += bytes(-(len(data) - 16) % 0x200); mips.append((t, len(data))); data += b
         for o, x in ((0x60, w.string(n)), (0x68, 0x20), (0x70, t), (0x80, w.room(0x100, 16)), (0x88, w.room(0x100, 16))): w.ptr(p + o, x)
         P('<II', w.o, p + 4, 0, 0x2f0)
@@ -73,14 +75,15 @@ def pictures(dx, want):
 def halves(r, g, b): return struct.pack('<4e', *(min(max(v, 0), 60000) for v in (r, g, b, 1)))
 
 
-def build(dxd, MAT, change, colour=None):
+def build(dxd, MAT, change, colour=None, MODELS=MODELS, own=None):
+    """own: one entry a model, (its changed material settings, its picture's name, the picture as pictures() wants it): every model has a picture of its own, whose address lies behind the room in quads"""
     f, parts = multi.parts(dxd); q, s = f.q, f.str; hit = [(p, i) for p in parts.values() for i in range(8) if i < U('<H', dxd, p.mo + 0x6c)[0] and s(q(p.ma + 0xa8 * i + 8)) == MAT]; src, im = hit[0]; D = src.ma + 0xa8 * im; w = Img(dxd[:0xf0]); o = w.o; o[0x20:0xd8] = bytes(0xb8); o[0xe0:0xf0] = bytes(16)
     room, ptr, string, table, put = w.room, w.ptr, w.string, w.table, w.put; string(''); N = len(MODELS); mo = room(0x78 * N); info = room(0x20); ext = room(0x20)
-    index, vertex, pool, marks = bytearray(), bytearray(), [], []; nri = U('<H', dxd, D + 0x9a)[0]; nt = dxd[D + 0x9c]; assert nt == dxd[D + 0x9d]
+    index, vertex, pool, marks, textures = bytearray(), bytearray(), [], [], []; nri = U('<H', dxd, D + 0x9a)[0]; nt = dxd[D + 0x9c]; assert nt == dxd[D + 0x9d]
     big = max(c for _, _, c, _, _ in MODELS); index += b''.join(struct.pack('<6H', *(4 * i + k for k in (0, 1, 2, 0, 2, 3))) for i in range(big))      # one list of indices for all
     T = [s(q(q(D + 0x30) + 8 * z)) for z in range(nt)]; attrs = [('_p0', 0x1505, 0), ('_n0', 0xe02, 8), ('_t0', 0xb02, 12), ('_b0', 0xb02, 16), ('_u0', 0x1201, 20)]; STRIDE = 24
     x0 = src.shape(0); extra = {a[0]: a[5] for a in x0['attrs']}
-    def material(r0, mname, mat):
+    def material(r0, mname, mat, change=change, T=T):
         o[r0:r0 + 8] = dxd[D:D + 8]; ptr(r0 + 8, string(mat)); r = room(24 * nri); names = f.dic(q(D + 0x18))
         for z in range(nri):
             a, b, c = U('<QQQ', dxd, q(D + 0x10) + 24 * z); k, ty = c & 0xffff, c >> 16 & 255; ptr(r + 24 * z, string(s(a))); new = change.get(s(a)); P('<Q', o, r + 24 * z + 16, c)
@@ -104,11 +107,11 @@ def build(dxd, MAT, change, colour=None):
             pool += [v + 0x18, (v + 0x48, vo)]; P('<BBHIHH', o, v + 0x4c, len(attrs), 1, i, 4 * cap, 0, 8)
             me = room(0x38); isz = room(16); P('<I', o, isz, 12 * cap)
             for a, t in ((0, put(struct.pack('<II', 0, 6 * cap))), (0x10, room(0x48)), (0x18, isz)): ptr(me + a, t)
-            pool.append(me + 8); P('<6I', o, me + 0x20, 0, 3, 1, 6 * cap, 0, 1); box = struct.pack('<6f', *mid, *half); ra = put(struct.pack('<fIQ', radius, 0, MAGIC) + bytes(24)); P('<Q', o, ra + 32, cap); marks.append((ra + 16, vo)); marks.append((ra + 24, None))
+            pool.append(me + 8); P('<6I', o, me + 0x20, 0, 3, 1, 6 * cap, 0, 1); box = struct.pack('<6f', *mid, *half); ra = put(struct.pack('<fIQ', radius, 0, MAGIC) + bytes(40 if own else 24)); P('<Q', o, ra + 32, cap); marks.append((ra + 16, vo)); marks.append((ra + 24, None)); textures.append((ra + 40, mi))
             o[h:h + 8] = dxd[src.sh:src.sh + 8]
             for a, t in ((8, string(names[i])), (0x10, v), (0x18, me), (0x38, put(box * 2)), (0x40, ra)): ptr(h + a, t)
             P('<5HBB', o, h + 0x50, i, 0, 0, i, 0, 0, 1)
-        ma = room(0xa8); material(ma, mname, MAT)
+        ma = room(0xa8); material(ma, mname, MAT, *((own[mi][0], [own[mi][1]] * nt) if own else ()))
         for a, t in ((8, string(mname)), (0x10, string('')), (0x18, ks), (0x20, vt), (0x28, sh), (0x30, table(names)), (0x38, ma), (0x48, table([MAT]))): ptr(m + a, t)
         P('<HHH', o, m + 0x68, ns, ns, 1)
     for a, t in ((0x20, string('Model')), (0x28, mo), (0x30, table([x[0] for x in MODELS])), (0xb0, info), (0xb8, ext), (0xc0, table(['Data.bfsha', 'Data.bntx'])), (0xd0, put(b'_STR' + struct.pack('<IQI', 0, 0x20, 0) + bytes(12), 16))): ptr(a, t)
@@ -118,12 +121,17 @@ def build(dxd, MAT, change, colour=None):
         else: ptr(x, work)
     for at, vo in marks: ptr(at, base if vo is None else base + vb + vo)
     h = dxd.find(b'FSHA'); fsha = dxd[h:h + U('<I', dxd, h + 0x1c)[0]]; b = dxd.find(b'BNTX'); old = dxd[b:b + U('<I', dxd, b + 0x1c)[0]]; solid = lambda c: struct.pack('<HHI', c, c, 0); flat = {}
-    for n in T:
+    for n in T if not own else []:
         if colour: flat[n] = (256, 256) + deswizzled_blocks(256, 256, 8, lambda x, y: colour(x << 8 | y)) + (0x1505,)      # one point a colour, 4 half floats
         elif 'BaseColor' in n: flat[n] = (1024, 1024) + deswizzled_blocks(256, 256, 8, lambda x, y: solid(x << 8 | y))
         elif 'MRA' in n: flat[n] = (32, 32) + deswizzled_blocks(8, 8, 8, lambda x, y: solid(0 << 11 | 60 << 5 | 31))      # no metal, rough, no shade of its own
         else: flat[n] = (32, 32) + deswizzled_blocks(8, 8, 16, lambda x, y: bytes(16))
+    if own: flat = {n: x for _, n, x in own}
     tx = pictures(old, flat); fp = put(fsha, 0x1000); t = put(tx, 0x1000); room(0, 0x1000); ptr(0xa8, work)
+    if own:
+        q8 = lambda x: U('<Q', tx, x)[0]; names = {}
+        for i in range(len(own)): x = q8(q8(0x28) + 8 * i); k = q8(x + 0x60); names[tx[k + 2:k + 2 + U('<H', tx, k)[0]].decode()] = q8(q8(x + 0x70))
+        for at, mi in textures: ptr(at, t + names[own[mi][1]]); P('<II', o, at + 8, *own[mi][2][:2])
     P('<II', o, info, U('<I', dxd, q(0xb0))[0], work - base); ptr(info + 8, base); ptr(ext, fp); P('<Q', o, ext + 8, len(fsha)); ptr(ext + 16, t); P('<Q', o, ext + 24, len(tx)); n = len(o); P('<I', o, 0x10, U('<Q', o, 0x20)[0] + 2); P('<H', o, 0x16, 0)
     o += relocations(w.ptrs, [(0, cpu), (base, vb), (base + vb, ge - base - vb), (work, 0x120), (fp, n - fp)], n); P('<II', o, 0x18, n, len(o))
     print('  carrier: %d models, room for %d quads, %d bytes unpacked (geometry %d)' % (N, sum(a * c for _, a, c, _, _ in MODELS), len(o), ge - base)); return bytes(o)

@@ -9,7 +9,9 @@ once it is set up.
 | Dream Land | 16 | 8 | 8 (Extra Game) |
 | Adventure | 44 | 22 | 22 (Extra Game) |
 | Dream Land 2 | 15 | 15 | |
-| Star Allies | 14 | 10 | 4 |
+| Dream Land 3 | 12 | 12 | |
+| Kirby 64 | 5 | 5 | |
+| Star Allies | 15 | 11 | 4 |
 
 ## Return to Dream Land Deluxe
 
@@ -34,9 +36,20 @@ Orb, Nightmare Wizard. Each also as in the Extra Game.
 Whispy Woods, Nruff & Nelly, Sweet Stuff, Ice Dragon, Mr. Shine & Mr. Bright, Kracko, King Dedede, Dark Matter, Efreeti, Jumper Shoot,
 Master Green, Blocky, Mr. Frosty, Waiu, Captain Stitch.
 
+## Dream Land 3
+
+Whispy Woods, Acro, Pon & Con, Ado, King Dedede, Dark Matter & Zero (one fight after the other), Captain Stitch, Yuki, Blocky, Jumper
+Shoot, Boboo, Haboki.
+
+## Kirby 64
+
+Waddle Doo, Big N-Z, Big Bouncy, Big Kacti, Big Spark-i.
+
+The other fights of the game are in testing.
+
 ## Star Allies
 
-- **Normal:** Whispy Woods, King Dedede, Meta Knight, Pon & Con, Francisca, Flamberge, Zan Partizanne, Kracko, Hyness, Morpho Knight.
+- **Normal:** Whispy Woods, King Dedede, Meta Knight, Pon & Con, Francisca, Flamberge, Zan Partizanne, Kracko, Hyness, Void Termina, Morpho Knight.
 - **Hard:** Yggy Woods, Francisca EX, Flamberge EX, Zan Partizanne EX.
 
 ## For testing

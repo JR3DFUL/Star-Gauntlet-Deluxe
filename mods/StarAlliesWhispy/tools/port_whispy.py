@@ -7,6 +7,7 @@ they get three small additions: the placement matrix comes from Deluxe's instanc
 the geometry buffer's third target is written as fractions instead of packed bits.
 Input and output are game data: keep them on this PC, never commit them.
 """
+import os
 import struct
 import sys
 
@@ -24,10 +25,11 @@ MATS = {'FaceParts': ('EyeMaskC', 0.01), 'FacePartsMain': ('EyeC', 0.01), 'LeafB
 NEW = lambda m: MATS[m][2] if len(MATS[m]) > 2 else MATS[m][0]
 KEEP_SA = ('displayFace', 'depthComparisonFunction', 'stencilReadMask', 'stencilWriteMask')      # render settings of the face taken from Star Allies
 KEEP_ALL = ()      # render settings taken from Star Allies for every material (boss_models.py)
-PASS = (1, 1, 2, 1, 2, 1, 1, 2)                              # Deluxe pass -> Star Allies pass (1 geometry buffer, 2 depth)
+PASS = (1, 1, 2, 3, 4, 1, 1, 2)      # Deluxe pass -> Star Allies pass (1 geometry buffer, 2 depth, 3 dotted picture, 4 its lines; 0, lit at once, would only serve the mirror floor of the last fight, which is not drawn yet). Deluxe's drawing by passes takes no place 3 or 4 (table 1328000 + 676)
+if os.environ.get('SA_BOSS') in ('void', 'voidex'): PASS = (0,) + PASS[1:]      # the last fight's mirror floor draws the models lit at once
 SEE_THROUGH = set()                                          # materials drawn see-through over the finished picture, by Star Allies' name
 SEEN = ('displayFace', 'renderPass', 'blendEnabled', 'colorBlendFunction', 'sourceColorBlendFactor', 'destinationColorBlendFactor', 'channelMask', 'renderOrder', 'depthWriteEnabled', 'depthComparisonFunction', 'stencilTestEnabled')
-SEE = (0, 1, 2, 1, 2, 0, 1, 2)                               # the same for see-through materials: 0 is Star Allies' own drawing over the finished picture
+SEE = (0, 3, 2, 1, 4, 0, 1, 2)                               # the same for see-through materials: 0 is Star Allies' own drawing over the finished picture; Deluxe never draws those with 1
 DX_BLOCKS = ['shape', 'skeleton', 'material', 'model', 'view', 'light', 'fog', 'sss']
 SA_BLOCK = {'shape': 'shape', 'skeleton': 'bone', 'material': 'material', 'model': 'model', 'view': 'view', 'light': 'light', 'fog': 'fog'}
 SA_SYMBOL = {'shape': 'Shapes', 'skeleton': 'Bones', 'material': 'Materials', 'model': 'Models', 'view': 'Views', 'light': 'Lights', 'fog': 'Fog', 'sss': 'SssBlock'}
@@ -81,6 +83,7 @@ def pointers(d):
 
 # ------------------------------------------------------------------ shader machine code (Maxwell)
 SCHED, NOP, EXIT = 0x001F8000FC0007E0, 0x50B0000000070F00, 0xE30000000007000F
+PLACED = 'vInstance', 'vEftInst'      # where the model stands, how old the particle is: not from the model's own corners
 INPUT = {'tangent': 'tangent0', 'color': 'color0'}          # Deluxe's names of two vertex inputs
 # Deluxe gives every vertex input a fixed place by its name (_p0, _n0, _i0, _i1, _w0, _w1, _c0-2, _u0-4, _t0-1: the program's 0x888020)
 PLACE = {n: i for i, n in enumerate('position normal index index1 weight weight1 color0 color1 color2 uv0 uv1 uv2 uv3 uv4 tangent0 tangent1'.split())}
@@ -91,6 +94,15 @@ def place(name):
     n = name[2:] if name.startswith('i_') else name
     n = {'position0': 'position', 'normal0': 'normal', 'index0': 'index', 'weight0': 'weight'}.get(n, n)
     return PLACE[INPUT.get(n, n)]
+
+
+def no_particle(code):
+    """A material that can also be a particle's reads the particle's age (eftinst0.w, input 15). A model has none (46e3c gives it three rows only): an input that is not bound is 0, 0, 0, 1."""
+    code = bytearray(code)
+    for p in words(code):
+        w, = U('<Q', code, p); a = w >> 20 & 0x3ff
+        if w >> 51 == 0xefd8 >> 3 and 0x170 <= a < 0x180: assert w >> 47 & 3 == 0; P('<Q', code, p, imm(w & 255, bits(1.0 if a == 0x17c else 0.0)))
+    P('<I', code, 0x1c, U('<I', code, 0x1c)[0] & 0x0FFFFFFF); return code
 
 
 def move_inputs(code, to):
@@ -198,6 +210,9 @@ def patch_plain(code):
     for e in ex: P('<Q', code, e, bra(e, at))
     P('<I', code, 0x48, 0xfffff); return code
 
+# the dotted picture (passes 3 and 4) has a block and a picture of its own: they take the places of two things these passes do not have, the fog and the characters' shadows (halfpic.c puts them there while it draws)
+DOTS = {'halftoneDot': 'SamplerShadowMapChara'}
+
 
 # ------------------------------------------------------------------ one shader container (BNSH)
 class Shader:
@@ -227,13 +242,14 @@ def port_shader(sa_bnsh, dx_bnsh, z, passes=PASS):
             if 'Lights' in blk[k]:
                 if v == 0 and k: forward_light(code, blk[k]['Lights'] + 3)
                 move_light(code, blk[k]['Lights'] + 3)
-            if k == 0: code, _ = move_inputs(patch_vertex(code), {y: place(x) for x, y in R[0][0] if y >= 0 and not x.startswith('vInstance')})
+            if k == 0: code, _ = move_inputs(patch_vertex(no_particle(code) if any(x == 'vEftInst0' for x, _ in R[0][0]) else code), {y: place(x) for x, y in R[0][0] if y >= 0 and not x.startswith(PLACED)})
             elif v == 1 and one: code = patch_plain(code); R[4][1] = [('outColor%d' % j, j) for j in range(4)]
             elif v == 1 and R[4][1]: code = patch_geometry(code, z)
             new[v, k] = (ct, head, bytes(code), cd)
-        R[0][0] = [(x, place(x)) for x, _ in R[0][0] if not x.startswith('vInstance')] + [('gl_InstanceID', -1)]; R[0][4] = [('InstanceArrayBlock', 0)]
+        R[0][0] = [(x, place(x)) for x, _ in R[0][0] if not x.startswith(PLACED)] + [('gl_InstanceID', -1)]; R[0][4] = [('InstanceArrayBlock', 0)]
         if v == 1 and R[4][1]: R[4][1] = R[4][1] + [('outColor4', 4)]
-        R[4][2] = [(SAMPLER.get(x, x), y) for x, y in R[4][2]]
+        R[4][2] = [(DOTS.get(x) or SAMPLER.get(x, x), y) for x, y in R[4][2]]
+        for k in (0, 4): R[k][3] = [('Fog' if x == 'Halftone' else x, y) for x, y in R[k][3]]
     # code goes right after the old code, everything behind it moves
     end = sec[4][1] + sec[4][2]; blob, where = bytearray(), {}
     for key, (ct, head, code, cd) in new.items():
@@ -285,7 +301,7 @@ def port_archive(dx, sa):
         bn, facts = port_shader(cut(A[1], g1), cut(A[0], g0), MATS[mat][1], SEE if mat in SEE_THROUGH else PASS); w.ptr(m, w.string('TopL_' + nm))
         op = q[0](D + 0x18); r = w.put(A[0][op:op + 0x50]); w.ptr(m + 0x18, r); on = dic(0, q[0](D + 0x20)); w.ptr(m + 0x20, w.table(on))
         for z in range(2): w.ptr(r + 0x28 * z, w.string(on[z])); w.ptr(r + 0x28 * z + 8, w.table(dic(0, q[0](op + 0x28 * z + 8))))
-        an = dic(1, q[1](S + 0x30)); at = A[1][q[1](S + 0x28):][:2 * len(an)]; keep = [z for z, x in enumerate(an) if not x.startswith('inst')]
+        an = dic(1, q[1](S + 0x30)); at = A[1][q[1](S + 0x28):][:2 * len(an)]; keep = [z for z, x in enumerate(an) if not x.startswith(('inst', 'eftinst'))]
         assert keep == list(range(len(keep))); an = an[:len(keep)]; at = bytes(v for z in keep for v in (at[2 * z], place(an[z]))); w.ptr(m + 0x28, w.put(at)); w.ptr(m + 0x30, w.table([INPUT.get(x, x) for x in an])); loc = {at[2 * z + 1]: z for z in keep}
         sn = [x for x in dic(1, q[1](S + 0x40)) if x.startswith('albedo')]; sy = [('texture_a' + x[6:], x) for x in sn] + [(b, a) for a, b in DX_SAMPLERS]
         r = w.room(16 * len(sy)); w.ptr(m + 0x38, r); w.ptr(m + 0x40, w.table([x for _, x in sy]))
@@ -325,16 +341,16 @@ def port(dxd, sad):
     room, ptr, string, table = w.room, w.ptr, w.string, w.table
     fsha = port_archive(dx, sa); td = sad if b'BNTX' in sad else TEX_FROM; b = td.find(b'BNTX'); assert b >= 0, 'no textures: name a file in TEX_FROM'; tex = bytearray(td[b:b + U('<I', td, b + 0x1c)[0]]); tex[8:12] = dxd[dxd.find(b'BNTX') + 8:][:4]
     # skeleton: Star Allies' bones under one still bone that turns and scales them to Deluxe's stance, plus the names the fight looks up
-    sbo = sq(sa.sk + 0x18); ns_, nr_ = U('<HH', sad, sa.sk + 0x4e); names, recs = [], []; W = {}
+    sbo = sq(sa.sk + 0x18); ns_, nr_ = U('<HH', sad, sa.sk + 0x4e); names, recs = [], []; W = {}; ROOT = sa.bones[0]
     for i, n in enumerate(sa.bones):
-        r = sbo + 96 * i; par, = U('<h', sad, r + 0x2a); pn = sa.bones[par] if par >= 0 else None; pn = ADJUST if pn == 'TopL' else pn
+        r = sbo + 96 * i; par, = U('<h', sad, r + 0x2a); pn = sa.bones[par] if par >= 0 else None; pn = ADJUST if pn == ROOT else pn
         names.append(n); recs.append((pn, U('<hh', sad, r + 0x2c), sad[r + 0x34:r + 0x60]))
-        if i == 0: assert n == 'TopL'; names.append(ADJUST); recs.append(('TopL', (-1, -1), struct.pack('<I10f', 0x01001001, SCALE, SCALE, SCALE, 0, TURN, 0, 1, *SHIFT)))
+        if i == 0: names.append(ADJUST); recs.append((ROOT, (-1, -1), struct.pack('<I10f', 0x01001001, SCALE, SCALE, SCALE, 0, TURN, 0, 1, *SHIFT)))
     bill = {n: sa.bones[z] for i, n in enumerate(sa.bones) for z in U('<H', sad, sbo + 96 * i + 0x30) if z < len(sa.bones)}      # whose turn to the camera a bone shares: without it the game stops at a bone that only follows another
     import geo
     kd = geo.skel(dx)
     for n, follow in HELPERS:
-        t = (0, 0, 0) if follow else tuple(kd['W'][dx.bones.index(n)][r][3] for r in range(3)); names.append(n); recs.append((follow or 'TopL', (-1, -1), struct.pack('<I10f', 0x0f001001 if follow else 0x07001001, 1, 1, 1, 0, 0, 0, 1, *t)))
+        t = (0, 0, 0) if follow else tuple(kd['W'][dx.bones.index(n)][r][3] for r in range(3)); names.append(n); recs.append((follow or ROOT, (-1, -1), struct.pack('<I10f', 0x0f001001 if follow else 0x07001001, 1, 1, 1, 0, 0, 0, 1, *t)))
     at = {n: i for i, n in enumerate(names)}; assert len(at) == len(names); ks = room(0x40); P('<4sI', o, ks, b'FSKL', U('<I', dxd, dx.sk + 4)[0]); bo = room(96 * len(names))
     for i, (n, (pn, idx, body)) in enumerate(zip(names, recs)):
         assert pn is None or at[pn] < i, n; ptr(bo + 96 * i, string(n)); P('<4hHH', o, bo + 96 * i + 0x28, i, at[pn] if pn else -1, *idx, at[bill[n]] if n in bill else 0xffff, 0); o[bo + 96 * i + 0x34:bo + 96 * i + 0x60] = body

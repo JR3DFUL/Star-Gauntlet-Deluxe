@@ -87,12 +87,12 @@ static u32 hexhash(const char *s) { u32 h = 0; for (int i = 1; i < 9; i++) h = h
 static Native *natlist[4096]; static int nnat;
 void vm_native(const char *name, NativeFn fn) { Native *n = vm_alloc(sizeof *n); n->name = name; n->hash = *name == '#' ? hexhash(name) : vm_hash(name); n->fn = fn; put(n->hash, K_NAT, n); if (nnat < 4096) natlist[nnat++] = n; }
 void vm_field(const char *name, int off) { Var *v = vm_alloc(sizeof *v); v->name = name; v->type = "int"; v->off = off; v->hash = *name == '#' ? hexhash(name) : vm_hash(name); put(v->hash, K_VAR, v); }
-NativeFn (*vm_guess)(const char *name);
+NativeFn (*vm_guess)(const char *name); int vm_twin;      /* vm_guess has found it under its second name */
 NativeFn vm_nat(const char *n) { Native *q = get(vm_hash(n), K_NAT); return q ? q->fn : 0; }
 static Native *miss[2048]; static int nmiss;
 int vm_missing(char *out, int cap) { int o = 0; for (int i = 0; i < nmiss; i++) { const char *s = miss[i]->name; char t[16]; char *e = put_i(t, miss[i]->calls); *e = 0; if (o + s_len(s) + 20 > cap) break; for (char *q = t; *q;) out[o++] = *q++; out[o++] = ' '; while (*s) out[o++] = *s++; out[o++] = '\n'; } out[o] = 0; return nmiss; }
 
-static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 4}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"OColl.Polygon2", 80}, {"Mint.FixedString", 160}, {0, 0}};
+static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Resident.SceneSwitchSfxAnimRecipe", 40}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 12}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"Lyt.PaneRef", 16}, {"Lyt.GroupRef", 16}, {"Hel.Geo.Sphere3", 28}, {"Hel.Geo.TimeIntersectionResult3", 20}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ResFileRef", 8}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"OColl.Polygon2", 80}, {"Mint.FixedString", 160}, {0, 0}};
 /* engine types the scripts hold by value; every other engine type is held as a pointer */
 static const char *VAL[] = {"Scn.Step.Chara.Desc", "Scn.Step.CharaUtil.AttackInfo", "Scn.Step.CharaUtil.DamageInfo", "Scn.Step.CharaUtil.HelperAITargetPtr", "Scn.Step.CharaUtil.MapCollResult", "Scn.Step.CharaUtil.RayCheckResult", "Scn.Step.Hero.AIOrderData", "Scn.Step.Item.Desc", "Scn.Step.OColl.HitBranchProxy", "Scn.Step.OColl.OwnerIdList", "Scn.Step.OColl.OwnerPtr", "Scn.Step.OColl.AttackBranchProxy", "Scn.Step.Gimmick.BasicObjSetDesc", "Scn.Step.MaproPos", 0};
 static int szof(Cls *c);
@@ -114,6 +114,7 @@ static int szof(Cls *c) {
 int vm_item(u32 h) { Cls *c = get(h, K_CLS); if (c && !(c->flag & 0x100 && !c->nvar)) return c->flag & 4 ? szof(c) : 0; const char *s = get(h, K_NAME); return s && size_var(s) > 8 ? size_var(s) : 0; }
 int vm_size(const char *t) { Cls *c = get(vm_hash(t), K_CLS); return c ? szof(c) : size_var(t); }
 Cls *vm_cls(const char *n) { return get(vm_hash(n), K_CLS); }
+Cls *vm_cls_of(u32 h) { return get(h, K_CLS); }      /* by the word that names it (a type handed over by a script) */
 Fn *vm_fn(const char *c, const char *s) { return get(hash2(c, s), K_FN); }
 static void init_cls(Cls *c) { if (c->flag & 0x10000) return; c->flag |= 0x10000; szof(c); Fn *f = get(hash2(c->name, "__Init()"), K_FN); if (f) vm_call(f, 0, 0); }
 
@@ -124,7 +125,7 @@ const char **vm_skip; static void skip0(Fiber *t, Reg *a) { a[0].u = 0; } static
 static Native n_skip0 = {"skipped", 0, skip0}, n_skipv = {"skipped", 0, skipv};
 static Native *skipped(Fn *g) { if (vm_skip) for (int i = 0; vm_skip[i]; i++) { const char *a = vm_skip[i], *b = g->c->name; while (*a && *a == *b) a++, b++; if (!*a) { const char *n = g->name; return (n[0] == 'b' && n[1] == 'o') || (n[0] == 'i' && n[1] == 'n') || (n[0] == 'f' && n[1] == 'l') ? &n_skip0 : &n_skipv; } } return 0; }
 static Native *nat_of(Module *m, int x) {
-    if (!m->lk[x]) { Native *n = get(m->xref[x], K_NAT); if (!n) { n = vm_alloc(sizeof *n); n->hash = m->xref[x]; const char *s = nm(n->hash); char *c = vm_alloc(s_len(s) + 1); memcpy(c, s, s_len(s)); n->name = c; if (vm_guess) n->fn = vm_guess(c); put(n->hash, K_NAT, n); if (nmiss < 2048) miss[nmiss++] = n; static int told; if (told++ < 2000) vm_logf(n->fn ? "answered by guess: %s, first in %s" : "NOBODY ANSWERS %s, first in %s", c, m->name); } m->link[x] = n; m->lk[x] = 1; }
+    if (!m->lk[x]) { Native *n = get(m->xref[x], K_NAT); if (!n) { n = vm_alloc(sizeof *n); n->hash = m->xref[x]; const char *s = nm(n->hash); char *c = vm_alloc(s_len(s) + 1); memcpy(c, s, s_len(s)); n->name = c; vm_twin = 0; if (vm_guess) n->fn = vm_guess(c); put(n->hash, K_NAT, n); if (nmiss < 2048) miss[nmiss++] = n; static int told; if (told++ < 2000) vm_logf(vm_twin ? "its other name: %s, first in %s" : n->fn ? "answered by guess: %s, first in %s" : "NOBODY ANSWERS %s, first in %s", c, m->name); } m->link[x] = n; m->lk[x] = 1; }
     return m->link[x]; }
 
 void vm_start(Fiber *t, Fn *f, int n, const Reg *a) {

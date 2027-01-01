@@ -10,7 +10,7 @@
   <img alt="Status: in testing" src="https://img.shields.io/badge/status-in%20testing-yellow">
 </p>
 
-<p align="center">More than 120 fights from five games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
+<p align="center">More than 140 fights from seven games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
 
 > [!IMPORTANT]
 > Star Gauntlet Deluxe does not include any game. You need a legal dump of **Kirby's Return to Dream
@@ -40,7 +40,9 @@ Put your copies of the optional games into a folder named `games`, open `Setup S
 | Dream Land | Optional | 16 fights, Kirby (1992) |
 | Adventure | Optional | 44 fights, Kirby (1993) |
 | Dream Land 2 | Optional | 15 fights, Kirby (1995) |
-| Star Allies | Optional | 14 fights |
+| Dream Land 3 | Optional | 12 fights, Kirby (1997), Gooey |
+| Kirby 64 | Optional | 5 fights |
+| Star Allies | Optional | 15 fights |
 
 [Install](docs/player/install.md#supported-games) has the supported versions, with their sizes and checksums.
 
@@ -60,9 +62,10 @@ the buttons are those of the Switch game. F1, or Home on a controller, opens PC 
 - **Magolor's screen:** talk to Magolor to choose the run. It has presets for each game (normal, hard, both) and
   for all games, every boss in a tab of its game, and the order: chronological, original lists, sequence, random or
   grouped random. It shows only the games you have set up.
-- **Characters:** the mask clerk in the ship changes who you play. Kirby (1992), Kirby (1993) and Kirby (1995) move and fight as in
-  their own games, in the fights of every game.
-- **Animal friends:** Rick, Kine or Coo waits in the rest rooms for Kirby (1995) and comes along into the fights.
+- **Characters:** the mask clerk in the ship changes who you play. Kirby (1992), Kirby (1993), Kirby (1995) and Kirby (1997)
+  move and fight as in their own games, in the fights of every game. Player two can be Gooey (1997).
+- **Animal friends:** Rick, Kine or Coo waits in the rest rooms for Kirby (1995) and comes along into the fights. For
+  Kirby (1997) it is Rick, Kine, Coo, Nago, ChuChu or Pitch: press X beside the friend to get on, and X again to get off.
 - **Looks:** colors and widescreen for the Dream Land fights, Deluxe's outlines, and how bosses and characters are
   named, in Magolor's Settings tab.
 - **Graphics:** resolutions up to 4K, widescreen up to 32:9, 60 or 30 fps, borderless and full screen.
@@ -73,8 +76,9 @@ Some settings need a restart.
 
 ## Co-op (experimental)
 
-Up to four players on one computer, joining as in Return to Dream Land Deluxe. The fights of Star Allies have been
-tested with two to four players, the others less. It is experimental and has known bugs.
+Up to four players on one computer, joining as in Return to Dream Land Deluxe. All
+fifteen fights of Star Allies have been won by two players in automatic tests, with help on damage. Three and four players are hardly tested. It is
+experimental and has known bugs.
 
 ## Saves
 

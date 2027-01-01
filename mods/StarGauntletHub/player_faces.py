@@ -1,6 +1,6 @@
-"""player_faces.py <Deluxe's romfs> <output romfs> [--dream-land <rom> <dl1_portrait.dll>] [--dream-land-2 <rom> <dl2_portrait.dll>] [--adventure <rom> <adv_portrait.dll>] [--star-allies <its romfs>]
+"""player_faces.py <Deluxe's romfs> <output romfs> [--dream-land <rom> <dl1_portrait.dll>] [--dream-land-2 <rom> <dl2_portrait.dll>] [--adventure <rom> <adv_portrait.dll>] [--dream-land-3 <rom> <dl3_start.bin> <dl3_portrait.dll>] [--star-allies <its romfs>]
 The faces of the characters from other games: in the health display and in the character select. Everything is made on this PC from the player's own files:
-the original Kirby (1992) and that of Dream Land 2 (1995) from their games' figures, the Star Allies friends from their signs there.
+the original Kirbys (1992, 1993, 1995, 1997) from their games' figures, the Star Allies friends from their signs there.
 In the health display each of them gets panes, pictures and animations of his own; hub.c picks them by the name "Sg" and the first word in WHO.
 """
 import ctypes, os, re, struct, sys
@@ -12,7 +12,7 @@ PANEL = os.path.join('lyt', 'Cmn', 'HeroPanel', 'Parts.arc.cmp')
 RIDERS = os.path.join('lyt', 'Cmn', 'LandiaIcon', 'Parts.arc.cmp')      # the same display while the players ride Landia
 MASKS = os.path.join('lyt', 'YyCmn', 'OmenSs', 'Parts.arc.cmp')
 # the characters: the name hub.c asks for (it puts "Sg" in front), which pictures, and the masks he is chosen with ([]: with none yet). One more: a line here and one in hub.c (CHARACTER)
-WHO = [('Kirby1992', 'kirby1992', ['KirbyGreen']), ('Kirby1993', 'kirby1993', ['KirbyBlue']), ('Kirby1995', 'kirby1995', ['KirbyYellow']),
+WHO = [('Kirby1992', 'kirby1992', ['KirbyGreen']), ('Kirby1993', 'kirby1993', ['KirbyBlue']), ('Kirby1995', 'kirby1995', ['KirbyYellow']), ('Kirby1997', 'kirby1997', ['Kirby']), ('Gooey1997', 'gooey1997', ['Gooey']),
        ('WaddleDee', 'waddledee', ['Waddledee', 'CastWaddleDee']), ('KnuckleJoe', 'knuckle', ['Bonkers'])]
 # The Kirbys of the Game Boy in the other colours of the menu's setting (grey, pink, blue; without a letter: green): the figure in its shades, the card in one that goes with them
 # (that of 1995 a little darker, as they are two). hub.c puts the letter behind the name
@@ -20,7 +20,7 @@ TINTS = {'a': (((0xF8, 0xF8, 0xF8), (0xB0, 0xB0, 0xB0), (0x60, 0x60, 0x60), (0x1
          'b': (((0xFF, 0xF0, 0xF4), (0xF8, 0xA8, 0xC0), (0xB8, 0x50, 0x78), (0x40, 0x18, 0x28)), (0xD0, 0x70, 0x94)),
          'c': (((0xE8, 0xF4, 0xFF), (0x88, 0xB4, 0xF0), (0x38, 0x60, 0xA8), (0x10, 0x18, 0x38)), (0x58, 0x84, 0xCC))}
 HURT = (0xD8, 0x30, 0x38)                               # the card's colour when he is hurt; beaten it turns grey
-CARDS = {'kirby1992': ((0x5C, 0x96, 0x60), (0x3C, 0x62, 0x40)), 'kirby1993': ((0x3F, 0x8F, 0xA8), (0x29, 0x5D, 0x6D)), 'kirby1995': ((0x5A, 0x6E, 0xB4), (0x3A, 0x48, 0x78))}      # well, tired
+CARDS = {'kirby1992': ((0x5C, 0x96, 0x60), (0x3C, 0x62, 0x40)), 'kirby1993': ((0x3F, 0x8F, 0xA8), (0x29, 0x5D, 0x6D)), 'kirby1995': ((0x5A, 0x6E, 0xB4), (0x3A, 0x48, 0x78)), 'kirby1997': ((0x8E, 0x6C, 0xB8), (0x5C, 0x46, 0x78)), 'gooey1997': ((0xD8, 0x8A, 0x3C), (0x8C, 0x59, 0x27))}      # well, tired
 SIGNS = {'waddledee': ('AbilityParasolImage^t', (0xF2, 0x7B, 0x3A)), 'knuckle': ('AbilityFighterImage^t', (0x3F, 0x74, 0xDC))}
 
 for _t, (_, _c) in TINTS.items():
@@ -81,6 +81,18 @@ def kirby1993(rom, dll):
         rom = g.read()
     out, box = ctypes.create_string_buffer(4 * 4096), (ctypes.c_int * 16)()
     if not f(rom, len(rom), out, box):
+        return None
+    return [Image.frombytes('RGBA', (32, 32), out.raw[4096 * i:4096 * i + 4096], 'raw', 'BGRA').crop(box[4 * i:4 * i + 4]) for i in range(4)]
+
+
+def kirby1997(rom, start, dll, who='dl3_kirby'):
+    """The same of Kirby's Dream Land 3; who = 'dl3_gooey': its second player"""
+    f = getattr(ctypes.CDLL(os.path.abspath(dll)), who)
+    f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_char_p, ctypes.c_uint32, ctypes.c_char_p, ctypes.POINTER(ctypes.c_int)]
+    with open(rom, 'rb') as g, open(start, 'rb') as h:
+        rom, start = g.read(), h.read()
+    out, box = ctypes.create_string_buffer(4 * 4096), (ctypes.c_int * 16)()
+    if not f(rom, len(rom), start, len(start), out, box):
         return None
     return [Image.frombytes('RGBA', (32, 32), out.raw[4096 * i:4096 * i + 4096], 'raw', 'BGRA').crop(box[4 * i:4 * i + 4]) for i in range(4)]
 
@@ -440,6 +452,11 @@ def main():
                 k[name] = p
                 for t, (shades, _) in TINTS.items() if function else ():
                     k[name + t] = kirby(rom, dll, function, shades)
+    if '--dream-land-3' in a:
+        for name, who in (('kirby1997', 'dl3_kirby'), ('gooey1997', 'dl3_gooey')):
+            p = kirby1997(*a[a.index('--dream-land-3') + 1:a.index('--dream-land-3') + 4], who)
+            if p:
+                k[name] = p
     s = signs(a[a.index('--star-allies') + 1]) if '--star-allies' in a else {}
     who = [w for w in WHO if w[1] in k or w[1] in s]
     who += [(n + t, w + t, []) for n, w, _ in who for t in TINTS if w + t in k]

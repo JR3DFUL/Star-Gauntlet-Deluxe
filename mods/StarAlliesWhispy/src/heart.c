@@ -6,7 +6,9 @@ static Heart hearts[100]; static Heart *ht(Obj *o) { Heart *h = o >= pool_o && o
 static int can_help(int k) { return k > 1 && k != 9 && k != 16 && k != 25 && (k < 28 || k == 31 || k > 55); }
 static int able_of[100]; static void able_set(Obj *o, int k) { able_of[ht(o) - hearts] = k; } static int able_get(Obj *o) { return able_of[ht(o) - hearts]; }
 NAT("Storage.Data.StepAbilityKindUtil.CanCreateHelper(int)") RI(can_help(a[1].i))
-static int heart_by; static void ht_new(Obj *o) { Heart *h = ht(o); m_set(h, 0, sizeof *h); able_of[h - hearts] = 0; h->o = o; h->by = heart_by; h->state = h->able = 1; f32 r = o->radius > 0 ? o->radius : .5f; h->box = (Box3){{-r, 0, -r}, {r, 2 * r, r}}; }
+static int heart_by; static void ht_new(Obj *o) { Heart *h = ht(o); m_set(h, 0, sizeof *h); able_of[h - hearts] = 0; h->o = o; h->by = heart_by; h->state = h->able = 1; }
+/* the box a heart has to hit: twice as wide and high as his centre is high, 3 deep, round that centre (196540 to 196588). The centre is from his Setting; InitAfterCreateModule may name another box after it (setBaseAmbit) */
+static void ht_box(Obj *o) { f32 r = o->center.y < 0 ? -o->center.y : o->center.y; V3 c = o->center; ht(o)->box = (Box3){{c.x - r, c.y - r, c.z - 1.5f}, {c.x + r, c.y + r, c.z + 1.5f}}; }
 static int ht_on(Heart *h) { return h->ok && h->state && h->able && h->o && h->o->live && !h->o->dying; }
 #define HT(i) ((Heart *)a[i].p)
 /* the heart over who takes one (engine 243720, 2438b4, 243ca8): each time a player raises a heart (AnimScriptThrowHelperBall) it comes up in 12 frames, sin 90t + 0.4 sin 180t, stays 60 and shrinks in 8, cos 90t; asked for again it stays longer. setIsShowForce keeps it */
@@ -21,15 +23,16 @@ NAT("Scn.Step.Chara.Obj.kibidangoTarget()") { a[0].p = ht(O(1)); } NAT("Scn.Step
 KT("isValid()const") RI(ht_on(HT(1))) KT("setIsValid(bool)") { HT(0)->ok = a[1].w != 0; } KT("setIsValidState(bool)") { HT(0)->state = a[1].w != 0; } KT("setIsEnableTarget(bool)") { HT(0)->able = a[1].w != 0; } KT("setBaseAmbit(const ref Hel.Geo.Aabb3)") { HT(0)->box = *B3(1); } KT("isPlaceAir()") RI(HT(1)->air) KT("setIsPlaceAir(bool)") { HT(0)->air = a[1].w != 0; }
 KT("pos()") { *V(0) = HT(1)->o->pos; } KT("prevPos()") { *V(0) = HT(1)->o->pos; } KT("centerPos()") { Obj *o = HT(1)->o; *V(0) = (V3){o->pos.x + o->center.x, o->pos.y + o->center.y, 0}; } KT("prevCenterPos()") { Obj *o = HT(1)->o; *V(0) = (V3){o->pos.x + o->center.x, o->pos.y + o->center.y, 0}; }
 KM("setIsValid(bool)") { HT(0)->mark = a[1].w != 0 && !W.mode_arena; /* AnimScriptDeadShort never shows the mark */ } KM("setIsShowForce(bool)") { HT(0)->force = a[1].w != 0; } KM("isShowForce()const") RI(HT(1)->force) KM("setOffset(const ref Hel.Vector3)") { HT(0)->moff = *V(1); } KM("setIsEffect(bool)") { }
+static int tempt_freed(Heart *h, int player);
 static void ht_hit(Heart *h, int player) {
+    if (tempt_freed(h, player)) return;
     char c[128]; cat(c, h->o->type, ".KibidangoReact", 128); if (!vm_cls(c)) cp(c, "Scn.Step.Chara.KibidangoReact", 128); Fn *f = vm_fn(c, "OnCollided(Scn.Step.Chara.Obj,int)"); vm_logf("a heart of player %d reaches %s", player, h->o->type + 15); if (!f) return; Reg r[2] = {{.p = h->o}, {.i = player}}; vm_call(f, 2, r); }
 KT("notifyCollide(int)") { ht_hit(HT(0), a[1].i); }
-static Heart *ht_near(Box3 *b, V3 at) { Heart *r = 0; f32 best = 1e9f; for (int i = 0; i < 96; i++) { Heart *h = &hearts[i]; if (!pool_o[i].live || !ht_on(h)) continue; V3 p = h->o->pos; if (b && (p.x + h->box.hi.x < b->lo.x || p.x + h->box.lo.x > b->hi.x || p.y + h->box.hi.y < b->lo.y || p.y + h->box.lo.y > b->hi.y)) continue; f32 x = p.x - at.x, y = p.y - at.y, d = x * x + y * y; if (d < best) { best = d; r = h; } } return r; }
+static Heart *tempt_heart(Box3 *b);      /* tempt.c: a turned player takes one too */
+static Heart *ht_near(Box3 *b, V3 at) { Heart *r = tempt_heart(b); f32 best = 1e9f; if (r) return r; for (int i = 0; i < 96; i++) { Heart *h = &hearts[i]; if (!pool_o[i].live || !ht_on(h)) continue; V3 p = h->o->pos; if (b && (p.x + h->box.hi.x < b->lo.x || p.x + h->box.lo.x > b->hi.x || p.y + h->box.hi.y < b->lo.y || p.y + h->box.lo.y > b->hi.y)) continue; f32 x = p.x - at.x, y = p.y - at.y, d = x * x + y * y; if (d < best) { best = d; r = h; } } return r; }
 NAT("Scn.Step.Component.kibidangoManager()") { a[0].p = &hearts[0]; } NAT("Scn.Step.Kibidango.Manager.isValid()const") RI(1) NAT("Scn.Step.Kibidango.Manager.requestMarkShow()") { mark_ask(1); } NAT("Scn.Step.Kibidango.Manager.requestMarkHide()") { mark_ask(0); }
 NAT("Scn.Step.Kibidango.Manager.findCollidedTarget(const ref Hel.Geo.Aabb3)") { Box3 *b = B3(2); *(Heart **)a[0].p = ht_near(b, (V3){(b->lo.x + b->hi.x) / 2, (b->lo.y + b->hi.y) / 2, 0}); } NAT("Scn.Step.Kibidango.Manager.findNearestTarget(const ref Hel.Geo.Aabb3,const ref Hel.Vector3)") { *(Heart **)a[0].p = ht_near(B3(2), *V(3)); }
 NAT("Scn.Step.Kibidango.TargetRef.isValid()const") RI(*(Heart **)a[1].p != 0) NAT("Scn.Step.Kibidango.TargetRef.obj()const") { a[0].p = *(Heart **)a[1].p; }
-/* his name with the dotted picture behind it, in story mode: the interface is Deluxe's here */
-NONE("Scn.Step.Chara.BossStagingUtil.StartHalftone(Scn.Step.Chara.Obj,Scn.Step.Info.BossNameKind,string)")
 /* the food he throws when he is a friend: Item.Desc is filled and handed to the item manager at once */
 typedef struct { int kind, sub, var, moving; V3 pos, vel; } ItemDesc;
 static ItemDesc item_desc; static int items_made; static void item_new(ItemDesc *d);
@@ -78,6 +81,8 @@ static void items_step(void (*heal)(int, f32), int (*can)(int), void (*got)(int,
         if (t->kind != 7 && !t->got) t->rot -= 2; o->visible = t->got || t->life > 120 || (t->life & 4); f32 q = t->rot * .0174533f, sn = m_sin(q), cs = m_sin(q + 1.570796f); o->mtx[0][0] = cs; o->mtx[0][1] = 0; o->mtx[0][2] = sn; o->mtx[1][0] = 0; o->mtx[1][1] = 1; o->mtx[1][2] = 0; o->mtx[2][0] = -sn; o->mtx[2][1] = 0; o->mtx[2][2] = cs;
         o->mtx[0][3] = o->pos.x; o->mtx[1][3] = o->pos.y; o->mtx[2][3] = o->pos.z; o->inst = 1; o->mtx_age = o->age; o->mtx_sc = o->visible ? 1 : .0001f; } }
 static void items_reset(void) { farewell = dance = 0; m_set(items, 0, sizeof items); items_age = items_made = pop_since = 0; for (int i = 0; i < 4; i++) items_taken[i] = 0; }
+/* every item whose box (twice its radius wide, 241a00: 0.3 for these kinds) touches the given one goes, without an effect (23ded0). An item that is already flying to a player goes too: the original does not ask */
+NAT("Scn.Step.Item.Manager.removeObjInAmbit(const ref Hel.Geo.Aabb3)") { Box3 *b = a[1].p; const f32 r = 0.3f; int n = 0; for (int i = 0; i < 60; i++) { Obj *o = &items[i].o; if (!o->live) continue; V3 p = o->pos; if (p.x - r > b->hi.x || p.x + r < b->lo.x || p.y - r > b->hi.y || p.y + r < b->lo.y || p.z - r > b->hi.z || p.z + r < b->lo.z) continue; o->live = 0; n++; } vm_logf("%d items cleared away", n); }
 static int items_live(void) { int n = 0; for (int i = 0; i < 60; i++) n += items[i].o.live != 0; return n; }
 /* in story mode the dark heart flies off to the right, the players run after it one by one, the picture goes black (DemoDarkStar.AnimScriptEscape), and the fight is handed back. The arena does not wait for that flight: it goes on when everybody has danced */
 static void farewell_step(void) { static int flown; if (!farewell) flown = 0; if (farewell < 0) return; int star = 0; for (int i = 0; i < 96; i++) if (pool_o[i].live && has(pool_o[i].type, "DemoDarkStar")) { star = 1; if (s_eq(pool_o[i].anim_name, "Escape")) flown++; if (SC.black && W.frame >= SC.black) { flown = 9999; pool_o[i].live = 0; } } if (farewell && dance != 1) farewell++; if (flown > (W.mode_arena ? 100 : 600) || (W.mode_arena && dance == 2 && farewell > 40) || (farewell && !star && farewell > 60 && dance != 1) || farewell > (W.mode_arena ? 900 : 1500)) { farewell = -1; ev(EV_CLEAR, 0, 0, 0, 0, (V3){0, 0, 0}, 1); } }

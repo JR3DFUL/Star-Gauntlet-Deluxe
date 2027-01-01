@@ -77,7 +77,8 @@ typedef struct AdvView {
   u8 cost;                      /* outside player: bars the original has taken from its own Kirby in this step (being swallowed and the like) */
   u8 held;                      /* outside player: 1 = something of the original's has hold of Kirby and moves him (swallowed, thrown, a scene): put the character at kx, ky until it is 0 again */
   int nsfx; u8 sfx[4]; int nmusic; u8 music[4];
-  u8 konground, kmouth /* he has something in it */, kthru /* he is dropping through a floor */, kladder;      /* the world only */
+  u8 konground, kmouth /* he has something in it */, kthru /* he is dropping through a floor */, kladder;      /* the world only; kmouth in the fights too */
+  u8 kbreath;                   /* he breathes in */
 } AdvView;
 #define ADV_FEET 7
 
@@ -98,7 +99,7 @@ typedef struct Adv {
   AdvLatch page[2], shown, work; AdvLatch ready_page[2]; /* as they were at the start of the fight */ u8 s68, s69; u16 serial[ADV_SLOTS]; u8 fresh; u8 known[ADV_SLOTS]; u16 knownser[ADV_SLOTS];
   u32 frame, ev; int nsfx, nmusic; u8 sfx[4], music[4]; int last_ability; u32 bghash; s32 lkx, lky;
   int asks /* in its last step his state came to the original's own question for a door: Up at one would take it */, whole /* the door action is shown to its end; else it stops where he goes in */; int leave /* the door action of the original runs, since so many steps */; int outside, oleft; s32 ox, oy; int hits[ADV_SLOTS]; u8 hitage[ADV_SLOTS]; u8 take[ADV_SLOTS]; int life_was; u8 hurtbar; int kept; int force;
-  int world; s32 orgx, orgy, gorgx, gorgy /* the same for the ground: only another one while he rides */; int riding; AdvSolid solid; void *suser; int probe, pdx, pdy; s32 px, py; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru, holds /* Back Drop, Throw: he has it in his arms */; u8 last_mouth, burst[ADV_SLOTS]; AdvGCache gc[64]; AdvOffer of[ADV_MAXOFFER];
+  AdvBoss visit /* another room to go to than the boss' */; int world; s32 orgx, orgy, gorgx, gorgy /* the same for the ground: only another one while he rides */; int riding; AdvSolid solid; void *suser; int probe, pdx, pdy; s32 px, py; int hurt, hurt_right, give, give_wait, offering, making, spat, gone, thru, holds /* Back Drop, Throw: he has it in his arms */; u8 last_mouth, burst[ADV_SLOTS]; AdvGCache gc[64]; AdvOffer of[ADV_MAXOFFER];
 } Adv;
 
 /* From power on into the fight by the original's own program: title, new game, then its own door routine leads to the boss' room. ines = the player's own file
@@ -134,6 +135,12 @@ int adv_world_door(Adv *d);                                             /* he go
 void adv_world_shift(Adv *d, s32 x, s32 y);                          /* moves him by whole pixels and leaves everything else as it is: something that is not in the ground (the edge of the picture) holds him back */
 int  adv_world_hurt(Adv *d, int points, int from_right);             /* points: 48 = all, 8 = one bar, through the original's own routine, in the next step. 0 while he cannot be hurt */
 void adv_world_health(Adv *d, int points);                           /* 0..48; 0 = he dies */
+/* One of the original's creatures as it is when nobody disturbs it, for a room of somebody else's: d starts the game (a second Adv, about half a second), goes to a room where the original has such a creature and
+   writes down what its own program draws there, step by step, until it comes round again. The one that gives Throw is the beaten Rolling Turtle, as he lies there after his fight. power = the number of the ability it gives. 0 = there is none. */
+#define ADV_IDLE_POSES 24
+#define ADV_IDLE_STEPS 256
+typedef struct AdvIdle { int power, poses, steps, low /* its lowest pixel under its middle */, floats /* it keeps so many pixels above the ground */; u8 obj[4][4]; u8 pose[ADV_IDLE_STEPS]; s8 up[ADV_IDLE_STEPS] /* it bobs: so many pixels lower */; AdvGroup g[ADV_IDLE_POSES]; } AdvIdle;
+int  adv_idle(Adv *d, const u8 *ines, u32 size, int power, AdvIdle *out);
 int  adv_give(Adv *d, int power);                                    /* he gets this ability (0..24) by swallowing it */
 /* a thing he may inhale, every frame anew: its middle, its half size, what it gives (-1 nothing). Returns 0 = free, 1 = on its way into his mouth, 2 = in it, -1 = no place */
 int  adv_world_offer(Adv *d, int id, s32 x, s32 y, s32 hw, s32 hh, int power);

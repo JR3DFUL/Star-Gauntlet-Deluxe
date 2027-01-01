@@ -78,7 +78,7 @@ static void world_after_inhale(Dl1 *d,GB *g){ int i; for(i=0;i<DL1_MAXOFFER;i++)
 
 /* at the start of the original's collision pass, bank 5 in */
 static void world_work(Dl1 *d,GB *g){ int i; u8 r[8]; for(i=0;i<8;i++) r[i]=g->r[i];
-  if(d->hurt){ int c=12; u8 k=W(0xD140+c); if(!W(0xD3F5)&&!W(0xD3E1)&&!W(0xD3E2)&&W(0xD086)){ W(0xD140+c)=(u8)(W(0xD140)+(d->hurt_right?16:-16)); W(0xD40B)=(u8)d->hurt; W(0xD40F)=0; g->r[0]=0; g->r[1]=(u8)c; gb_call(g,-1,0x4423,60000); W(0xD140+c)=k; } d->hurt=0; }
+  if(d->hurt){ int c=12,last=d->hurt>999; u8 k=W(0xD140+c); if(last){ d->hurt=W(0xD086); W(0xD3F5)=0; } if(!W(0xD3F5)&&!W(0xD3E1)&&!W(0xD3E2)&&W(0xD086)){ W(0xD140+c)=(u8)(W(0xD140)+(d->hurt_right?16:-16)); W(0xD40B)=(u8)d->hurt; W(0xD40F)=0; g->r[0]=0; g->r[1]=(u8)c; gb_call(g,-1,0x4423,60000); W(0xD140+c)=k; } if(last) W(0xD086)=0; d->hurt=0; }
   for(i=0;i<8;i++) g->r[i]=r[i]; world_offers(d,g); }
 
 /* returns 1 if the hook is done */
@@ -127,7 +127,7 @@ void dl1_world_put(Dl1 *d,s32 x,s32 y){ GB *g=&d->gb; int i; if(!d->world) retur
   W(0xD05C)=(u8)(72+(((x>>8)-8)&15)); W(0xD05D)=80; W(0xD140)=W(0xD0A1)=(u8)(W(0xD05C)+8); W(0xD150)=W(0xD0D1)=88;      /* the window's x is always a whole number of blocks */
   d->orgx=(x>>8)-WB-W(0xD05C); d->orgy=(y>>8)-WB-80; for(i=0;i<256;i++) W(0xC100+i)=0; }
 int dl1_world_hurt(Dl1 *d,int power,int from_right){ GB *g=&d->gb; if(!d->world||power<1||d->hurt||W(0xD3F5)||W(0xD3E1)||W(0xD3E2)||!W(0xD086)) return 0; d->hurt=power>255?255:power; d->hurt_right=from_right; return 1; }
-void dl1_world_health(Dl1 *d,int n){ GB *g=&d->gb; if(n<0) n=0; if(n>W(0xD087)) n=W(0xD087); W(0xD086)=(u8)n; }
+void dl1_world_health(Dl1 *d,int n){ GB *g=&d->gb; if(n<1){ if(d->world&&W(0xD086)) d->hurt=1000; return; } if(n>W(0xD087)) n=W(0xD087); W(0xD086)=(u8)n; }      /* 0: the last blow, taken in the next step */
 int dl1_world_offer(Dl1 *d,int id,s32 x,s32 y,s32 hw,s32 hh){ int i,f=-1; Dl1Offer *o; GB *g=&d->gb; s32 kx,ky,px,py; if(!d->world) return -1;
   for(i=0;i<DL1_MAXOFFER;i++){ if(d->of[i].used&&d->of[i].id==id) break; if(!d->of[i].used&&f<0) f=i; }
   if(i==DL1_MAXOFFER){ if(f<0) return -1; i=f; dl_zero(&d->of[i],sizeof(Dl1Offer)); d->of[i].used=1; d->of[i].id=id; }

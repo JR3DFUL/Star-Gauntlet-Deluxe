@@ -1,6 +1,6 @@
 """makeui.py <out.arc> : the user's own Star Allies countdown layout (StepReviveCountdown) for Deluxe, plus the partners' HUD pictures, as one layout archive.
    Input and output are game data: they stay on this PC. The layouts keep every place, size, colour and movement of Star Allies; changed are the version mark (8.3 -> 9.0),
-   the font's file name (Deluxe's Kurokane with outline) and the texture container's head.
+   the fonts' file names (the same typefaces as Deluxe calls them) and the texture container's head.
    Partners (table PARTNERS): name in the DLL, where the picture comes from. dee: Deluxe's own mask shop picture; joe: Star Allies' HUD symbol in its own colours"""
 import sys,struct
 sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__)))
@@ -59,11 +59,19 @@ def names_section(t,L):
     b=bytearray(struct.pack('<4sII',t,0,len(L))); off=4*len(L); s=b''
     for n in L: b+=struct.pack('<I',off+len(s)); s+=n.encode()+b'\0'
     b+=s; b+=bytes(-len(b)%4); struct.pack_into('<I',b,4,len(b)); return bytes(b)
+def fonts(x):
+    """the fonts of a layout, in their order (each text names its font by its place in this list), under the names Deluxe gives the same typefaces: OLM, the one with outline, is OL-M there, and all are scalable"""
+    r=[]
+    for i in range(U('<H',x,8)[0]):
+        n=cs(x[12+U('<I',x,12+4*i)[0]:]); q=n.split('.')[0]; q=(q[:-4]+'-OL-M' if q.endswith('-OLM') else q)+'-Scalable'
+        if not __import__('os').path.isfile(places.DX+'/font/Region/STD/%s.bin'%q): raise SystemExit('makeui: Deluxe has no font %s (for %s)'%(q,n))
+        r.append(q+'.fcpx')
+    return r
 def layout(v,name=None,textures=None):
     o=bytearray(v[:U('<H',v,6)[0]])
     for t,a,s in secs(v):
         x=v[a:a+s]
-        if t=='fnl1': x=names_section(b'fnl1',[FONT+'.fcpx'])
+        if t=='fnl1': x=names_section(b'fnl1',fonts(x))
         if t=='txl1' and textures: x=names_section(b'txl1',[textures.get(n,n) for n in [cs(x[12+U('<I',x,12+4*i)[0]:]) for i in range(U('<I',x,8)[0])]])
         if t=='lyt1' and name: y=x[:28]+name.encode()+b'\0'; y+=bytes(-len(y)%4); x=y[:4]+struct.pack('<I',len(y))+y[8:]
         o+=x
@@ -74,7 +82,7 @@ def sarc(F):
         for c in n.encode(): r=(r*0x65+c)&0xffffffff
         return r
     L=sorted(F.items(),key=lambda x:h(x[0])); fat=b''; fnt=b''; data=bytearray()
-    for n,v in L: al=0x1000 if v[:4]==b'BNTX' else 0x100; data+=bytes(-len(data)%al); fat+=struct.pack('<4I',h(n),0x01000000|len(fnt)//4,len(data),len(data)+len(v)); data+=v; e=n.encode()+b'\0'; fnt+=e+bytes(-len(e)%4)
+    for n,v in L: al=0x1000 if v[:4] in (b'BNTX',b'BNSH') else 0x100; data+=bytes(-len(data)%al); fat+=struct.pack('<4I',h(n),0x01000000|len(fnt)//4,len(data),len(data)+len(v)); data+=v; e=n.encode()+b'\0'; fnt+=e+bytes(-len(e)%4)
     base=0x14+12+len(fat)+8+len(fnt); base+=-base%0x1000
     b=struct.pack('<4sHHIII',b'SARC',0x14,0xfeff,base+len(data),base,0x100)+struct.pack('<4sHHI',b'SFAT',12,len(L),0x65)+fat+struct.pack('<4sHH',b'SFNT',8,0)+fnt; return b+bytes(base-len(b))+bytes(data)
 def main(out):

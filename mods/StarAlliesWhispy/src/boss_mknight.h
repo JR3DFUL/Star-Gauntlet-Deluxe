@@ -1,5 +1,6 @@
 /* boss_mknight.h : Meta Knight of Star Allies (map/Step/Etc/Arena/Boss08). See boss_kracko.h */
 #define BOSS_ID "mknight"
+#define ARENA_COUNT 1           /* the arena counts one lost try more in map 261, which is Arena/Boss08, his (17680c; 170ff0: fight number 2 is map 261; the maps by name: 253 is Arena/Boss01) */
 #define OX 13.0f                /* script world minus Deluxe room (which.py: at) */
 #define OY 5.0f
 #define VARIATION 1             /* 1 = the master, 2 = his doubles, 3 = the one of the credits */

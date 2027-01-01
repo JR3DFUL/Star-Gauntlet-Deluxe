@@ -8,11 +8,12 @@ from bosses import BOSS
 def main(boss, S, D, rec, old, out, table, anims):
     b = BOSS[boss]; rows = [eval('(' + l.strip()[1:-2] + ')') for l in open(old, encoding='utf8') if l.strip().startswith('{') and not any('StarAllies/' + n in l for n in ('Whispy', 'Burningleo', 'Bladeknight', 'Chilly'))]; rows = [r for r in rows if len(r) == 4]; have = {r[0] for r in rows}
     R = [l.rstrip('\n').split('\t') for l in open(rec)]
-    where = {}      # (his file, set) -> converted file
+    where = {}; taken = {}      # (his file, set) -> converted file; file name -> whose it is: several of his files are called Common
     for path, sets in b['fx'].items():
         import port_effects; src = S + '\\ptcl\\' + path.replace('/', '\\') + '.ptcl.cmp'; G = [sets] if sets and type(sets) is not str else port_effects.groups(src, sets)
         for k, part in enumerate(G):
-            name = path.rsplit('/', 1)[-1] + ('' if sets is None else boss.capitalize()) + ('' if k == 0 else chr(65 + k)); f = 'StarAllies/' + name; o = out + '\\ptcl\\StarAllies\\' + name + '.ptcl.cmp'
+            w = path.split('/'); base = w[-1] if taken.setdefault(w[-1], path) == path else w[-2] + w[-1]; assert taken.setdefault(base, path) == path, path
+            name = base + ('' if sets is None else boss.capitalize()) + ('' if k == 0 else chr(65 + k)); f = 'StarAllies/' + name; o = out + '\\ptcl\\StarAllies\\' + name + '.ptcl.cmp'
             r = subprocess.run([sys.executable, H + '\\port_effects.py', src, D, o, *(part if sets or len(G) > 1 else [])], capture_output=True, text=True); print(r.stdout.split('\n')[0] or r.stderr[-300:]); assert r.returncode == 0
             for st in part: where[path, st] = f
         for n, p, st, var, en in R:

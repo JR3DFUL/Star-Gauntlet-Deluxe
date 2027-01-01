@@ -8,6 +8,7 @@ so the surface colour gets that factor. V is taken straight along z (the arena's
 import sys, struct, os
 sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import port_whispy as pw
 P, U = struct.pack_into, struct.unpack_from
+MIRROR = os.environ.get('SA_BOSS') in ('void', 'voidex')      # only the last fight has a mirror floor
 _r = 0x70000
 fmul = lambda rd, ra, rb: 0x5C68 << 48 | _r | rb << 20 | ra << 8 | rd
 faddi = lambda rd, ra, v, neg=0, sat=0: 0x3858 << 48 | _r | (pw.bits(v) >> 12 & 0x7ffff) << 20 | (pw.bits(v) >> 31) << 56 | neg << 48 | sat << 50 | ra << 8 | rd      # +-ra + number
@@ -18,7 +19,8 @@ def patch_geometry(code, z):
     at = pw.append(code, [b(16, 8, 0, 3), f(16, 16), m(16, 16, 2 / 7), b(17, 8, 4, 3), f(17, 17), m(17, 17, -3 / 7), faddi(17, 17, 3.0), rro(17, 17), mufu(17, 17, 2),      # strength, exponent
                           faddi(18, 2, 1.0, neg=1, sat=1), mufu(18, 18, 3), fmul(18, 18, 17), rro(18, 18), mufu(18, 18, 2), fmul(16, 16, 18), faddi(16, 16, 1.0),               # 1 + strength * edge
                           fmul(4, 4, 16), fmul(5, 5, 16), fmul(6, 6, 16),
-                          b(8, 11, 3, 5), b(11, 11, 1, 2), f(8, 8), m(8, 8, 1 / 31), pw.shl(11, 11, 2), pw.addi(11, 11, 33), f(11, 11), m(11, 11, 1 / 255),
+                          *([b(19, 8, 3, 1), pw.shl(19, 19, 1)] if MIRROR else []),      # r bit 3: a mirror (the light step takes the mirrored picture there); Deluxe has it as bit 1 of the last number
+                          b(8, 11, 3, 5), b(11, 11, 1, 2), f(8, 8), m(8, 8, 1 / 31), pw.shl(11, 11, 2), pw.addi(11, 11, 33), *([pw.add(11, 11, 19)] if MIRROR else []), f(11, 11), m(11, 11, 1 / 255),
                           b(10, 9, 4, 4), f(10, 10), m(10, 10, 1 / 15), b(9, 9, 0, 4), f(9, 9), m(9, 9, 1 / 15), s(16, 0), s(17, 0), s(18, 0), s(19, 0), pw.EXIT])
     P('<Q', code, ex[0], pw.bra(ex[0], at)); P('<I', code, 0x48, 0xfffff); return code
 pw.patch_geometry = patch_geometry

@@ -26,7 +26,7 @@ GM("setIsVisible(bool)") { G0 if (g) g->o.visible = a[1].w != 0; } GM("isVisible
 static void gear_play(void *by, const char *n, f32 blend) { Gear *g = gear_of(by); if (!g || !n) return; Obj *o = &g->o; o->blend = blend; o->nplay++; o->frame = 0; o->anim_end = 0; o->rate = 1; o->anim_len = 1; o->anim_loop = 0; cp(o->anim_name, n, 64);
     for (int i = 0; i < nai; i++) if (s_eq(ai[i].name, n) && s_eq(ai[i].path, o->anim_path)) { o->anim_len = ai[i].len; o->anim_loop = ai[i].loop; return; } vm_logf("animation length not known: %s %s", o->anim_path, n); }
 GM("tryToPlay(string)") { Gear *g = gear_of(a[1].p); const char *n = a[2].p; int yes = 0; for (int i = 0; g && i < nai && !yes; i++) yes = s_eq(ai[i].name, n) && s_eq(ai[i].path, g->o.anim_path); if (yes) gear_play(a[1].p, n, 0); RI(yes) }      /* only if its file has one of that name */
-GM("play(string)") { gear_play(a[0].p, a[1].p, 0); } GM("play(string,float)") { gear_play(a[0].p, a[1].p, a[2].f); }
+GM("currentAnimName()const") { G1 a[0].p = g ? g->o.anim_name : ""; } GM("play(string)") { gear_play(a[0].p, a[1].p, 0); } GM("play(string,float)") { gear_play(a[0].p, a[1].p, a[2].f); }
 static void gears_clear(Obj *by) { for (int i = 0; i < 12; i++) if (gears[i].o.live && gears[i].by == by && gear_on(&gears[i])) { Obj *o = &gears[i].o; o->anim_name[0] = 0; o->anim_loop = 0; o->frame = 0; o->anim_len = 0; } }
 static void gears_step(void) { for (int i = 0; i < 12; i++) { Gear *g = &gears[i]; Obj *o = &g->o; if (!o->live) continue; if (!gear_on(g)) { o->live = 0; continue; } o->age++; o->pos = g->by->pos; if (g->by->hitstop > 0) continue;
     o->frame += o->rate; if (o->frame >= o->anim_len) { o->anim_end = 1; if (o->anim_loop && o->anim_len > 0) while (o->frame >= o->anim_len) o->frame -= o->anim_len; else o->frame = o->anim_len; } } }
@@ -38,7 +38,7 @@ NAT("Scn.Step.Hero.Manager.objNearestAlive(const ref Hel.Vector3)const") { Obj *
 /* CharaUtil.MoveLimitManager (sa 1ae4f4, 1ae5fc, 1ae69c, 1ae7a0): two kinds of limit. While somebody has locked it to the picture (his CameraFilterMain does) it is the camera's rectangle,
    else the room without its edge: 5 cells left and right, 2.5 below, 3 above (sa 1ae6d8; this room has 127 by 22 cells) */
 static int locked_[2]; f32 stage_w = 127, stage_h = 22;      /* the whole room, script units */
- static f32 out_margin = .5f; static Box2 limit(int k) { return (unsigned)k < 2 && locked_[k] > 0 && !W.scene ? W.cage : (Box2){{5, 2.5f}, {stage_w - 5, stage_h - 3}}; }
+ static f32 out_margin = .5f; static Box2 limit(int k) { return (unsigned)k < 2 && locked_[k] > 0 && !W.scene ? W.cage : cam_box_on ? (Box2){{cam_box[0], cam_box[1]}, {cam_box[2], cam_box[3]}} : (Box2){{5, 2.5f}, {stage_w - 5, stage_h - 3}}; }
 /* what holds a player who is at this place, his margins taken off. In a scene of layer 9 the original's players stand and watch and only the room's limits count; ours may still walk in some of them, so whoever is inside the fight's view does not leave it either */
 Box2 player_box(V3 at) {
     Box2 v = W.cage; v.lo.x += CAGE_SIDE; v.hi.x -= CAGE_SIDE; v.hi.y -= CAGE_TOP; if (!W.scene) return v;
@@ -50,10 +50,11 @@ Box2 player_box(V3 at) {
 static void limits_reset(void) { locked_[0] = locked_[1] = 0; out_margin = .5f; }
 #define ML(n) NAT("Scn.Step.CharaUtil.MoveLimitManager." n)
 ML("setOnlyOutCheckMargin(float)") { out_margin = a[1].f; } ML("resetOnlyOutCheckMargin()") { out_margin = .5f; } ML("addLockCameraView()") { locked_[0]++; locked_[1]++; } ML("addLockCameraView(Scn.Step.CharaUtil.WorldCageLimitKind)") { if (a[1].w < 2) locked_[a[1].w]++; } ML("removeLockCameraView()") { locked_[0]--; locked_[1]--; } ML("removeLockCameraView(Scn.Step.CharaUtil.WorldCageLimitKind)") { if (a[1].w < 2) locked_[a[1].w]--; }
-ML("isLockedCameraView(Scn.Step.CharaUtil.WorldCageLimitKind)const") RI(a[2].w < 2 && locked_[a[2].w] > 0) ML("limitRect(Scn.Step.CharaUtil.WorldCageLimitKind)const") { *B2(0) = limit(a[2].i); }
+ML("isLockedCameraView(Scn.Step.CharaUtil.WorldCageLimitKind)const") RI(a[2].w < 2 && locked_[a[2].w] > 0 && !W.scene) ML("limitRect(Scn.Step.CharaUtil.WorldCageLimitKind)const") { *B2(0) = limit(a[2].i); }
 /* CharaUtil.WorldCage (sa 1b378c, 1b39cc): holds what is in it left, right and below the top. 0.05 is what Chara.SettingData starts with (sa 198da8); only the middle bosses' setting changes it */
 static Box2 cage_rect(Obj *o) { Box2 b = o->cage_tv ? W.cage : limit(0); b.lo.x += o->cage_x; b.hi.x -= o->cage_x; b.hi.y -= o->cage_y; return b; }
 NAT("Scn.Step.CharaUtil.WorldCage.setIsTargetViewRect(bool)") { O(0)->cage_tv = a[1].w & 1; } NAT("Scn.Step.CharaUtil.WorldCage.isTargetViewRect()const") RI(O(1)->cage_tv) NAT("Scn.Step.CharaUtil.WorldCage.changePadding(float,float)") { O(0)->cage_x = a[1].f; O(0)->cage_y = a[2].f; } NAT("Scn.Step.CharaUtil.WorldCage.padding()const") { *(V2 *)a[0].p = (V2){O(1)->cage_x, O(1)->cage_y}; }
+NAT("Scn.Step.Chara.SettingData.setWorldCagePaddingH(float)") { O(0)->cage_x = a[1].f; } NAT("Scn.Step.Chara.SettingData.setWorldCagePaddingV(float)") { O(0)->cage_y = a[1].f; }      /* Hyness as a ball turns back at the edge with his own radius (sa e65f8, e660c) */
 NAT("Scn.Step.CharaUtil.WorldCage.calcLimitRect()const") { *B2(0) = cage_rect(O(1)); }
 NAT("Scn.Step.CharaUtil.WorldCage.setIsValid(bool)") { O(0)->caged = a[1].w != 0; } NAT("Scn.Step.CharaUtil.WorldCage.isCorrected()const") RI(O(1)->corrected)
 static void cage(Obj *o) { V3 was = o->pos; o->corrected = 0; o->cdiff = (V2){0, 0}; if (!o->caged || W.cage.hi.x - W.cage.lo.x < 4) return; Box2 b = cage_rect(o); if (o->pos.x < b.lo.x) o->pos.x = b.lo.x, o->corrected = 1; if (o->pos.x > b.hi.x) o->pos.x = b.hi.x, o->corrected = 1; if (o->pos.y > b.hi.y) o->pos.y = b.hi.y, o->corrected = 1; o->cdiff = (V2){o->pos.x - was.x, o->pos.y - was.y}; }
@@ -89,4 +90,28 @@ static const char folk_anims[] =
     "Common/Hero/StickEnemy/Motion\tEnemyStickAttackFrontEnd\t6\t0\n"
     "Common/Hero/StickEnemy/EnemyStick\tEnemyStickAttackFrontStart\t14\t0\n"
     "Common/Hero/StickEnemy/EnemyStick\tEnemyStickAttackFront\t8\t0\n"
-    "Common/Hero/StickEnemy/EnemyStick\tEnemyStickAttackFrontEnd\t6\t0\n";
+    "Common/Hero/StickEnemy/EnemyStick\tEnemyStickAttackFrontEnd\t6\t0\n"
+    "Common/Hero/BurningLeo/Motion\tWait\t60\t1\n"
+    "Common/Hero/BurningLeo/Motion\tWalk\t38\t1\n"
+    "Common/Hero/BurningLeo/Motion\tFall\t20\t1\n"
+    "Common/Hero/BurningLeo/Motion\tLanding\t16\t0\n"
+    "Common/Hero/BurningLeo/Motion\tDamage\t22\t0\n"
+    "Common/Hero/BurningLeo/Motion\tDamageEtc\t60\t1\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyWait\t60\t1\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyMove\t70\t1\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyBackMove\t70\t1\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyAttackFarEnd\t43\t0\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyAttackFarStart\t48\t0\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyAttackNear\t20\t1\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyAttackNearStart\t60\t0\n"
+    "Common/Hero/BurningLeo/Motion\tEnemyAttackNearEnd\t30\t0\n"
+    "Common/Hero/WaterEnemy/Motion\tWait\t60\t1\n"
+    "Common/Hero/WaterEnemy/Motion\tWalk\t38\t1\n"
+    "Common/Hero/WaterEnemy/Motion\tFall\t20\t1\n"
+    "Common/Hero/WaterEnemy/Motion\tLanding\t16\t0\n"
+    "Common/Hero/WaterEnemy/Motion\tDamage\t22\t0\n"
+    "Common/Hero/WaterEnemy/Motion\tDamageEtc\t60\t1\n"
+    "Common/Hero/WaterEnemy/Motion\tSquatStart\t6\t0\n"
+    "Common/Hero/WaterEnemy/Motion\tWaterRide\t80\t1\n"
+    "Common/Hero/WaterEnemy/Motion\tEnemyAttackStart\t50\t0\n"
+    "Common/Hero/WaterEnemy/Motion\tEnemyAttack\t20\t0\n";

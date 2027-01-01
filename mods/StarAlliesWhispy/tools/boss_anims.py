@@ -21,9 +21,10 @@ def shown(w, sources):
                 u = q(s + 0x30) + 0x30 * k; a, b = curve_bytes(sd, u); o[p + 0x30 * k + 16:p + 0x30 * k + 48] = sd[u + 16:u + 48]; w.ptr(p + 0x30 * k, w.put(sd[q(u):][:a])); w.ptr(p + 0x30 * k + 8, w.put(sd[q(u + 8):][:b]))
     w.ptr(0x78, t0); w.ptr(0x80, w.table([x[0] for x in sources])); P('<H', o, 0xe6, len(sources))
 
+def scene(path): return 'Model:' if path[0] == '@' else path.split('/')[-2] + ':'      # the animations of a scene ("*<file>" in bosses.py) are called "<scene's folder>:<name>": in every cut they are named the same (Gimmick.Model.play with a file, ship.c); "@<model>" = those of the model's own file, which a heavy model plays in its second place
 def make(dx, sa, pre='', mats={}):
-    """sa: one file, or several whose animations all have different names"""
-    L = [bytes(x) for x in sa] if type(sa) is list else [bytes(sa)]; J = [fres.info(x) for x in L]; I = {k: [(pre + a, x, a) for x, y in zip(L, J) for a in y[k]] for k in ('skel', 'mat', 'vis')}; assert all(len({a[0] for a in v}) == len(v) for v in I.values()), 'the same name twice'
+    """sa: one file, or several whose animations all have different names; (prefix, file) puts one before them"""
+    L = sa if type(sa) is list else [sa]; Q = [x[0] if type(x) is tuple else '' for x in L]; L = [bytes(x[1] if type(x) is tuple else x) for x in L]; J = [fres.info(x) for x in L]; I = {k: [(z + pre + a, x, a) for x, y, z in zip(L, J, Q) for a in y[k]] for k in ('skel', 'mat', 'vis')}; assert all(len({a[0] for a in v}) == len(v) for v in I.values()), 'the same name twice'
     b, l = motions(dx, I['skel']) if I['skel'] else (None, {})
     if b is None:
         b, _ = motions(dx, []); b = bytearray(b)

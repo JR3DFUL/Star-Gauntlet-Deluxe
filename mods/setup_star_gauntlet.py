@@ -7,6 +7,7 @@ Everything is compiled and converted on this PC with the compiler that Kirby: Re
 - the bosses of Kirby's Dream Land need your own copy of that game (USA, Europe; .gb, or a .zip with it), named here or lying in the folder "games";
 - the bosses of Kirby's Dream Land 2 need your own copy of that one (USA, Europe), lying in the folder "games";
 - the bosses of Kirby's Adventure need your own copy of that one (NES, USA, Rev 1; .nes or .zip), lying in the folder "games";
+- the bosses of Kirby's Dream Land 3 need your own copy of that one (SNES, USA; .sfc, .smc or .zip), lying in the folder "games";
 - the Star Allies bosses need your own copy of Kirby Star Allies (1.0.0 without an update): the .nsp or .xci in games, unpacked here once with your own prod.keys (3 GB), or a
   folder with romfs and exefs, as games/StarAllies or named with --star-allies FOLDER; it is remembered.
 Without any of them, the run has Deluxe's own bosses only.
@@ -27,12 +28,14 @@ sys.path[:0] = [os.path.join(REPO, 'scripts')]
 import build_location                                       # noqa: E402
 import setup_dream_land_2 as dl2                            # noqa: E402
 import setup_adventure as adv                               # noqa: E402
+import setup_dream_land_3 as dl3                            # noqa: E402
+import setup_kirby_64 as k64                                # noqa: E402
 import setup_star_allies as sa                              # noqa: E402
 
 DL_SIZE, DL_CRC = 262144, 0x40f25740
 DREAM, HUB, DOOR = (os.path.join(HERE, n) for n in ('DreamLand', 'StarGauntletHub', 'StarGauntletDoorTest'))
 KERNEL = ('CloseHandle CreateFileA CreateThread GetEnvironmentVariableA GetFileSize GetProcAddress GetTickCount LoadLibraryA MoveFileExA ReadFile ReadProcessMemory '
-          'SetEnvironmentVariableA SetFilePointer Sleep VirtualAlloc VirtualFree VirtualProtect VirtualQuery WriteFile QueryPerformanceCounter QueryPerformanceFrequency')
+          'CreateEventA SetEvent WaitForSingleObject SetEnvironmentVariableA SetFilePointer Sleep VirtualAlloc VirtualFree VirtualProtect VirtualQuery WriteFile QueryPerformanceCounter QueryPerformanceFrequency')
 
 
 def stop(text):
@@ -134,6 +137,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     print('Star Gauntlet: setting up in %s' % mods, flush=True)
     c, rom, rom2, rom3 = Compiler(build, work), dream_land(args[0] if args else None), dl2.rom([], REPO), adv.rom([], REPO)
+    rom4, rom5 = dl3.rom([], REPO), k64.rom([], REPO)
 
     hub = c.dll('hub.dll', [(os.path.join(HUB, 'hub.c'), [])])
     if rom:
@@ -152,6 +156,10 @@ def main():
         fight2, world2, portraits2 = dl2.build(c, work, HERE)
     if rom3:
         fight3, world3, portraits3 = adv.build(c, work, HERE)
+    if rom4:
+        fight4, world4, files4 = dl3.build(c, work, HERE, rom4)
+    if rom5:
+        fight5, files5 = k64.build(c, work, HERE, rom5)
     seen = os.path.join(mods, 'StarGauntletHub', 'star_allies.txt')      # where they were the last time
     if not allies_files and os.path.isfile(seen):
         with open(seen, encoding='utf-8') as f:
@@ -167,7 +175,7 @@ def main():
             made = sa.build(c, dump, work, sa.source(HERE))
         except sa.Failed as e:
             stop('the bosses of Kirby Star Allies could not be made.\n%s' % e)
-    if rom or rom2 or rom3:                                             # what the pixel figures of the old games are drawn with
+    if rom or rom2 or rom3 or rom4 or rom5:                                             # what the pixel figures of the old games are drawn with
         romfs, table = os.path.join(work, 'dl_romfs'), os.path.join(work, 'dx_table2.bin')
         if not os.path.isfile(table):
             print('  working out the colours (once, about a minute) ...', flush=True)
@@ -178,6 +186,8 @@ def main():
         if r.returncode:
             stop('making the pixel models did not work.\n%s' % (r.stdout + r.stderr)[-3000:])
         print('  made the pixel models', flush=True)
+        if rom5:
+            k64.screens(c, work, HERE, table, romfs)
 
     d = os.path.join(mods, 'StarGauntletDoorTest')
     put(os.path.join(DOOR, 'start_door_test.py'), d)
@@ -205,6 +215,10 @@ def main():
         with open(os.path.join(work, 'adv.nes'), 'wb') as f:
             f.write(rom3)
         more += ['--adventure', os.path.join(work, 'adv.nes'), portraits3]
+    if rom4:
+        more += ['--dream-land-3'] + files4
+    if rom5:
+        more += ['--kirby-64'] + files5[:2]
     pictures = os.path.join(work, 'pictures')
     run([sys.executable, os.path.join(HUB, 'menu_layout.py'), c.romfs, pictures], 'Making the menu for Magolor\'s screen')
     shutil.copytree(os.path.join(pictures, 'lyt'), os.path.join(d, 'romfs', 'lyt'), dirs_exist_ok=True)
@@ -229,11 +243,17 @@ def main():
     if rom3:
         adv.install(mods, fight3, world3, rom3)
         shutil.copytree(romfs, os.path.join(mods, 'StarGauntletHub', 'romfs'), dirs_exist_ok=True)
+    if rom4:
+        dl3.install(mods, fight4, world4, files4)
+        shutil.copytree(romfs, os.path.join(mods, 'StarGauntletHub', 'romfs'), dirs_exist_ok=True)
+    if rom5:
+        k64.install(mods, fight5, files5)
+        shutil.copytree(romfs, os.path.join(mods, 'StarGauntletHub', 'romfs'), dirs_exist_ok=True)
     if dump:
         sa.install(mods, made)
     allies = [n for n in ('StarAlliesWhispy', 'StarAlliesYggy') if os.path.isfile(os.path.join(mods, n, 'star_whispy.off'))]
-    print('\nReady. Bosses in the run: Deluxe%s%s%s%s.' % (', Dream Land' if rom else '', ', Dream Land 2' if rom2 else '', ', Adventure' if rom3 else '', ', Star Allies' if allies else ''))
-    for there, name in ((rom, 'Kirby\'s Dream Land'), (rom2, 'Kirby\'s Dream Land 2'), (rom3, 'Kirby\'s Adventure')):
+    print('\nReady. Bosses in the run: Deluxe%s%s%s%s%s%s.' % (', Dream Land' if rom else '', ', Dream Land 2' if rom2 else '', ', Adventure' if rom3 else '', ', Dream Land 3' if rom4 else '', ', Kirby 64' if rom5 else '', ', Star Allies' if allies else ''))
+    for there, name in ((rom, 'Kirby\'s Dream Land'), (rom2, 'Kirby\'s Dream Land 2'), (rom3, 'Kirby\'s Adventure'), (rom4, 'Kirby\'s Dream Land 3'), (rom5, 'Kirby 64')):
         if not there:
             print('For the bosses of %s, put your own copy (as a file or .zip) into the folder "games" and start this again.' % name)
     print('Start it with "Play Star Gauntlet.bat".')

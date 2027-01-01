@@ -46,10 +46,10 @@ static u64 xraw(Ctx *c, int k, u64 a0, u64 a1, u64 *second) { u64 keep[31]; for 
 
 typedef struct { V3 off; f32 axis[9]; f32 scale; i32 start; u8 turned, pad[7]; } FxOpt; _Static_assert(sizeof(FxOpt) == 64, "option");
 #define NFILE 48
-#define NHOLD 96
+#define NHOLD 400
 static u64 fx_mgr, fx_layer; static struct { u64 z[2], mgr; } fx_box; static int fx_ok, fx_nfile; static struct { const char *name; int slot; } fx_file[NFILE];
 #define NTAB (NTAB0 + (int)(sizeof fx_own / sizeof *fx_own))
-static int fx_kind[NTAB + 1]; typedef struct { u64 req; int obj, holder, live; f32 ratio; int cur; u64 age; } Hold; static Hold hold_[NHOLD]; static int fx_said;
+static int fx_kind[NTAB + 1]; typedef struct { u64 req; int obj, holder, live, layer; f32 ratio; int cur; u64 age; } Hold; static Hold hold_[NHOLD]; static int fx_said;
 static const f32 fx_straight[9] = {0, 0, 1, 0, 1, 0, 1, 0, 0};                      /* no turn, as both games write it: ahead, up, side */
 static u64 fx_slot(int i) { return AT(fx_mgr, 22368, u64) + 192 * (u64)i; } static int fx_slots(void) { return AT(fx_mgr, 22360, int); }
 static u8 fx_old_slot[NFILE][192]; static int fx_kinds(void) { return (int)((AT(fx_mgr, 8, u64) - AT(fx_mgr, 0, u64)) / 58); }
@@ -82,7 +82,7 @@ static int fx_match(int t, const FxReq *q) { if (t >= NTAB) return !q->set && po
 
 /* at the start of a fight: his files into slots nobody uses in this room, his sets onto numbers that belong to such slots */
 /* see ride_put */
-typedef struct { FxMove m; int obj, node, w, no; V3 off; f32 ax[9], sc; } Ride;
+typedef struct { FxMove m; int obj, w, no; V3 off; f32 ax[9], sc; } Ride;
 #define NRIDE 48
 static Ride ride[NRIDE];
 static void ride_new(Ride *r) { m_set(r, 0, sizeof *r); u64 l = P(&r->m) + 8; r->m.self = P(&r->m); r->m.list[0] = r->m.list[1] = l; r->m.scale = (V3){1, 1, 1}; }
@@ -114,12 +114,17 @@ static void fx_begin(Ctx *c) {
 }
 /* a holder's owner: a thing of the pool by its number; a player and what he carries have numbers of their own (2, 1002) that the pool gives out as well, so they are marked */
 static int fx_key(Obj *o) { return !o ? 0 : o >= pool_o && o < pool_o + 96 ? o->id : o->id | 0x40000000; }
-static int fx_there(int key) { if (!key) return 1; if (key & 0x40000000) { for (int i = 0; i < 4; i++) if (hxs[i].on) { if (hxs[i].me && fx_key(hxs[i].me) == key) return 1; for (int g = 0; g < 5; g++) if (hxs[i].gear[g].live && fx_key(&hxs[i].gear[g]) == key) return 1; } return 0; }
+extern int loose_there(int id);
+static int tempt_key(int key); static void *tempt_tr(FxReq *q);      /* tempt.c */
+static int fx_there(int key) { if (!key) return 1; if (key & 0x40000000) { if (tempt_key(key)) return 1; if (loose_there(key & 0x3fffffff)) return 1; for (int i = 0; i < 4; i++) if (hxs[i].on) { if (hxs[i].me && fx_key(hxs[i].me) == key) return 1; for (int g = 0; g < 5; g++) if (hxs[i].gear[g].live && fx_key(&hxs[i].gear[g]) == key) return 1; } return 0; }
     for (int k = 0; k < 96; k++) if (pool_o[k].live && pool_o[k].id == key) return 1; return 0; }
+/* Deluxe's effect layers stand in the same order as its groups of models (791420: the manager at 16524c8, + 24, + 360 + 8 times the number) */
+static u64 fx_layer_of(int sa) { int k = dx_group(sa); u64 m = peek(peek(G + 0x1652000 + 1224) + 24); return k < 0 || !m ? 0 : peek(m + 360 + 8 * (u64)k); }
 static int fx_empty(Hold *h) { return AT(h->req, 16, u64) == h->req + 8; }
 static Hold *fx_hold(Ctx *c, int obj, int holder, int make) {
     Hold *e = 0; for (int i = 0; i < NHOLD; i++) { Hold *h = &hold_[i]; if (h->live && h->obj == obj && h->holder == holder) return h; if (!e && !h->live && (!h->req || fx_empty(h))) e = h; }
-    if (!make || !e) return 0; if (!e->req) { static u64 layer; layer = fx_layer; e->req = xcall(c, X_NEW, 2, (u64[]){P(&fx_box), fx_layer}); if (!e->req) return 0; } e->live = 1; e->cur = -1; e->obj = obj; e->holder = holder; e->ratio = 1; return e;
+    if (!e && make) for (int i = 0; i < NHOLD && !e; i++) if (hold_[i].holder >= 60 && hold_[i].ratio == 1 && fx_empty(&hold_[i])) e = &hold_[i];      /* one of the room that has nothing running */
+    if (!make || !e) return 0; if (!e->req) { static u64 layer; layer = fx_layer; e->req = xcall(c, X_NEW, 2, (u64[]){P(&fx_box), fx_layer}); if (!e->req) return 0; } if (e->layer) { e->layer = 0; xcall(c, X_LAYER, 2, (u64[]){e->req, fx_layer}); } e->live = 1; e->cur = -1; e->obj = obj; e->holder = holder; e->ratio = 1; return e;
 }
 static int fx_count(Hold *h) { int n = 0; for (u64 q = AT(h->req, 16, u64); q != h->req + 8 && n < 99; q = AT(q, 8, u64)) n++; return n; }
 /* a bone of one of his pictures: the name as his scripts have it */
@@ -133,7 +138,12 @@ static const char *fx_bone(Obj *o, int i) { int g; HX *h = fx_player(o, &g); if 
 /* the bone as the engine's own Model.SetNode looks it up: {model, number}; a name the model does not have means its root, as there */
 static Pic *gear_pic(Obj *by, int no);
 static int fx_node_(Ctx *c, Pic *p, const char *bone, u64 *ref) { if (!p || !p->id || !p->model || p->bad || !AT(p->model, 104, u64)) return 0; ref[0] = xraw(c, X_NODE, p->model + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = p->model + 48; ref[1] = 0; return 2; }
-static int fx_node(Ctx *c, Obj *o, const char *bone, u64 *ref) { int i = (int)(o - pool_o), g; HX *h = fx_player(o, &g); u64 md = h && h == &hxs[1] ? fpic[g].model : 0; if (h) { if (!md || fpic[g].bad || !AT(md, 104, u64)) return 0; } else if (i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].model || pic[i].bad || !AT(pic[i].model, 104, u64)) return 0; if (!h) md = pic[i].model; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; }
+#ifdef SA_BOSS
+static u64 gm_shown_as(void *g);      /* boss_pic.c: the picture of a model of the room */
+#else
+#define gm_shown_as(g) 0ull
+#endif
+static int fx_node(Ctx *c, Obj *o, const char *bone, u64 *ref) { if (o->gmod && !(o >= pool_o && o < pool_o + 96 && pic[o - pool_o].id == o->id && pic[o - pool_o].model)) { u64 md = gm_shown_as(o->gmod); if (!md || !AT(md, 104, u64)) return 0; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; } int i = (int)(o - pool_o), g; HX *h = fx_player(o, &g); u64 md = h && h == &hxs[1] ? fpic[g].model : 0; if (h) { if (!md || fpic[g].bad || !AT(md, 104, u64)) return 0; } else if (i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].model || pic[i].bad || !AT(pic[i].model, 104, u64)) return 0; if (!h) md = pic[i].model; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; }
 static V3 fx_place(const u64 *ref) { u64 m = peek(peek(ref[0] + 248) + 32) + 64 * ref[1] + 48; u64 xy = peek(m), z = peek(m + 8); f32 v[4]; m_cpy(v, &xy, 8); m_cpy(v + 2, &z, 8); return (V3){v[0] + OX, v[1] + OY, v[2]}; }
 /* Star Allies' switch "once" (sa 2df20): the effect is put at the bone when it starts and does not follow it afterwards. Deluxe has the same switch on its effect object, set by
    Eft.StdRequestor.ConstraintAway (7471e0) for all of a requestor's effects; here only the one just started */
@@ -164,12 +174,14 @@ static void poly_log(void) { for (int k = 0; k < 24; k++) if (pl_[k].id) { int o
 static int ride_free(Ride *r) { return !r->m.self || (!r->obj && r->m.list[0] == P(&r->m) + 8); }
 static void ride_put(Ride *r, Obj *o) {
     V3 e[3], at_ = {o->pos.x + o->view_off.x, o->pos.y + o->view_off.y, o->pos.z + o->view_off.z}; sa_seen(o, e); f32 k = o->scale * o->scale_base * o->scale_model * o->scale_state * r->sc;
-    M34 b; Gear *hg = r->w ? gear_nth(o, r->no) : 0; if (hg ? node_mtx((Node){&hg->o, -1, r->w}, &b) : r->node > 0 && node_mtx((Node){o, r->node, 0}, &b)) { f32 z = 0; for (int j = 0; j < 3; j++) { f32 l = sq(b.m[0][j] * b.m[0][j] + b.m[1][j] * b.m[1][j] + b.m[2][j] * b.m[2][j]), y = l > 1e-5f ? 1 / l : 0; e[j] = (V3){b.m[0][j] * y, b.m[1][j] * y, b.m[2][j] * y}; z = l; } k = z * r->sc; at_ = (V3){b.m[0][3], b.m[1][3], b.m[2][3]}; }      /* on one of its bones: it has a skeleton though nothing to see */
+    M34 b; Gear *hg = r->w && r->no >= 0 ? gear_nth(o, r->no) : 0; if (hg ? node_mtx((Node){&hg->o, -1, r->w}, &b) : r->w && r->no < 0 && node_mtx((Node){o, -1, r->w}, &b)) { f32 z = 0; for (int j = 0; j < 3; j++) { f32 l = sq(b.m[0][j] * b.m[0][j] + b.m[1][j] * b.m[1][j] + b.m[2][j] * b.m[2][j]), y = l > 1e-5f ? 1 / l : 0; e[j] = (V3){b.m[0][j] * y, b.m[1][j] * y, b.m[2][j] * y}; z = l; } k = z * r->sc; at_ = (V3){b.m[0][3], b.m[1][3], b.m[2][3]}; }      /* on one of its bones: it has a skeleton though nothing to see */
     V3 f = {r->off.x * k, r->off.y * k, r->off.z * k};
     for (int i = 0; i < 3; i++) { f32 *a = r->ax + 3 * i; r->m.axis[3 * i] = a[0] * e[0].x + a[1] * e[1].x + a[2] * e[2].x; r->m.axis[3 * i + 1] = a[0] * e[0].y + a[1] * e[1].y + a[2] * e[2].y; r->m.axis[3 * i + 2] = a[0] * e[0].z + a[1] * e[1].z + a[2] * e[2].z; }
     r->m.pos = (V3){at_.x - OX + f.x * e[0].x + f.y * e[1].x + f.z * e[2].x, at_.y - OY + f.x * e[0].y + f.y * e[1].y + f.z * e[2].y, at_.z + f.x * e[0].z + f.y * e[1].z + f.z * e[2].z}; r->m.scale = (V3){k, k, k}; }
 static Ride *ride_for(FxReq *q) { Obj *o = q->o; int i = (int)(o - pool_o); if (q->node == -2 || !o || i < 0 || i >= 96 || pic[i].id != o->id) return 0; if (q->node <= -5) { Pic *g = nskel && q->name ? gear_pic(o, -5 - q->node) : 0; if (!g || !g->bad) return 0; } else if (!pic[i].bad) return 0;
-    for (int k = 0; k < NRIDE; k++) if (ride_free(&ride[k])) { Ride *r = &ride[k]; ride_new(r); r->obj = o->id; r->node = nskel && q->node > 0 ? q->node : 0; r->w = q->node <= -5 ? bone_w(q->name) : 0; r->no = q->node <= -5 ? -5 - q->node : 0; r->off = q->off; r->sc = 1; m_cpy(r->ax, q->turned ? q->axis : fx_straight, 36); ride_put(r, o); return r; } return 0; }
+    for (int k = 0; k < NRIDE; k++) if (ride_free(&ride[k])) { Ride *r = &ride[k]; ride_new(r); r->obj = o->id; const char *bn = !nskel ? 0 : q->name && q->name[0] ? q->name : q->node >= 0 ? node_name((Node){o, q->node, 0}) : 0;
+        r->w = bn ? bone_w(bn) : 0; r->no = q->node <= -5 ? -5 - q->node : -1;      /* -1: a bone of its own. By name, for 0 is a bone like the others (Kracko.Beam.NodeKind: BeamA1L) and an animation's effect has only the name (King Dedede's torn clothes, on a model that is bones only) */
+        r->off = q->off; r->sc = 1; m_cpy(r->ax, q->turned ? q->axis : fx_straight, 36); ride_put(r, o); return r; } return 0; }
 static void rides(void) { for (int k = 0; k < NRIDE; k++) { Ride *r = &ride[k]; if (!r->obj) continue; Obj *o = 0; for (int i = 0; i < 96 && !o; i++) if (pool_o[i].live && pool_o[i].id == r->obj) o = &pool_o[i]; if (o) ride_put(r, o); else r->obj = 0;      /* gone: what still fades out stays there */
 #ifdef ALL_DUMP
         static int said; u64 x = r->m.list[1]; if (o && said < 200 && x != P(&r->m) + 8) { said++; api->log("ride: %d %s right %d at %d %d axis front %d %d %d left %d %d %d\n", frames_, o->type + 15, o->right, m_(o->pos.x), m_(o->pos.y), m_(r->m.axis[0]), m_(r->m.axis[1]), m_(r->m.axis[2]), m_(r->m.axis[6]), m_(r->m.axis[7]), m_(r->m.axis[8])); }
@@ -181,14 +193,14 @@ static void rides(void) { for (int k = 0; k < NRIDE; k++) { Ride *r = &ride[k]; 
 #define RNOTE(h, q, r) (void)0
 #endif
 static void fx_start(Ctx *c, FxReq *q) {
-    Ride *rd = 0;
+    Ride *rd = 0; if (q->holder == 32 && !q->tr) q->tr = tempt_tr(q);
     Hold *h = fx_hold(c, fx_key(q->by ? q->by : q->o), q->holder, 1); int n = 0, on = 0; V3 bp = q->at; if (!h) { api->log("fx: no holder left\n"); return; }
     for (int t = 0, kd; t < NTAB + NPOLY; t++) if ((kd = fx_match(t, q)) >= 0) {
-        static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, 0, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
+        static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, q->ahead, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
         const char *b = q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "TopL";
         if (q->node != -2 && q->o && (on = q->node <= -5 ? fx_node_(c, gear_pic(q->o, -5 - q->node), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)kd, P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
         else if (q->tr) { FxMove *m = q->tr; on = 1; bp = (V3){m->pos.x + OX, m->pos.y + OY, m->pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(m), P(&o)}); }
-        else if (rd || (rd = ride_for(q))) { on = 1; bp = q->o->pos; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(&rd->m), (o.off = (V3){0, 0, 0}, P(&o))}); RNOTE(h, q, rd); }
+        else if (rd || (rd = ride_for(q))) { on = 1; bp = (V3){rd->m.pos.x + OX, rd->m.pos.y + OY, rd->m.pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(&rd->m), (o.off = (V3){0, 0, 0}, P(&o))}); RNOTE(h, q, rd); }
         else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)kd, P(&at), P(&o)}); TNOTE(h, q); }
     }
     for (int k = 0; k < 2; k++) if (q->tint >> k & 1) fx_tint(c, h, k, q->col[k]);
@@ -229,6 +241,7 @@ static void fx_step(Ctx *c) {
         else if (q->what == 10) { static struct { u64 req; char key[32]; } py; py.req = h->req; static V3 s; s = q->at; xcall(c, X_PSIZE, 2, (u64[]){P(&py), P(&s)}); }
         else if (q->what == 12) { static struct { u64 req; char key[32]; } pc; pc.req = h->req; static f32 v[4]; m_cpy(v, q->col[0], 16); xcall(c, X_COLOR, 2, (u64[]){P(&pc), P(v)}); }
         else if (q->what == 14) { u8 later = AT(h->req, 76, u8); xcall(c, X_SEEN, 2, (u64[]){h->req, (u64)(q->id != 0)}); AT(h->req, 76, u8) = later; }      /* only those that run now (sa 33e20); Deluxe would keep it for the next ones as well */
+        else if (q->what == 15) { u64 l = q->id < 0 ? fx_layer : fx_layer_of(q->id); if (l) { h->layer = q->id >= 0; xcall(c, X_LAYER, 2, (u64[]){h->req, l}); static int told; if (told++ < 60) api->log("fx: %d holder %d of %s is drawn on layer %d\n", frames_, q->holder, q->by ? q->by->type + 15 : "-", q->id); } }
         else if (q->what == 13) xcall(c, X_LIFE, 2, (u64[]){h->req, fl(q->scale)});
         else if (q->what == 6 || q->what == 7) fx_tint(c, h, q->what - 6, q->col[q->what - 6]);
         else if (q->what == 5) { h->ratio = q->scale; xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)}); }

@@ -7,7 +7,7 @@ from bosses import BOSS
 U = struct.unpack_from
 def main(boss, S, out):
     o = bytearray(); b = BOSS[boss]
-    for path in dict.fromkeys(list(b['skin']) + b['rigid']):
+    for path in dict.fromkeys(list(b['skin']) + b['rigid'] + (['Common/Hero/ElementColor'] if boss.startswith('void') else [])):      # the last: colours of the elements, for the ship's shots (Hero.ColorManager 1fc4a0)
         f, P = multi.parts(fres.load(S + '\\gfx\\' + path.replace('/', '\\') + '.bfres.cmp')); seen = set()
         for m in P.values():
             d = m.d

@@ -13,6 +13,7 @@ static int fallen_(u64 h) { u64 d = peek(h + 624); return d ? AT(d, 8, u8) : 0; 
 static int thrown[4];
 static void throw_(Ctx *c) {
     u64 h = hero_(); Obj *o = ME; if (!h || own_(who)) return; if (frames_ < 5) thrown[who] = 0; int on = o->state[0] != 0;
+    if (has(o->state, "TwinkleShip.HeroStateRide")) on = 0;      /* ride.c */
     if (on && (fallen_(h) || o->hp <= 0 || down[who].on)) { o->state[0] = 0; on = 0; }
     if (!on && !thrown[who]) return; u64 m = peek(peek(h + 304) + 24); f32 *l = &AT(AT(h, 264, u64), 32, f32), *r = m ? &AT(m, 5784, f32) : 0;
     if (on && !thrown[who]) { thrown[who] = 1; safe_(c, h, 1); call(c, F_FALL, 1, (u64[]){h}); api->log("star: %d player %d is thrown up, from %d %d\n", frames_, who + 1, m_(o->pos.x), m_(o->pos.y)); }
@@ -24,7 +25,14 @@ static void throw_(Ctx *c) {
    a friend; whoever holds X within 2 of him brings him back with 1 health. Only when the time is up, or nobody stands, does the game's own end follow */
 static ImportFn orig_dead; static int fight_lost;
 static int standing(void) { int n = 0; for (int i = 0; i < nhero; i++) { u64 h = player_(i); if (h && !down[i].on && !fallen_(h) && AT(AT(h, 592, u64), 0, int) > 0) n++; } return n; }
-static void dead_check(Ctx *c, void *u) { (void)u; idle++; u64 d = c->x[0], h = peek(d); int i = -1; if (here_() && !beaten && h) for (int k = 0; k < nhero; k++) if (known[k] == h) i = k;      /* the list from the last frame of the fight: the real one is gone once he is left */
+/* idle: for how many pictures the fight has not had its turn. The game asks this several times in each picture and for every player, also while everything stands still, so it is counted by the clock (8 ms, as in screen_frame);
+   counted by the call, a standstill of 60 pictures alone took the fight for left as soon as two played */
+static void idle_count(void) { static u64 rate, last; u64 now; static int (*clock)(u64 *); if (!rate) { void *k = LoadLibraryA("kernel32.dll"); clock = (int (*)(u64 *))GetProcAddress(k, "QueryPerformanceCounter"); ((int (*)(u64 *))GetProcAddress(k, "QueryPerformanceFrequency"))(&rate); } clock(&now); if ((now - last) * 125 < rate) return; last = now; idle++;
+#ifdef CULL_LOG
+    { static int most; if (running && !room_gone && idle > most) { most = idle; if (most % 10 == 0) api->log("star: %d the fight has had no turn for %d pictures\n", frames_, most); } }
+#endif
+}
+static void dead_check(Ctx *c, void *u) { (void)u; idle_count(); u64 d = c->x[0], h = peek(d); int i = -1; if (here_() && !beaten && h) for (int k = 0; k < nhero; k++) if (known[k] == h) i = k;      /* the list from the last frame of the fight: the real one is gone once he is left */
     if (i == 0 && down[0].over && !fight_lost && whispy && boss_hp(whispy) > 0) { fight_lost = 1; lost_fight(); }      /* nobody helped player 1 up in time: that ends it too */
     if (i >= 0 && own_(i)) AT(d, 10, u8) = 0;      /* Deluxe's own 'nobody dies now' (set for its hidden player by its own phase change, and left on): for a Star Allies hero his own script says so, see cannot_die */
 #ifdef PAD2
@@ -51,3 +59,11 @@ static void fallen(Ctx *c) {
     if (by >= 0) { if (q->left < 240) q->left = 240; q->charge++; } else { q->charge = 0; q->left--; } hxs[who].charge[7].max = REVIVE; if (!own_(who) || by < 0 || !own_(by)) hxs[who].charge[7].v = q->charge;
     if (hx_up[who] || (q->charge >= REVIVE && !own_(by))) { helped(c, h, q); api->log("star: %d player %d is helped up by %d\n", frames_, who + 1, by + 1); return; }
     if (q->left <= 0 || !standing()) { q->over = 1; hx_down[who] = 0; safe_(c, h, 0); controls(h, 1); api->log("star: %d player %d is lost%s\n", frames_, who + 1, q->left <= 0 ? ", time is up" : ", nobody stands"); } }
+/* How big is his body for blows (body_box)? Deluxe's players duck and slide by Deluxe's own word: its states give them a smaller shape then (Hero.MintObjColl.SetBodyCollSquat, dx 76ed94: ducking, sliding, the sweep with the foot,
+   the charge before a high jump; radius .2 instead of .4 or .5), kept in the player's shapes (+448: how many at +312, the first at +320, its radius at +28). A Kirby of an older game says it with Deluxe's mark for ducking
+   (Hero.StateChecker, +576, +20; *_walk.c: 1 he ducks, 2 he slides), for the one under him only stands */
+static int shape_low(u64 h) { u64 oc = peek(h + 448), s = oc && (int)(peek(oc + 312) & 0xffffffff) == 1 ? peek(oc + 320) : 0; union { u32 u; f32 f; } r = {s ? (u32)peek(s + 28) : 0}; return r.f > .19f && r.f < .21f; }
+static int old_low(u64 h) { u64 sc = peek(h + 576); return sc ? (int)(peek(sc + 20) & 255) : 0; }
+static int hero_body(int i) { if (own_(i)) return hxs[i].body; u64 h = player_(i); return h && (old_low(h) || shape_low(h)); }
+/* does he duck? For who would grab him: the original makes that box small in Hero.Common.StateSquat alone (CaptureReceiver.setSizeKind), not while he slides. Deluxe ducks with its animations 17 and 18 (the number: dx 7782ac) */
+static int hero_low(int i) { if (own_(i)) return has(heroes[i].state, "StateSquat") != 0; u64 h = player_(i), a = h ? peek(peek(h + 304) + 24) : 0; int k = a ? (int)(peek(a + 4880) & 0xffffffff) : 0; return h && (shape_low(h) ? k == 17 || k == 18 : old_low(h) == 1); }
