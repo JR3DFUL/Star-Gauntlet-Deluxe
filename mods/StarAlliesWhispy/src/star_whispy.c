@@ -488,6 +488,7 @@ static void unslurp(u8 *b) { mem_give(b); } static int mcmp_(const void *a, cons
 static int beaten, broken_;      /* a file is missing: see broken() */
 #define REVIVE 70      /* ChargeFrameKind.Revive, SettingInitializer */
 #include "players.c"
+#include "helping.c"
 #include "ride.c"
 #include "sound.c"
 static u64 light_manager(void) { u64 d = the_boss ? AT(AT(the_boss, 0, u64), 288, u64) : 0; if (!d) return 0; u64 im = AT(d, 352, u8) && AT(d, 344, u64) ? AT(d, 344, u64) : d + 16; return AT(im, 104, u64); }
@@ -1014,7 +1015,7 @@ static void each_frame(Ctx *c, void *u) {
 #ifdef REAL_LAND
     land_step(c);
 #endif
-    tempt_step(); tempt_sign(c); friend_strikes(); counter(c); friend_mouth(); friend_out(c); gift_step(c); screen_start(c); over(c); hear(c); panel(c); staging(c); numbers_(0); panels_step(c); scene(c); light_step(); space_step(); sky_step(); start_log("before"); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } { walls(1); f32 half = W.cam_height * 8 / 9; W.left = W.cam_target.x - half; W.right = W.cam_target.x + half; } each(wind, c); each(edges, c); extras_step(c); each(mouth, c); carriers(c); each(strikes, c); each(throw_, c); each(ride_, c); each(fallen, c);
+    tempt_step(); tempt_sign(c); friend_strikes(); counter(c); friend_mouth(); friend_out(c); gift_step(c); screen_start(c); over(c); hear(c); panel(c); staging(c); numbers_(0); panels_step(c); scene(c); light_step(); space_step(); sky_step(); start_log("before"); hold(); { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x - OX; l[1] = whispy->pos.y - OY; } { walls(1); f32 half = W.cam_height * 8 / 9; W.left = W.cam_target.x - half; W.right = W.cam_target.x + half; } each(wind, c); each(edges, c); extras_step(c); each(mouth, c); carriers(c); each(strikes, c); each(throw_, c); each(ride_, c); each(fallen, c); hold_back();
 #ifdef SA_BOSS
     bodies(c);
 #endif
