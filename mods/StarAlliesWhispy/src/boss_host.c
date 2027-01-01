@@ -16,17 +16,17 @@ NAT("Scn.Step.CharaUtil.HateCtrl.getMostHatedHero()") { hp_ptr(a, hate_most(hate
 
 /* Scn.Step.Gimmick: things of a room that are scripts of their own (Kracko's rain, 14 of them know the bosses). The game keeps one script Manager; every kind has a Master in it that steps its objects.
    A BasicObjSet is a place with a body and a model: here one of the pool's objects (gim = 1) with the model beside it */
-typedef struct { int live, seen, group; char path[96], motion[96], entry[48], anim[96], was[96], sub[64]; f32 was_frame, blend, age, sframe, slen; int sloop, son; f32 frame, rate, len; int loop, end, looped, visible, changed; int gen, many; V3 scale, trans, mscale; f32 m[3][4]; int own; f32 (*inst)[12]; int ninst, cap; Obj *of; } GModel;
+typedef struct { int live, seen, group; char path[96], motion[96], entry[48], anim[96], was[96], sub[64]; f32 was_frame, blend, age, sframe, slen; int sloop, son; f32 frame, rate, len; int loop, end, looped, visible, changed; int gen, many; V3 scale, trans, mscale; f32 m[3][4]; int own; f32 (*inst)[12]; int ninst, cap; Obj *of; const char *no_mesh[NMESH]; } GModel;
 #ifndef NGM
 #define NGM 900
 #endif
 GModel gmodels[NGM]; static Obj *gim_last; typedef struct { const char *path, *entry, *motion; int coll, hits, attacks; } GDesc;
-static int is_gm(void *p) { return (u8 *)p >= (u8 *)gmodels && (u8 *)p < (u8 *)(gmodels + NGM); }
+static int is_gm(void *p) { return (u8 *)p >= (u8 *)gmodels && (u8 *)p < (u8 *)(gmodels + NGM); } static const char **hidden_of(Obj *o) { return is_gm(o) ? ((GModel *)o)->no_mesh : o->no_mesh; }
 #define GM(i) ((GModel *)a[i].p)
 static void m34_unit(f32 m[3][4]) { m_set(m, 0, 48); m[0][0] = m[1][1] = m[2][2] = 1; }
 static GModel *gm_new(const char *path, const char *entry, const char *motion, int cap) {
     GModel *g = 0; for (int i = 0; i < NGM; i++) if (!gmodels[i].live) { g = &gmodels[i]; break; } if (!g) { vm_logf("no room for one more model: %s", path); vm_errors++; g = &gmodels[NGM - 1]; }
-    f32 (*was)[12] = g->inst; int c = g->cap; m_set(g, 0, sizeof *g); g->inst = was; g->cap = c; g->live = 1; { static int gen; g->gen = ++gen; g->many = cap > 0; } cp(g->path, path, 96); cp(g->motion, motion && *motion ? motion : path, 96); cp(g->entry, entry && *entry ? entry : "TopL", 48); g->rate = 1; g->visible = 1; g->scale = g->mscale = (V3){1, 1, 1}; m34_unit(g->m); g->own = 1;
+    f32 (*was)[12] = g->inst; int c = g->cap; m_set(g, 0, sizeof *g); mat_forget((Obj *)g); g->inst = was; g->cap = c; g->live = 1; { static int gen; g->gen = ++gen; g->many = cap > 0; } cp(g->path, path, 96); cp(g->motion, motion && *motion ? motion : path, 96); cp(g->entry, entry && *entry ? entry : "TopL", 48); g->rate = 1; g->visible = 1; g->scale = g->mscale = (V3){1, 1, 1}; m34_unit(g->m); g->own = 1;
     if (cap > g->cap) { if (g->inst) vm_free(g->inst); g->inst = vm_alloc(48 * cap); g->cap = cap; } return g; }
 /* the animation by name: a skeletal one or one of the materials alone, whichever the file has */
 static AnimInfo *gm_find(GModel *g, const char *file, const char *n) { for (int i = 0; i < nai; i++) if (s_eq(ai[i].name, n) && (file ? s_eq(ai[i].path, file) : s_eq(ai[i].path, g->motion) || s_eq(ai[i].path, g->path))) return &ai[i]; return 0; }
@@ -156,7 +156,7 @@ NAT("Scn.Step.Decor.Bg.Bg.setModelRTMtx(const ref Hel.Matrix34)") { m_cpy(deco_b
 static void deco_show(void) { if (deco_out) deco_out->seen = deco_inside ? -1 : gm_turn; }
 static void gimmicks(void) { if (!gim_man) return; gm_turn++; static const char *const P[] = {"onProcMoveLand()", "onProcAnim()", "onProcMove()", "onProcFixPos()", "onProcObjCollReact()", "onProcEnd()", "onProcReadyToDraw()"};
     for (int i = 0; i < 7; i++) { if (i == 4) for (int k = 0; k < 96; k++) if (pool_o[k].live && pool_o[k].gim) { Obj *o = &pool_o[k]; o->age++; o->dmg = o->cand; o->cand.valid = 0; } method(gim_man, "Scn.Step.Gimmick.Manager", P[i], (Reg){0}, 1); } deco_show(); }
-static void gim_reset_dry(void); static void pan_reset(void); static void gim_reset(void) { deco_inside = 1; deco_field = deco_shaken = 0; deco_out = 0; gim_man = 0; gim_last = 0; nloose = 0; nui_mas = ninval = 0, ui_gen++; pan_reset(); gim_last = 0; for (int i = 0; i < NGM; i++) gmodels[i].live = 0; for (int i = 0; i < ngsc; i++) vm_free(gscs[i]); ngsc = 0; m_set(hates, 0, sizeof hates); gim_reset_dry(); }
+static void gim_reset_dry(void); static void pan_reset(void); static void gim_reset(void) { deco_inside = 1; deco_field = deco_shaken = 0; deco_out = 0; gim_man = 0; gim_last = 0; nloose = 0; nui_mas = ninval = 0, ui_gen++; pan_reset(); gim_last = 0; for (int i = 0; i < NGM; i++) gmodels[i].live = 0, mat_forget((Obj *)&gmodels[i]); for (int i = 0; i < ngsc; i++) vm_free(gscs[i]); ngsc = 0; m_set(hates, 0, sizeof hates); gim_reset_dry(); }
 /* bosses and the things of the room are never taken away for being out of the picture */
 static int stays(Obj *o) { return o->gim != 0; }
 

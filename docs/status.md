@@ -26,7 +26,6 @@ This page lists partial and planned features, and known issues.
 | A friend heart makes an enemy disappear, but he does not join you yet; Burning Leo stays. | Every fight of Star Allies with enemies |
 | Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
 | The game can close by itself after many fights in one session, seen after 22 and 28 minutes of play without a break. | Kracko (Star Allies) |
-| The bosses lose health when a player only touches them. A fix is being tested. | Pon & Con (Star Allies) |
 | The game can close by itself in the second half of the fight. A fix is in place for one build of Kirby: Redream only. | Mr. Dooter and Mr. Dooter EX |
 
 ## Known issues of Kirby: Redream
