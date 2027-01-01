@@ -10,7 +10,7 @@
   <img alt="Status: in testing" src="https://img.shields.io/badge/status-in%20testing-yellow">
 </p>
 
-<p align="center">More than 140 fights from seven games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
+<p align="center">147 fights from seven games, run from Magolor's ship, with up to 4 Player Co-Op.</p>
 
 > [!IMPORTANT]
 > Star Gauntlet Deluxe does not include any game. You need a legal dump of **Kirby's Return to Dream
@@ -41,7 +41,7 @@ Put your copies of the optional games into a folder named `games`, open `Setup S
 | Adventure | Optional | 44 fights, Kirby (1993) |
 | Dream Land 2 | Optional | 15 fights, Kirby (1995) |
 | Dream Land 3 | Optional | 12 fights, Kirby (1997), Gooey |
-| Kirby 64 | Optional | 5 fights |
+| Kirby 64 | Optional | 11 fights |
 | Star Allies | Optional | 15 fights |
 
 [Install](docs/player/install.md#supported-games) has the supported versions, with their sizes and checksums.

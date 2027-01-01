@@ -10,7 +10,7 @@ once it is set up.
 | Adventure | 44 | 22 | 22 (Extra Game) |
 | Dream Land 2 | 15 | 15 | |
 | Dream Land 3 | 12 | 12 | |
-| Kirby 64 | 5 | 5 | |
+| Kirby 64 | 11 | 11 | |
 | Star Allies | 15 | 11 | 4 |
 
 ## Return to Dream Land Deluxe
@@ -43,7 +43,7 @@ Shoot, Boboo, Haboki.
 
 ## Kirby 64
 
-Waddle Doo, Big N-Z, Big Bouncy, Big Kacti, Big Spark-i.
+Waddle Doo, Big N-Z, Big Bouncy, Big Kacti, Big Fishbone, Big Spark-i, Big Tick, Big Kany, Big Chilly, Big Mopoo, Big Pupa.
 
 The other fights of the game are in testing.
 

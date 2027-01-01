@@ -21,6 +21,8 @@ machine of our own, its pictures are drawn and its sound is worked out while the
   are the original's rule. A star that a player makes from a swallowed piece counts as its ability, in this fight only.
 - **Several players:** the original has one Kirby. It goes where the first living player goes, unseen, and the original's
   camera follows it. The bosses keep their health.
+- **Deep rooms:** some of the original's rooms go down further than Deluxe's room does. When somebody comes near the lower edge, the
+  whole room with everybody in it is moved up by whole blocks, and down again later. On the screen nothing jumps.
 - **The music and sounds** are the original's. They are played about a tenth of a second after the picture, and their pitch is
   up to two thousandths off, so that they keep step with the PC's own clock.
 
