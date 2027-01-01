@@ -21,7 +21,7 @@ typedef struct { int live, seen, group; char path[96], motion[96], entry[48], an
 #define NGM 900
 #endif
 GModel gmodels[NGM]; static Obj *gim_last; typedef struct { const char *path, *entry, *motion; int coll, hits, attacks; } GDesc;
-static int is_gm(void *p) { return (u8 *)p >= (u8 *)gmodels && (u8 *)p < (u8 *)(gmodels + NGM); } static const char **hidden_of(Obj *o) { return is_gm(o) ? ((GModel *)o)->no_mesh : o->no_mesh; }
+static int is_gm(void *p) { return (u8 *)p >= (u8 *)gmodels && (u8 *)p < (u8 *)(gmodels + NGM); } static f32 *gm_place(void *p) { return &((GModel *)p)->m[0][0]; } static const char **hidden_of(Obj *o) { return is_gm(o) ? ((GModel *)o)->no_mesh : o->no_mesh; }
 #define GM(i) ((GModel *)a[i].p)
 static void m34_unit(f32 m[3][4]) { m_set(m, 0, 48); m[0][0] = m[1][1] = m[2][2] = 1; }
 static GModel *gm_new(const char *path, const char *entry, const char *motion, int cap) {

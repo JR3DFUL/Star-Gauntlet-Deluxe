@@ -48,13 +48,14 @@ static void mem_give(void *p) { while (__sync_lock_test_and_set(&took_busy, 1)) 
 static const KirbyModApi *api;
 
 /* ---- functions of the game, called the way its own scripts call them: a block of 8-byte arguments, the answer goes in front of it */
-enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, F_WON, F_TIME, F_ANIMNOW, F_ANIMPLAY, F_SAFE, F_UNSAFE, F_SHIELD, F_FALL, F_STARS, F_ONEUP, F_SENAME, F_SEID, F_ANIMAT, F_ANIMALL, F_ANIMRATE, F_ANIMBL, F_BARS, F_BARS_OFF, F_BARS_CUT, F_HUD_OUT, F_HUD_IN, F_DEMO, F_DEMO_END, F_MAPCOLL, F_GETTEX, F_GAUGE, F_GAUGE_UP, F_BGM_STOP, F_SKIP_ON, F_FADE_COL, F_FADE_OFF, F_FADE_IN, F_FADE_OUT, F_BAR_AWAY, F_ANIMCLEAR, F_NODEMTX, F_MTX, F_HUD_CUT, F_HUD_SET, F_SH_BASE, F_SH_TIE, F_SH_NEW, F_SH_DELETE, F_SH_MAN, F_SIGN_ON, F_SIGN_PRESS, F_SIGN_OFF, F_SIGN_DONE, NF };
-static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796d90, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730, 0x796ef8, 0x796d68, 0x7782ac, 0x777a40, 0x76cd38, 0x76cd48, 0x76cc3c, 0x772f78, 0xf41cb8, 0xfaa608, 0x74cc64, 0x74cbb4, 0x778370, 0x7783c0, 0x778510, 0x777aa0, 0x769708, 0x76971c, 0x769788, 0x7699d0, 0x769a60, 0x76aae8, 0x76ab10, 0x76d998, 0x73b648, 0xfa8344, 0x7eb1a4, 0x10f9944, 0x776630, 0x76a05c, 0x769f94, 0x769fec, 0x76a034, 0x7696b4 /* Info.BossPanel.disappear */, 0x7782c4 /* Gobj.Anim.clear() */, 0x77a1dc /* Gobj.ModelRecipe.useNodeLocalMatrix */, 0x739250 /* G3d.Model.UpdateWorldMtx */, 0x769af0 /* InfoGameStatus.disappearFast */, 0x769b80 /* appearFast */, 0x869494, 0xafebd4 /* a shadow's client: its base part, its model (under.c) */, 0x531a90, 0x532430 /* the game's new and delete */, 0xafb4a4 /* a manager of shadows */, 0x7697fc, 0x769868, 0x76980c, 0x7698d4 /* Info.HeroPanel.helpShake*: tempt.c */};
+enum { F_LOC, F_RECIPE, F_ENTRY, F_SLOTS, F_MODEL, F_ANIM, F_PLAY, F_SETFRAME, F_GETFILE, F_UPDATE, F_WORLD, F_VISIBLE, F_HURT, F_MAKE, F_KILL, F_HITONLY, F_KSHOW, F_OVER, F_QUAKE, F_SUB, F_SUBBIND, F_SUBCLEAR, F_SUBFRAME, F_STOP, F_BLUR, F_FINDCOL, F_SETCOL, F_INHALE, F_ANIMMEM, F_PLAYB, F_WON, F_TIME, F_ANIMNOW, F_ANIMPLAY, F_SAFE, F_UNSAFE, F_SHIELD, F_FALL, F_STARS, F_ONEUP, F_SENAME, F_SEID, F_ANIMAT, F_ANIMALL, F_ANIMRATE, F_ANIMBL, F_BARS, F_BARS_OFF, F_BARS_CUT, F_HUD_OUT, F_HUD_IN, F_DEMO, F_DEMO_END, F_MAPCOLL, F_GETTEX, F_GAUGE, F_GAUGE_UP, F_BGM_STOP, F_SKIP_ON, F_FADE_COL, F_FADE_OFF, F_FADE_IN, F_FADE_OUT, F_BAR_AWAY, F_ANIMCLEAR, F_NODEMTX, F_MTX, F_HUD_CUT, F_HUD_SET, F_SH_BASE, F_SH_TIE, F_SH_NEW, F_SH_DELETE, F_SH_MAN, F_SIGN_ON, F_SIGN_PRESS, F_SIGN_OFF, F_SIGN_DONE, F_LOC_END, F_RECIPE_END, F_MODEL_END, F_ANIM_END, F_DOF_END, NF };
+static const u32 fn_at[NF] = {0x779630, 0x779f08, 0x77a03c, 0x77a138, 0x779ae0, 0x777278, 0x777718, 0x778418, 0x73b600, 0x7784b0, 0x779ce8, 0x793a04, 0x76c4cc, 0x784360, 0x78411c, 0x794888, 0x76c280, 0x796d90, 0x7955fc, 0x777784, 0x7785c8, 0x778a78, 0x778a1c, 0x765bbc, 0x78fca4, 0x873848, 0x884de0, 0xf7de10, 0x77a158, 0x777730, 0x796ef8, 0x796d68, 0x7782ac, 0x777a40, 0x76cd38, 0x76cd48, 0x76cc3c, 0x772f78, 0xf41cb8, 0xfaa608, 0x74cc64, 0x74cbb4, 0x778370, 0x7783c0, 0x778510, 0x777aa0, 0x769708, 0x76971c, 0x769788, 0x7699d0, 0x769a60, 0x76aae8, 0x76ab10, 0x76d998, 0x73b648, 0xfa8344, 0x7eb1a4, 0x10f9944, 0x776630, 0x76a05c, 0x769f94, 0x769fec, 0x76a034, 0x7696b4 /* Info.BossPanel.disappear */, 0x7782c4 /* Gobj.Anim.clear() */, 0x77a1dc /* Gobj.ModelRecipe.useNodeLocalMatrix */, 0x739250 /* G3d.Model.UpdateWorldMtx */, 0x769af0 /* InfoGameStatus.disappearFast */, 0x769b80 /* appearFast */, 0x869494, 0xafebd4 /* a shadow's client: its base part, its model (under.c) */, 0x531a90, 0x532430 /* the game's new and delete */, 0xafb4a4 /* a manager of shadows */, 0x7697fc, 0x769868, 0x76980c, 0x7698d4 /* Info.HeroPanel.helpShake*: tempt.c */, 0x779718, 0x779f34, 0x779b1c, 0x7772b0 /* the deletes of the first, second, fifth and sixth: made.c */, 0x6ebe24 /* and of the depth blur: depth.c */};
 static ImportFn fn[NF]; static u64 argb[16]; static struct { u64 pad[17]; u64 *args; } fakef; static void *fakep = &fakef;
 static void through(Ctx *c, void *u) { fn[(int)(u64)u](c); }
+static void made(int k, u64 p);      /* made.c */
 static u64 call(Ctx *c, int k, int n, const u64 *a) {
     u64 keep[31]; if (!fn[k]) return 0; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; for (int i = 0; i < n; i++) argb[2 + i] = a[i]; fakef.args = argb + 2; if (k != F_GETFILE && k != F_GETTEX && k != F_MAKE) argb[1] = 0;
-    c->x[0] = (u64)&fakep; fn[k](c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return argb[1];
+    c->x[0] = (u64)&fakep; fn[k](c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; made(k, argb[1]); return argb[1];
 }
 #define P(x) ((u64)(x))
 static void plain(Ctx *c, int k, u64 a, u64 b, u64 d) { u64 keep[31]; if (!fn[k]) return; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; c->x[0] = a; c->x[1] = b; c->x[2] = d; fn[k](c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; }      /* an inner function of the game: arguments in the registers */
@@ -248,6 +249,7 @@ static void draw(Ctx *c, Pic *p, Obj *o) {
 #endif
 }
 #include "glow.c"
+#include "made.c"
 static void pictures(Ctx *c) {
     for (int i = 0; i < 96; i++) { Obj *o = &pool_o[i]; Pic *p = &pic[i]; glow_step(c, i, o, o->visible ? o->scale * o->scale_base * o->scale_model * o->scale_state : .0001f); if (p->id && (!o->live || p->id != o->id)) drop(p); if (!o->live) continue; if (!p->id) { p->id = o->id; p->bad = !make(c, p, o); } if (!p->bad) draw(c, p, o); }
 }
@@ -1026,16 +1028,23 @@ static void each_frame(Ctx *c, void *u) {
     friend_draw(c); gear_draw(c); gift_draw(c); half_pics(c); wipe_step(); wipe_pose(c); under_make(c); fx_step(c); ui_step(c); ui_faces(c);
     static char last[128]; if (!s_eq(last, whispy->state)) { cp(last, whispy->state, 128); api->log("star: %d %s at %d %d, camera %d %d high %d\n", frames_, last + 27, m_(whispy->pos.x), m_(whispy->pos.y), m_(W.cam_target.x), m_(W.cam_target.y), m_(W.cam_height)); }
 }
+/* every place where we keep a picture's model: after made_end() they are gone */
+static void pics_gone(void) { nspare = 0;
+#ifdef SA_BOSS
+    gpics_reset();
+#endif
+    hp_reset(); wipe_free(); glow_reset(); friend_reset(); gear_reset(); gift_reset(); for (int i = 0; i < 96; i++) { pic[i].id = 0; pic[i].model = pic[i].loc = pic[i].anim = 0; pic[i].bad = 0; } }
 static void wait_begin(Ctx *c, void *u) {
+    made_begin(c);
 #ifdef REAL_LAND
     land_gone();
 #endif
     walls(0); panels_out = 0; for (int i = 0; i < 4; i++) number_out[i] = 0; struck_ = 0; the_gauge = 0; gauge_was = 1; panel_up = panel_want = panel_gone = bar_cure = 0; for (int i = 0; i < 4; i++) spat_at[i] = -99, held_[i] = 0, hxg[i].on = 0; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); home_ = AT(the_boss, 0, u64); boss_gone = room_gone = room_over = 0; running = 0; frames_ = 0; idle = 0; nwarm = 0; staged = 0; for (int i = 0; i < 4; i++) known[i] = 0;
-    sa_reset(); whispy = 0; beaten = 0; screen_reset(); want_music = -1; want_pitch = 1; mus_cut = 1; sound_stop(-1, 0); nspare = 0;
+    sa_reset(); whispy = 0; beaten = 0; screen_reset(); want_music = -1; want_pitch = 1; mus_cut = 1; sound_stop(-1, 0);
 #ifdef SA_BOSS
-    gpics_reset(); body_made = -1;
+    body_made = -1;
 #endif
-    cull_off = 0; under_free(c); under_reset(); swing_reset(); hp_reset(); wipe_free(); env_reset(); glow_reset(); friend_reset(); gear_reset(); gift_reset(); demo_reset(); for (int i = 0; i < 4; i++) run_at[i] = 0; for (int i = 0; i < 96; i++) { pic[i].id = 0; pic[i].model = pic[i].loc = 0; pic[i].bad = 0; car[i] = (Carrier){0}; }
+    cull_off = 0; under_free(c); under_reset(); swing_reset(); env_reset(); pics_gone(); demo_reset(); for (int i = 0; i < 4; i++) run_at[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0};
     u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static ImportFn orig_model; static void t_model(Ctx *c, void *u) { orig_model(c); }
 u64 model_of(Ctx *c, u64 cm) { u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; argb[1] = 0; argb[2] = cm; fakef.args = argb + 2; c->x[0] = (u64)&fakep; orig_model(c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return argb[1]; }
@@ -1079,7 +1088,7 @@ static ImportFn orig_players; static void players_first(Ctx *c, void *u) { (void
     for (int i = 0; i < 4; i++) if (part[i]) AT(part[i], 16, u8) = 1;
     settled_ = begun_; }
 static ImportFn orig_boss_end, orig_room_end;
-static void boss_end(Ctx *c, void *u) { (void)u; if (the_boss && c->x[0] == the_boss) { boss_gone = 1; api->log("star: %d Deluxe takes the boss away, his room is %s\n", frames_, room_gone ? "going too" : "still there"); } orig_boss_end(c); }
+static void boss_end(Ctx *c, void *u) { (void)u; if (the_boss && c->x[0] == the_boss) { boss_gone = 1; if (room_gone) { made_end(c); pics_gone(); } api->log("star: %d Deluxe takes the boss away, his room is %s\n", frames_, room_gone ? "going too" : "still there"); } orig_boss_end(c); }
 static void room_end(Ctx *c, void *u) {
     (void)u; u64 r = c->x[0]; if (!the_boss || !home_ || r != home_) { orig_room_end(c); return; }
     if (opened) { u64 a = peek(r + 280); for (int k = 0; k < 2; k++) if (room_[k] && (!a || peek(a + 16 + 8 * k) != room_[k])) { room_[k] = 0; api->log("star: room list %d is not there any more\n", k); } walls(0); }      /* put back while it is still the room's: the next fight's start would write into memory that is somebody else's */
@@ -1089,7 +1098,7 @@ static void room_end(Ctx *c, void *u) {
 #ifdef CULL_LOG
     low_tell();
 #endif
-    numbers_(1); under_free(c); room_gone = 1; begun_ = settled_ = 0; orig_room_end(c);
+    numbers_(1); under_free(c); if (boss_gone) { made_end(c); pics_gone(); } room_gone = 1; begun_ = settled_ = 0; orig_room_end(c);
     running = 0; room_over = 1; the_boss = home_ = boss_home = the_gauge = dx_model = room_music = his_ability = 0; for (int i = 0; i < 4; i++) known[i] = 0, run_at[i] = 0, striker_[i] = (Carrier){0}; for (int i = 0; i < 96; i++) car[i] = (Carrier){0};
 #ifdef REAL_LAND
     for (int i = 0; i < 16; i++) ld_[i].g = 0; ld_man = 0;

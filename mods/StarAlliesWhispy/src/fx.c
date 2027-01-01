@@ -13,8 +13,8 @@ typedef struct { int id; const char *file, *set, *his; } FxRow; static const FxR
 #define NTAB0 (int)(sizeof fx_tab / sizeof *fx_tab)
 static const FxRow *fx_row(int t) { return t < NTAB0 ? (const FxRow *)&fx_tab[t] : &fx_own[t - NTAB0]; }
 static int fx_again(int t) { const FxRow *r = fx_row(t); for (int i = 0; i < t; i++) { const FxRow *q = fx_row(i); if (q->id == r->id && s_eq(q->file, r->file) && s_eq(q->set, r->set)) return 1; } return 0; }
-enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, X_POLY, X_POLYSLOT, X_PARAM, X_GAP, X_PSIZE, X_COLOR, X_LIFE, X_SEEN, NX };
-static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0, 0x744970, 0x744a80, 0x7474bc, 0x747430, 0x743530, 0x743074, 0x747858, 0x7477f0}; static ImportFn xf[NX];
+enum { X_NEW, X_SLOT, X_SET, X_N, X_P, X_T, X_RELEASE, X_VANISH, X_RATIO, X_PSCALE, X_SETUP, X_NODE, X_LAYER, X_AWAY, X_POLY, X_POLYSLOT, X_PARAM, X_GAP, X_PSIZE, X_COLOR, X_LIFE, X_SEEN, X_END, NX };
+static const u32 fx_at[NX] = {0x746990, 0x744bc4, 0x744a60, 0x746b40, 0x746a74, 0x746e48, 0x747278, 0x7472c0, 0x7473a4, 0x7436dc, 0x843238, 0x8785b4, 0x747394, 0x7471e0, 0x744970, 0x744a80, 0x7474bc, 0x747430, 0x743530, 0x743074, 0x747858, 0x7477f0, 0x7469e4}; static ImportFn xf[NX];
 static void fx_through(Ctx *c, void *u) { xf[(int)(u64)u](c); }
 /* ribbons (the heart's trail and its halo). Star Allies hands its shaders two corners per point, 80 bytes each; Deluxe one record of 48 bytes per point that its own shaders fetch themselves.
    Deluxe still lays out the 80 bytes for a shader that asks for them, so before such a ribbon is drawn its points are written as Star Allies writes them and handed over as corners. */
@@ -86,6 +86,8 @@ typedef struct { FxMove m; int obj, w, no; V3 off; f32 ax[9], sc; } Ride;
 #define NRIDE 48
 static Ride ride[NRIDE];
 static void ride_new(Ride *r) { m_set(r, 0, sizeof *r); u64 l = P(&r->m) + 8; r->m.self = P(&r->m); r->m.list[0] = r->m.list[1] = l; r->m.scale = (V3){1, 1, 1}; }
+/* the requestors we had made are ours to delete, while their manager is still there (made.c) */
+static void fx_gone(Ctx *c) { for (int i = 0; i < NHOLD; i++) { if (hold_[i].req) xcall(c, X_END, 1, (u64[]){hold_[i].req}); hold_[i] = (Hold){0}; } }
 static void fx_begin(Ctx *c) {
     int mine_ = -1; for (int g = 0; g < fx_nfile; g++) if (fx_file[g].slot >= 0) mine_ = g; int was = mine_ >= 0 ? fx_file[mine_].slot : -1; const char *wn = mine_ >= 0 ? fx_file[mine_].name : ""; u64 wm = fx_mgr;
     fx_ok = 0; fx_nfile = 0; fx_said = 0; nfx = 0; if (!NTAB || !fx_tab[0].id) { api->log("fx: no effect files yet\n"); return; }
