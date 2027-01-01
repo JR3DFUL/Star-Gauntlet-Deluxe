@@ -49,12 +49,7 @@ static void pain(Ctx *c) {
         api->log("k64: %d player %d hurt for %d by nothing of the original, %d left\n", frames_, who + 1, lost_[who], *hp); return; }
     Obj *k = ME; int m = hurt_[who].points, *hp = &AT(AT(h, 592, u64), 0, int), want = (m * k->hp_max + HBARS - 1) / HBARS, more = want - lost_[who]; hurt_[who].on = 0; api->log("k64: %d player %d hurt, %d of %d: %d of %d\n", frames_, who + 1, m, HBARS, want, k->hp_max); struck_by = 0; if (more <= 0 || *hp <= 0) return;
     if (*hp > more) { *hp -= more; k->hp = *hp; bar_(c, h, 0); } else loses(c, h); }
-/* what strikes one player must not touch who stands beside them: these are safe for as long as it is there (Deluxe's own switch for that), unless the original touches them as well */
-static void shields(Ctx *c) {
-    for (int i = 0; i < 4; i++) { u64 h = i < nhero ? player_(i) : 0; int by = 0; if (!h) { shield_[i] = 0; continue; }
-        if (kv.state == K64_RUN && !beaten && !striker_[i].made && !hurt_[i].on && hp_of(h) > 0 && !fallen_(h) && !heroes[i].captor) for (int j = 0; j < nhero; j++) if (j != i && striker_[j].made) { f32 dx = heroes[j].pos.x - heroes[i].pos.x, dy = heroes[j].pos.y - heroes[i].pos.y; if (dx * dx + dy * dy <= 9) by = j + 1; }
-        if (by && !shield_[i] && !is_safe(h)) { shield_[i] = h; safe_(c, h, 1); static int n; if (n++ < 200) api->log("k64: %d player %d stands beside player %d, who is struck, and is kept out of it, health %d\n", frames_, i + 1, by, hp_of(h)); }
-        else if (!by && shield_[i]) { shield_[i] = 0; safe_(c, h, 0); static int n; if (n++ < 200) api->log("k64: %d player %d can be struck again, health %d\n", frames_, i + 1, hp_of(h)); } } }
+#include "../../DreamLand/src_world/host/near.h"
 static KpRoom room_[4]; static int nobody_, fire_[4], shots_, fired_[4];
 /* the last boss (fight 6): the original has its Kirby carried round it in the air, and he can only shoot. Everybody flies by himself, with Deluxe's own flight, and has a lowest place; B or Y is the original's shot, made by its own routine from where he is */
 static int flies(void) { return kv.flying; }
@@ -184,7 +179,7 @@ static void begin(Ctx *c); static void each_frame(Ctx *c, void *u) {
 #endif
     if (!beaten) { if (kv.state == K64_WON) lets_end(); else outside(); } kw_objects();
     { static int f; if (kv.state != f || frames_ == 1) api->log("k64: %d the original's fight: state %d, his bar %d of %d thousandths, Kirby %d\n", frames_, kv.state, m_(kv.hp), m_(kv.hp_max), heroes[0].hp); f = kv.state; } if (kv.state == K64_STOPPED) { static int n; if (!n++) api->log("k64: %d THE ORIGINAL HAS LOST ITS WAY: this fight cannot go on\n", frames_); }
-    if (!beaten) { bar_on(c); counter(c); rm_keep(c); } over(c); if (beaten) { shields(c); return; } { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x; l[1] = whispy->pos.y; } body(c); carriers(c); if (kv.state == K64_RUN) each(strikes, c); shields(c);
+    if (!beaten) { bar_on(c); counter(c); rm_keep(c); } over(c); if (beaten) return; { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x; l[1] = whispy->pos.y; } body(c); carriers(c); if (kv.state == K64_RUN) each(strikes, c); near_keep();
     own += (f32)(px_clock(0) - a) * 1000 / (f32)r;
     if (frames_ == 30) api->log("k64: %d players: %d; his health is the original's own %d thousandths, the same for any number of players; a blow of %d of Deluxe's points is one of his\n", frames_, nhero, m_(kv.hp_max), (int)STAR);
     if (!flies() && frames_ % 1200 == 0) slide_log();
@@ -211,8 +206,8 @@ static void begin(Ctx *c) {
     whispy = kw_begin(); running = sh_state == SH_READY && f; if (!running) { api->log("k64: the original does not run (state %d, picture %d)\n", (int)sh_state, s); return; } rm_quiet(c); kv = sh_view[s]; kp_first(&map, &kv, 17, W.ground); map.cx = 17; kw_mapped = 1; start_x = kp_x(&map, kv.ksx); m_set(&told, 0, sizeof told); m_set(&blows, 0, sizeof blows); for (int i = 0; i < 4; i++) m_set(due_[i], 0, sizeof due_[i]), room_[i].ok = 0; opened = 0; cleared = 0; bare_ = 0; la_forget(); ground_(c);
     u32 *h = AT(the_boss, 1032, u32 *); last_hp = h ? (int)h[0] : 0; unit = h && h[1] ? (f32)whispy->hp_full / (f32)h[1] : 1; pix_boss_still(1); kw_objects(); whispy->pos = (V3){17, W.ground + 3, 0}; int ms = (int)(GetTickCount() - t); Sleep(540);      /* Redream's fast loading has to run out */
     api->log("k64: fight %d on after %d ms, %d thousandths of a point to a block, the picture %d by %d, ground at %d, the original's Kirby at %d %d; Deluxe gives him %d of %d\n", kw_fight, ms, m_(map.per), m_(300 / map.per), m_(172 / map.per), m_(map.level_y), (int)kv.ksx, (int)kv.ksy, last_hp, h ? (int)h[1] : 0); }
-static void fresh(void) {      /* before every fight, the first and all others */
-    boss_home = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = skip_may = skip_press = partner_wait = part_ = empty_ = 0; for (int i = 0; i < 4; i++) known[i] = 0, shield_[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0, struck_at_[i] = -99, hurt_[i].on = 0, idle_[i] = wait_[i] = 0, mouth_[i] = 0, fire_[i] = fired_[i] = won_air[i] = lost_air[i] = 0; shots_ = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
+static void fresh(void) { near_forget();      /* before every fight, the first and all others */
+    boss_home = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = skip_may = skip_press = partner_wait = part_ = empty_ = 0; for (int i = 0; i < 4; i++) known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0, struck_at_[i] = -99, hurt_[i].on = 0, idle_[i] = wait_[i] = 0, mouth_[i] = 0, fire_[i] = fired_[i] = won_air[i] = lost_air[i] = 0; shots_ = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
 static void wait_begin(Ctx *c, void *u) { struck_ = 0; the_gauge = 0; gauge_was = 1; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); fresh(); u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static void wait_step(Ctx *c, void *u) { (void)u; if (!running && ready) begin(c); orig_wait(c); }
 static int load(int later) {
@@ -223,6 +218,6 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; int bad = 0; pix_start(a); sc_start(a); la_start(a); pix_frame = show; for (int i = 0; i < NF; i++) bad += !a->hook(G + fn_at[i], through, (void *)(u64)i, &fn[i]);
     bad += !a->hook(G + 0x7940b4, pass_, &f_clear, &f_clear); bad += !a->hook(G + 0x793f64, pass_, &f_body, &f_body);
     bad += !a->hook(G + 0xafecf4, no_trail, 0, &orig_trail); bad += !a->hook(G + 0x10fcd98, no_spin, 0, &orig_spin); bad += !a->hook(G + 0xd06b10, no_crash, 0, &orig_crash); bad += !a->hook(G + 0x7844a4, no_sweep, 0, &orig_sweep); bad += !a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show);
-    bad += !a->hook(G + 0xe721e0, dead_check, 0, &orig_dead); bad += !a->hook(G + 0xf9873c, gauge, 0, &orig_gauge); bad += !a->hook(G + 0xf97ffc, name_, 0, &orig_name); bad += !a->hook(G + 0xafecf4, no_fx, 0, &orig_fx0); bad += !a->hook(G + 0xcf47a8, swallow, 0, &orig_swallow); bad += !a->hook(G + 0x8c238c, wet, 0, &orig_wet); bad += !a->hook(G + 0x110a6a0, pads, 0, &orig_pads);
+    bad += !near_hook(a); bad += !a->hook(G + 0xe721e0, dead_check, 0, &orig_dead); bad += !a->hook(G + 0xf9873c, gauge, 0, &orig_gauge); bad += !a->hook(G + 0xf97ffc, name_, 0, &orig_name); bad += !a->hook(G + 0xafecf4, no_fx, 0, &orig_fx0); bad += !a->hook(G + 0xcf47a8, swallow, 0, &orig_swallow); bad += !a->hook(G + 0x8c238c, wet, 0, &orig_wet); bad += !a->hook(G + 0x110a6a0, pads, 0, &orig_pads);
     bad += !a->hook(G + 0xb26764, place, 0, &orig_place); bad += !a->hook(G + 0xf0f5b8, new_kirby, 0, &orig_new); bad += !a->hook(G + 0x764edc, no_se, 0, &orig_se); bad += !a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin); bad += !a->hook(G + 0xab649c, wait_step, 0, &orig_wait); bad += !a->hook(G + 0xab2c20, each_frame, 0, &orig_each); bad += !a->hook(G + 0x10f9a90, room_tune, 0, &orig_tune); bad += !a->hook(G + 0x10f9944, pass_, &rm_stop, &rm_stop);
     ready = load(GetEnvironmentVariableA("K64_WAIT", 0, 0) != 0); a->log("k64: ready %d, %d of the game's functions not found\n", ready, bad); }

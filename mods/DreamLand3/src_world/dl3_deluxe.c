@@ -64,11 +64,16 @@ static void health(Ctx *c) { (void)c;
 
 /* ---- the players */
 static void loses(Ctx *c, u64 h) { safe_(c, h, 0); AT(AT(h, 592, u64), 0, int) = 1; call(c, F_HURT, 3, (u64[]){h, 1, 0}); }
+/* what strikes one player stands where that one is, and Deluxe lets it touch who is beside them too. The original asks for each player by himself: whom it has not touched gets it back at once */
+static int beside_(void) { for (int i = 0; i < 4 && nhero > 1; i++) if (i != who && frames_ >= struck_at_[i] && frames_ - struck_at_[i] < 20) { f32 dx = heroes[i].pos.x - heroes[who].pos.x, dy = heroes[i].pos.y - heroes[who].pos.y; if (dx * dx + dy * dy <= 9) return i + 1; } return 0; }
+static int spared_(Ctx *c, u64 h, int near) { int *hp = &AT(AT(h, 592, u64), 0, int), was = *hp; if (was <= 0) return 0; *hp += lost_[who]; heroes[who].hp = *hp; bar_(c, h, 1); static int m; if (m++ < 60) api->log("dl3: %d player %d stood beside player %d, who was struck: from %d back to %d\n", frames_, who + 1, near, was, *hp); return 1; }
+static int beaten;
+#include "../../DreamLand/src_world/host/near.h"
 /* what a touch costs: the original's points, of 10, as a share of the health he has here. Deluxe itself takes its own number first; its flinch and its moment of safety stay */
 static void pain(Ctx *c) {
-    if (!lost_[who] || dl_kirby) return; u64 h = hero_(); if (!h) return; if (!struck_by || frames_ - struck_at >= 20) { struck_by = 0; api->log("dl3: %d player %d hurt for %d by nothing of the original\n", frames_, who + 1, lost_[who]); return; }
+    if (!lost_[who] || dl_kirby) return; u64 h = hero_(); if (!h) return; if (!struck_by || frames_ - struck_at >= 20) struck_by = 0; if (!struck_by && !hurt_[who].on) { int q = beside_(); if (q && spared_(c, h, q)) return; api->log("dl3: %d player %d hurt for %d by nothing of the original\n", frames_, who + 1, lost_[who]); return; }
     Obj *k = ME; int m = hurt_[who].points, *hp = &AT(AT(h, 592, u64), 0, int), want = (m * k->hp_max + HBARS - 1) / HBARS, more = want - lost_[who]; hurt_[who].on = 0;
-    api->log("dl3: %d player %d hurt by %s, %d of %d: %d of %d, %d left\n", frames_, who + 1, struck_by->type + 27, m, HBARS, want, k->hp_max, *hp - (more > 0 ? more : 0) > 0 ? *hp - (more > 0 ? more : 0) : 0); struck_by = 0; if (more <= 0 || *hp <= 0) return;
+    api->log("dl3: %d player %d hurt by %s, %d of %d: %d of %d, %d left\n", frames_, who + 1, struck_by ? struck_by->type + 27 : "the original", m, HBARS, want, k->hp_max, *hp - (more > 0 ? more : 0) > 0 ? *hp - (more > 0 ? more : 0) : 0); struck_by = 0; if (more <= 0 || *hp <= 0) return;
     if (*hp > more) { *hp -= more; k->hp = *hp; bar_(c, h, 0); } else loses(c, h); }
 static int is_kirby(u64 h) { return h && AT(h, 140, int) < 4; }
 static int looks_right(void) { u64 h = hero_(); if (!who) return pix_hero_right(); u64 m = is_kirby(h) ? peek(peek(h + 304) + 24) : 0, q = m ? peek(m + 5784) : 0; return q ? (int)(peek(q) & 255) : ME->right; }
@@ -250,7 +255,7 @@ static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *
     sm_frame(a_, px_clock(&q_), q_); { static int d; if (dead && !d) sm_end("ALL LOST"); d = dead; }
 #endif
     if (!beaten) { bar_on(c); counter(c); rm_keep(c); } over(c); if (beaten) { each(edges, c); return; } { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x; l[1] = whispy->pos.y; } body(c);
-    if (dl_kirby) { brings_keep(); gooey_keeps(); park(c); return; } each(edges, c); carriers(c); if (dv.fight == DL3_F_RUN) each(strikes, c);
+    if (dl_kirby) { brings_keep(); gooey_keeps(); park(c); return; } each(edges, c); carriers(c); if (dv.fight == DL3_F_RUN) each(strikes, c); near_keep();
 #ifndef SHIP
     if (frames_ % 120 == 0) for (int i = 0; i < nhero; i++) { who = i; api->log("dl3: %d player %d in the picture at %d %d, health %d, mouth %d, ability %d, safe %d; the original: %d figures, %d things to touch, his health %d, picture %d %d\n", frames_, i + 1, to_x(heroes[i].pos.x) - dv.cam_x, to_y(heroes[i].pos.y) - dv.cam_y, heroes[i].hp, mouth_now(), ability_now(), is_safe(hero_()), dv.ngroup, dl.nopen, dv.boss_health, dv.cam_x, dv.cam_y); } who = 0;
 #endif
@@ -264,7 +269,7 @@ static int load(void), brings_other(void); static void begin(Ctx *c) {
     int made = 0; if (px_comp == boss_home) { px_c = c; for (int i = 0; i <= PX_ONE; i++) made += px_make(c, i); }      /* the flat ones, and the lit one behind the picture (a file of its own). Everything that has to be read is read now, behind the game's curtain; then Redream's fast loading has to run out: half a second */
     Sleep(540); api->log("dl3: fight on, home %d %d, picture's left %d, top %d, Deluxe gives him %d of %d, Kirby %d of %d, %d carriers, %s Kirby\n", m_(hx), m_(hy), m_(pic_l()), m_(pic_t()), last_hp, h ? (int)h[1] : 0, heroes[0].hp, heroes[0].hp_max, made, dl_kirby ? "the original" : "Deluxe's"); }
 static void fresh(void) {      /* before every fight, the first and all others */
-    boss_home = 0; wet_man = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; lost_h = 0; beaten = clock_off = won_at = parked = parked2 = lost_told = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) known[i] = won_air[i] = lost_air[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0, hurt_[i].on = 0, idle_[i] = wait_[i] = 0, spat_[i] = mouth_was_[i] = fire_[i] = 0, dl_part[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
+    for (int i = 0; i < 4; i++) struck_at_[i] = -99; near_forget(); boss_home = 0; wet_man = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; lost_h = 0; beaten = clock_off = won_at = parked = parked2 = lost_told = partner_wait = 0; dl_buttons = 0; for (int i = 0; i < 4; i++) known[i] = won_air[i] = lost_air[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0, hurt_[i].on = 0, idle_[i] = wait_[i] = 0, spat_[i] = mouth_was_[i] = fire_[i] = 0, dl_part[i] = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
 static void wait_begin(Ctx *c, void *u) {
     struck_ = 0; the_gauge = 0; gauge_was = 1; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); fresh(); u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static void wait_step(Ctx *c, void *u) { (void)u; if (!running && ready) begin(c); orig_wait(c); }
@@ -287,7 +292,7 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     api = a; int bad = 0; pix_start(a); pix_frame = show; for (int i = 0; i < NF; i++) bad += !a->hook(G + fn_at[i], through, (void *)(u64)i, &fn[i]);
     bad += !a->hook(G + 0x7940b4, pass_, &f_clear, &f_clear); bad += !a->hook(G + 0x793f64, pass_, &f_body, &f_body);
     bad += !a->hook(G + 0xafecf4, no_trail, 0, &orig_trail); bad += !a->hook(G + 0x10fcd98, no_spin, 0, &orig_spin); bad += !a->hook(G + 0xd06b10, no_crash, 0, &orig_crash); bad += !a->hook(G + 0x7844a4, no_sweep, 0, &orig_sweep); bad += !a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show);
-    bad += !a->hook(G + 0xe721e0, dead_check, 0, &orig_dead); bad += !a->hook(G + 0xe4d468, death_state, 0, &orig_dying); bad += !a->hook(G + 0x10f9a90, death_tune, 0, &orig_tune); bad += !a->hook(G + 0x10fcd98, own_sound, 0, &orig_own); bad += !a->hook(G + 0xf9873c, gauge, 0, &orig_gauge); bad += !a->hook(G + 0xf97ffc, name_, 0, &orig_name); bad += !a->hook(G + 0xafecf4, no_fx, 0, &orig_fx0);
+    bad += !near_hook(a); bad += !a->hook(G + 0xe721e0, dead_check, 0, &orig_dead); bad += !a->hook(G + 0xe4d468, death_state, 0, &orig_dying); bad += !a->hook(G + 0x10f9a90, death_tune, 0, &orig_tune); bad += !a->hook(G + 0x10fcd98, own_sound, 0, &orig_own); bad += !a->hook(G + 0xf9873c, gauge, 0, &orig_gauge); bad += !a->hook(G + 0xf97ffc, name_, 0, &orig_name); bad += !a->hook(G + 0xafecf4, no_fx, 0, &orig_fx0);
     bad += !a->hook(G + 0xcf47a8, swallow, 0, &orig_swallow); bad += !a->hook(G + 0x8c238c, wet, 0, &orig_wet); bad += !a->hook(G + 0x110a6a0, pads, 0, &orig_pads);
     bad += !a->hook(G + 0xb26764, place, 0, &orig_place); bad += !a->hook(G + 0xf0f5b8, new_kirby, 0, &orig_new); bad += !a->hook(G + 0x764edc, no_se, 0, &orig_se); bad += !a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin); bad += !a->hook(G + 0xab649c, wait_step, 0, &orig_wait); bad += !a->hook(G + 0xab2c20, each_frame, 0, &orig_each); bad += !a->hook(G + 0x10f9944, pass_, &rm_stop, &rm_stop);
     ready = load(); a->log("dl3: ready %d, %d of the game's functions not found\n", ready, bad); }
