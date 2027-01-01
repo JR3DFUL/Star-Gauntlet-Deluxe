@@ -46,11 +46,11 @@ typedef struct Dl3Part { u8 slot; u16 number; s16 x, y, vx, vy, health; } Dl3Par
 typedef struct Dl3View {
   u32 frame, events; int fight; u8 dark, half /* the front picture is half to be seen through */, mid_used, front_used, far_used /* 1: some figure lies behind the back picture: back has holes then, and what lies behind them is far_; 0: back is whole and far_ is not filled */; s16 play_h /* lines of the stage; below them lies the bar, which is not here */, bg_x, bg_y /* the stage picture's own scroll */, cam_x, cam_y /* the place in the room of the picture's upper left corner: a figure at x, y is seen at x - cam_x, y - cam_y */;
   int ngroup, ncell; Dl3Group group[DL3_MAXGROUP]; Dl3Cell cell[DL3_MAXCELL];
-  s16 kx, ky, kvx, kvy, health /* of 10 */, gooey, friend_, ability, bar /* 0..16 */, boss_health, boss_health_max; u8 kstate, gooey_in, rides, flying, kfacing /* 1 = to the left */, air /* he stands on nothing */;
+  s16 kx, ky, kvx, kvy, health /* of 10 */, gooey, friend_, ability, bar /* 0..16 */, boss_health, boss_health_max; s16 ability2 /* Gooey's */; u8 kstate, gooey_in, rides, flying, kfacing /* 1 = to the left */, air /* he stands on nothing */;
   int nboss; Dl3Part boss[DL3_MAXPART]; int strange /* lines that used something the layers do not show */;
   u32 colour[256]; u32 far_[DL3_PLAY_H][256], back[DL3_PLAY_H][256], mid[DL3_PLAY_H][256], front[DL3_PLAY_H][256];      /* red green blue alpha */
 } Dl3View;
-typedef struct Dl3With { int ability, friend_ /* -1 nobody */, gooey; } Dl3With;
+typedef struct Dl3With { int ability, friend_ /* -1 nobody */, gooey /* 1 = beside Kirby, on the second pad; 2 = in a world he plays alone: all that is said of "him" there means Gooey */, ability2 /* Gooey's, beside Kirby */; } Dl3With;
 /* ---- WORLD: the original's Kirby on ground from outside. It moves him (walk, slopes, jump, fly, inhale, spit, swallow, duck, swim, abilities, friends, hurt); what the ground is comes from the callback. No objects of its room, no doors, no music.
    Use: dl3_start_world, dl3_world_put, then dl3_step in each picture. In the View kx, ky, cam_x, cam_y and the figures' x, y are WORLD points then, y down (block number = point >> 4); his feet are 12 points below ky. The layers of the picture are not filled, only figures */
 typedef struct Dl3Ground { u8 solid /* from all sides */, oneway /* 1 carries only from above, 2 the same and DOWN drops him through it */, ladder /* not used */, water; s8 top_l, top_r, bot_l, bot_r; /* heights in points from the block's lower edge, 0..16; a full block is 16,16,0,0 */ } Dl3Ground;
@@ -64,7 +64,8 @@ typedef struct Dl3Told { u8 player, slot, what; s16 points; } Dl3Told;
 typedef struct Dl3Open { u8 slot, type; u16 number; s16 x, y, hw, hh; u16 touch, by_star, by_body, weak; } Dl3Open;      /* what can touch or be hit in this picture, with its box; touch & 4011h: does not hurt */
 enum { DL3_MAXOFFER = 8, DL3_MAXWISH = DL3_MAXOFFER + 2, DL3_MAXSTRIKE = 16 };
 typedef struct Dl3 {
-  SNES n; u8 wc[0x2000], ws[0x2000]; int ok, fight, boss, begin, ability, friend_, gooey, room, end_for; u32 frame;
+  int me; u16 pad2; /* the second pad: Gooey */
+  SNES n; u8 wc[0x2000], ws[0x2000]; int ok, fight, boss, begin, ability, friend_, gooey, ability2, kind_was, room, end_for; u32 frame;
   u8 list_slot[128], made[128], owner[128]; int list_now; u8 life[64]; u16 serial[64];
   int split, strange, recolour; u8 map1, bright, mid_line[DL3_PLAY_H], front_line[DL3_PLAY_H]; u16 cg[256]; s16 play_was; u8 shown[0x5a00]; u32 aread; int aphase;
   int world, asks, breath, give, give_quiet, offx, offy /* from the places in 'shown' to the outside's */, window, put_due, pw, ph, px0, py0, shx, shy; u32 wevents; s32 ptx, pty; int ftodue; s32 ftox, ftoy; u8 cb[0x10000] /* the original's shapes of blocks with some more */; int ww, wh, make_on /* what is just made: number of the wish + 1 */; u16 kept[7]; struct { u8 due; s16 slot /* -1 none could be made */, type, x, y; u16 number; } make[DL3_MAXWISH]; struct Dl3Offer { int id, ability; s32 x, y, sx, sy; s16 hw, hh, slot; u8 used, seen, state, told; } of[DL3_MAXOFFER]; int hurt, hurt_right, hurt_now, hurt_slot, nstrike; struct { u8 slot; u16 record; } strike[DL3_MAXSTRIKE] /* what the original has put on its list of blows in this step (C1:27D3) */; s32 orgx, orgy; Dl3Solid solid; void *suser;
@@ -81,6 +82,8 @@ void dl3_world_shift(Dl3 *d, s32 x, s32 y);       /* points, y down: he is somew
 int dl3_world_hurt(Dl3 *d, int points, int from_right);      /* by the original's own way, in the next steps; 0 = he cannot be hurt just now */
 int dl3_world_give(Dl3 *d, int ability, int quiet);   /* 0 none, 1..8: as soon as he stands or walks with an empty mouth. Not quiet = with the sound of swallowing it */
 void dl3_world_again(Dl3 *d, const Dl3 *fresh);  /* a new room or life: all from the beginning; fresh = a copy of the struct made right after dl3_start_world. Ability stays */
+void dl3_world_gooey(Dl3 *d, int health);      /* Gooey beside Kirby, 1 to 8 */
+int dl3_world_health_full(const Dl3 *d);      /* 10, Gooey 8 */
 void dl3_world_health(Dl3 *d, int n);             /* 0..10 */
 /* a thing he may inhale: id = yours (not 0), its middle and half size; ability = what it gives when swallowed (0 none, 1 burning .. 8 cutter). 0 not caught, 1 being drawn in (dl3_world_pull says where it is), 2 in his mouth, -1 no room. Offer it before every step, also once caught; stop after 2 */
 int dl3_world_offer(Dl3 *d, int id, s32 x, s32 y, int hw, int hh, int ability); int dl3_world_pull(const Dl3 *d, int id, s32 *x, s32 *y);

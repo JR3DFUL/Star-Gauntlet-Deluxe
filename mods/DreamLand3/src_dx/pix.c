@@ -167,8 +167,9 @@ static void pix_solid_off(void) { if (px_ground) for (int k = 0; k < 2; k++) if 
 static int px_stage_off; static void pix_hide_stage(int on) { px_stage_off = on; }
 static int px_is_stage(u32 from) { return from == 0xb44b30 || from == 0xb44b60 || from == 0xb44bbc || from == 0xb44bf4 || from == 0xb69240 || from == 0xb4a27c || from == 0x8eb990; }
 static ImportFn px_orig_add; static int px_on[PX_N], px_pass /* the hub keeps Kirby off the lists, behind all modules: another module beside this one hangs its own carriers on the same call */;
+static u64 px_hidden2 /* the body of a second player who is not to be seen either: Gooey plays in his place */;
 static void px_add(Ctx *c, void *u) {
-    u64 g = c->x[0], list = c->x[1], m = px_body(); (void)u;
+    u64 g = c->x[0], list = c->x[1], m = px_body(); (void)u; if (px_hidden2 && g >= px_hidden2 && g < px_hidden2 + 0x20000) return;
 #ifdef PIX_LOG
     dg_add((u32)(c->x[30] - DXG), g, list);
 #endif

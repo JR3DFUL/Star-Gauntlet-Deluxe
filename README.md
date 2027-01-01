@@ -40,7 +40,7 @@ Put your copies of the optional games into a folder named `games`, open `Setup S
 | Dream Land | Optional | 16 fights, Kirby (1992) |
 | Adventure | Optional | 44 fights, Kirby (1993) |
 | Dream Land 2 | Optional | 15 fights, Kirby (1995) |
-| Dream Land 3 | Optional | 12 fights, Kirby (1997) |
+| Dream Land 3 | Optional | 12 fights, Kirby (1997), Gooey |
 | Star Allies | Optional | 15 fights |
 
 [Install](docs/player/install.md#supported-games) has the supported versions, with their sizes and checksums.
@@ -62,7 +62,7 @@ the buttons are those of the Switch game. F1, or Home on a controller, opens PC 
   for all games, every boss in a tab of its game, and the order: chronological, original lists, sequence, random or
   grouped random. It shows only the games you have set up.
 - **Characters:** the mask clerk in the ship changes who you play. Kirby (1992), Kirby (1993), Kirby (1995) and Kirby (1997)
-  move and fight as in their own games, in the fights of every game.
+  move and fight as in their own games, in the fights of every game. Player two can be Gooey (1997).
 - **Animal friends:** Rick, Kine or Coo waits in the rest rooms for Kirby (1995) and comes along into the fights. For
   Kirby (1997) it is Rick, Kine, Coo, Nago, ChuChu or Pitch: press X beside the friend to get on, and X again to get off.
 - **Looks:** colors and widescreen for the Dream Land fights, Deluxe's outlines, and how bosses and characters are

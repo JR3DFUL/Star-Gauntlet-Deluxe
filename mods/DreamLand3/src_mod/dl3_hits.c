@@ -28,12 +28,17 @@ static void on_pair(Ctx *c, void *u) { u64 g = c->x[0], r = c->x[1]; (void)u; if
     if (best < 0) return; for (int i = was; i < now; i++) { u64 e = r + 1480 + 88 * (u64)i; if (e != top) *(f32 *)(e + 24) = 0; } int p = *(int *)(top + 16); if (p > 0) *(f32 *)(top + 24) = (part[best].points * (f32)STAR_DX / STAR_DL3 + .01f) / p;
     dl3_world_struck(&dl, part[best].slot); static int n; if (n++ < 200) api->log("dl3: %d his blow arrives: %s, object %d record %x, %d points (%d of Deluxe's)\n", frames, power_name[dl3_power()], part[best].slot, part[best].record, part[best].points, part[best].points * STAR_DX / STAR_DL3); }
 static int hits_start(const KirbyModApi *a) { int n = 0; for (int i = 0; i < H_N; i++) n += a->hook(DXG + hit_fn[i], hit_through, (void *)(u64)i, &hf[i]) != 0; if (n == H_N) a->hook(DXG + 0x8e7bb0, on_pair, 0, &orig_pair); return n; }
+#ifdef GOOEY
+#define HIT_WHO "Gooey"
+#else
+#define HIT_WHO "he"
+#endif
 static void hits(Ctx *c, u64 h, PixV3 at) {      /* once per step after the original's; at = where the unseen Kirby stands */
     u64 o = hit_body(h); hits_of = o ? o + 4184 : 0; if (!o) { static int n; if (n++ < 3) api->log("dl3: %d no contact object\n", frames); return; } Dl3Strike s[DL3_MAXSTRIKE]; int n = dl3_world_strikes(&dl, s, DL3_MAXSTRIKE), used[HIT_PARTS] = {0};
     for (int i = n; i-- > 0;) { if (s[i].points < 1 || (star_with && s[i].slot == 3 && s[i].record == 0x546)) continue; int p = -1, again = 0; for (int q = i + 1; q < n; q++) again |= s[q].slot == s[i].slot; if (again) continue;
         for (int q = 0; q < HIT_PARTS; q++) if (!used[q] && part[q].on && part[q].slot == s[i].slot && part[q].serial == s[i].serial) p = q; int new_ = p < 0; if (new_) for (int q = 0; q < HIT_PARTS && p < 0; q++) if (!used[q] && !part[q].on) p = q; if (p < 0) for (int q = 0; q < HIT_PARTS && p < 0; q++) if (!used[q]) p = q; if (p < 0) break;
         used[p] = 1; if (new_) part[p].age = 0; part[p].on = 1; part[p].order = i; part[p].slot = s[i].slot; part[p].serial = s[i].serial; part[p].record = s[i].record; part[p].points = s[i].points;
         f32 x = s[i].x / 16.f - at.x, y = -s[i].y / 16.f - at.y, w = s[i].hw / 16.f, t = s[i].hh / 16.f, r = w < t ? w : t; static f32 a[HIT_PARTS][2], b[HIT_PARTS][2]; if (r < .05f) r = .05f; a[p][0] = x - (w > t ? w - r : 0); b[p][0] = x + (w > t ? w - r : 0); a[p][1] = y - (t > w ? t - r : 0); b[p][1] = y + (t > w ? t - r : 0);
-        if (new_ || ++part[p].age >= HIT_AGAIN) { hcall(c, H_RENEW, 1, (u64[]){o}); part[p].age = 0; static int m; if (new_ && m++ < 300) api->log("dl3: %d he strikes: %s, object %d record %x, %d points, at %d %d from his feet, half %d x %d\n", frames, power_name[dl3_power()], s[i].slot, s[i].record, s[i].points, wm(x), wm(y), wm(w), wm(t)); }
+        if (new_ || ++part[p].age >= HIT_AGAIN) { hcall(c, H_RENEW, 1, (u64[]){o}); part[p].age = 0; static int m; if (new_ && m++ < 300) api->log("dl3: %d " HIT_WHO " strikes: %s, object %d record %x, %d points, at %d %d from his feet, half %d x %d\n", frames, power_name[dl3_power()], s[i].slot, s[i].record, s[i].points, wm(x), wm(y), wm(w), wm(t)); }
         hcall(c, H_CLEAR, 2, (u64[]){o, (u64)p}); hcall(c, H_ADD, 6, (u64[]){o, (u64)p, 0, bits(r), (u64)a[p], (u64)b[p]}); hcall(c, H_KIND, 3, (u64[]){o, (u64)p, (u64)part_kind[p]}); hit_part_on[p] = 1; }
     for (int p = 0; p < HIT_PARTS; p++) if (!used[p]) { part[p].on = 0; if (hit_part_on[p]) hit_part_on[p] = 0, hcall(c, H_CLEAR, 2, (u64[]){o, (u64)p}); } }

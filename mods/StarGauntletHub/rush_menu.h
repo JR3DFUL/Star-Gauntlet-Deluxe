@@ -38,12 +38,13 @@ static void boss_title(int i, const u16 *base, u16 *d, int n) { static const u16
 
 /* The characters that exist in several versions. The character select (its texts: start_hub.py) shows game and year, "Kirby * Dream Land (1992)"; the player display the name with the year, "Kirby (1992)". Without the
  * setting for the years: "Kirby * Dream Land" and "Kirby" */
-static const struct { const char *game; int year, who; } WHO[] = {{"Dream Land", 1992, C_1992}, {"Dream Land 2", 1995, C_1995}, {"Adventure", 1993, C_1993}, {"Dream Land 3", 1997, C_1997}}; enum { WHOS = sizeof WHO / sizeof *WHO };
+static const struct { const char *game; int year, who; } WHO[] = {{"Dream Land", 1992, C_1992}, {"Dream Land 2", 1995, C_1995}, {"Adventure", 1993, C_1993}, {"Dream Land 3", 1997, C_1997}, {"Dream Land 3", 1997, C_GOOEY}}; enum { WHOS = sizeof WHO / sizeof *WHO };
 static int cat_year(u16 *d, int k, int n, int y) { k = catn(d, k, n, " ("); k = catnum(d, k, n, y); return catn(d, k, n, ")"); }
 static const u16 *who_title(const u16 *s) { static const u16 mark[] = {' ', 0x2605, ' ', 0}; static u16 out[64]; if (setting[S_WHO].now) return s;
-    for (int i = 0; i < WHOS; i++) { u16 full[48]; catn(full, cat16(full, catn(full, 0, 48, "Kirby"), 48, mark), 48, WHO[i].game); if (!same16(full, s)) continue; cat_year(out, cat16(out, 0, 64, s), 64, WHO[i].year); static int n; if (n++ < 5) api->log("hub: the name of a character is shown\n"); return out; } return s; }
+    for (int i = 0; i < WHOS; i++) { u16 full[48]; catn(full, cat16(full, catn(full, 0, 48, WHO[i].who == C_GOOEY ? "Gooey" : "Kirby"), 48, mark), 48, WHO[i].game); if (!same16(full, s)) continue; cat_year(out, cat16(out, 0, 64, s), 64, WHO[i].year); static int n; if (n++ < 5) api->log("hub: the name of a character is shown\n"); return out; } return s; }
 /* the name in a player's display; f: who he is (0: Deluxe's own Kirby, who has a year as well: there are several of him) */
 static const u16 *panel_name(int p, int f, const u16 *s) { static u16 out[4][48]; u16 *d = out[p & 3]; if (f == C_DEE || f == C_DEE2) { ascii16(d, 48, "Waddle Dee"); return d; } if (f == C_JOE) { ascii16(d, 48, "Knuckle Joe"); return d; }
+    if (f == C_GOOEY) { ascii16(d, 48, "Gooey"); return d; }
     for (int i = 0; i < WHOS && !setting[S_WHO].now; i++) if (WHO[i].who == f) { cat_year(d, cat16(d, 0, 40, s), 48, WHO[i].year); return d; } if (!f && !setting[S_WHO].now) { cat_year(d, cat16(d, 0, 40, s), 48, 2023); return d; } return s; }
 
 /* ---- what is to be fought */

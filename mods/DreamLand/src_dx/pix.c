@@ -116,8 +116,11 @@ static int pix_screen(PixV3 p, f32 *x, f32 *y) {
 /* ---- player 1: the first of the step's list of players (component + 384). Looked up once per frame in every room, and only believed when
    he names this component as his own (his first word). A new Kirby (his model's own maker, 0xf0f5b8), another component or another store of files means a new room: the old one's models are gone */
 static ImportFn px_orig_new; static void pix_solid_off(void); static u64 px_boss, px_store_of;
+#ifndef PX_WHO
+#define PX_WHO 0      /* which player is the one it all is about: 0 the first; the module of Gooey (Dream Land 3) has 1 */
+#endif
 static void px_find_hero(u64 comp) {
-    u64 list = px_peek(comp + 384), h = list && (int)px_peek(list + 312) > 0 ? px_peek(list + 320) : 0, store = px_peek(comp + 80);
+    u64 list = px_peek(comp + 384), h = list && (int)px_peek(list + 312) > PX_WHO ? px_peek(list + 320 + 8 * PX_WHO) : 0, store = px_peek(comp + 80);
     if (!h || !store || px_peek(h) != comp || !px_peek(h + 264) || !px_peek(px_peek(h + 304) + 24)) { px_hero = 0; return; }
 #ifdef PIX_LOG
     dg_event("hero", 1, h);

@@ -42,7 +42,7 @@ with open(os.path.join(MOD, 'bosses.json'), encoding='utf-8') as f_:
     LISTS = json.load(f_)
 GAMES, BOSSES = LISTS['games'], {b['id']: b for b in LISTS['bosses']}
 
-MASKS = {'KirbyGreen': 'Kirby \u2605 Dream Land', 'KirbyBlue': 'Kirby \u2605 Adventure', 'KirbyYellow': 'Kirby \u2605 Dream Land 2', 'Kirby': 'Kirby \u2605 Dream Land 3', 'Waddledee': 'Parasol Waddle Dee \u2605 Star Allies', 'CastWaddleDee': 'Parasol Waddle Dee \u2605 Star Allies',
+MASKS = {'KirbyGreen': 'Kirby \u2605 Dream Land', 'KirbyBlue': 'Kirby \u2605 Adventure', 'KirbyYellow': 'Kirby \u2605 Dream Land 2', 'Kirby': 'Kirby \u2605 Dream Land 3', 'Gooey': 'Gooey \u2605 Dream Land 3', 'Waddledee': 'Parasol Waddle Dee \u2605 Star Allies', 'CastWaddleDee': 'Parasol Waddle Dee \u2605 Star Allies',
          'Bonkers': 'Knuckle Joe \u2605 Star Allies'}         # the masks that make somebody else of a player: see choose() in hub.c
 
 
@@ -141,7 +141,7 @@ def letters(b, more=LETTERS, fonts=WRITTEN_IN):
 
 def names(game):
     """The names in the character select, made on this PC from the game's own text files"""
-    from_game = {'KirbyGreen': 'DreamLand/dl1_world.off', 'KirbyYellow': 'DreamLand2/dl2_world.off', 'KirbyBlue': 'Adventure/adv_world.off', 'Kirby': 'DreamLand3/dl3_world.off'}
+    from_game = {'KirbyGreen': 'DreamLand/dl1_world.off', 'KirbyYellow': 'DreamLand2/dl2_world.off', 'KirbyBlue': 'Adventure/adv_world.off', 'Kirby': 'DreamLand3/dl3_world.off', 'Gooey': 'DreamLand3/dl3_gooey.off'}
     here = {k: v for k, v in MASKS.items() if os.path.isfile(os.path.join(MODS, from_game.get(k, 'StarAlliesWhispy/star_whispy.off')))}      # without his game it is the usual mask
     new = {'Omen.msbt': here}
     shutil.rmtree(os.path.join(NAMES, 'romfs.off'), ignore_errors=True)
