@@ -43,9 +43,18 @@ static void health(Ctx *c) { (void)c; u32 *h = AT(the_boss, 1032, u32 *); if (!h
 static void loses(Ctx *c, u64 h) { safe_(c, h, 0); AT(AT(h, 592, u64), 0, int) = 1; call(c, F_HURT, 3, (u64[]){h, 1, 0}); }
 /* what a touch costs: the original's points, of 6, as a share of the health he has here. Deluxe itself takes its own number first; its flinch and its moment of safety stay */
 static void pain(Ctx *c) {
-    if (!lost_[who]) return; u64 h = hero_(); if (!h) return; if (!struck_by || frames_ - struck_at >= 20) { struck_by = 0; api->log("k64: %d player %d hurt for %d by nothing of the original\n", frames_, who + 1, lost_[who]); return; }
+    if (!lost_[who]) return; u64 h = hero_(); if (!h) return; if (!struck_by || frames_ - struck_at >= 20) struck_by = 0; if (!struck_by && !hurt_[who].on) { int *hp = &AT(AT(h, 592, u64), 0, int);
+        /* what strikes another player stands where that one is, and Deluxe lets it touch who is beside them too. The original asks for each player by himself: whom it has not touched gets it back at once */
+        for (int i = 0; i < 4 && *hp > 0; i++) if (i != who && frames_ >= struck_at_[i] && frames_ - struck_at_[i] < 20) { f32 dx = heroes[i].pos.x - heroes[who].pos.x, dy = heroes[i].pos.y - heroes[who].pos.y; if (dx * dx + dy * dy > 9) continue; int was = *hp; *hp += lost_[who]; heroes[who].hp = *hp; bar_(c, h, 1); static int m; if (m++ < 60) api->log("k64: %d player %d stood beside player %d, who was struck: from %d back to %d\n", frames_, who + 1, i + 1, was, *hp); return; }
+        api->log("k64: %d player %d hurt for %d by nothing of the original, %d left\n", frames_, who + 1, lost_[who], *hp); return; }
     Obj *k = ME; int m = hurt_[who].points, *hp = &AT(AT(h, 592, u64), 0, int), want = (m * k->hp_max + HBARS - 1) / HBARS, more = want - lost_[who]; hurt_[who].on = 0; api->log("k64: %d player %d hurt, %d of %d: %d of %d\n", frames_, who + 1, m, HBARS, want, k->hp_max); struck_by = 0; if (more <= 0 || *hp <= 0) return;
     if (*hp > more) { *hp -= more; k->hp = *hp; bar_(c, h, 0); } else loses(c, h); }
+/* what strikes one player must not touch who stands beside them: these are safe for as long as it is there (Deluxe's own switch for that), unless the original touches them as well */
+static void shields(Ctx *c) {
+    for (int i = 0; i < 4; i++) { u64 h = i < nhero ? player_(i) : 0; int by = 0; if (!h) { shield_[i] = 0; continue; }
+        if (kv.state == K64_RUN && !beaten && !striker_[i].made && !hurt_[i].on && hp_of(h) > 0 && !fallen_(h) && !heroes[i].captor) for (int j = 0; j < nhero; j++) if (j != i && striker_[j].made) { f32 dx = heroes[j].pos.x - heroes[i].pos.x, dy = heroes[j].pos.y - heroes[i].pos.y; if (dx * dx + dy * dy <= 9) by = j + 1; }
+        if (by && !shield_[i] && !is_safe(h)) { shield_[i] = h; safe_(c, h, 1); static int n; if (n++ < 200) api->log("k64: %d player %d stands beside player %d, who is struck, and is kept out of it, health %d\n", frames_, i + 1, by, hp_of(h)); }
+        else if (!by && shield_[i]) { shield_[i] = 0; safe_(c, h, 0); static int n; if (n++ < 200) api->log("k64: %d player %d can be struck again, health %d\n", frames_, i + 1, hp_of(h)); } } }
 static KpRoom room_[4]; static int nobody_, fire_[4], shots_, fired_[4];
 /* the last boss (fight 6): the original has its Kirby carried round it in the air, and he can only shoot. Everybody flies by himself, with Deluxe's own flight, and has a lowest place; B or Y is the original's shot, made by its own routine from where he is */
 static int flies(void) { return kv.flying; }
@@ -77,7 +86,7 @@ static void picture(Ctx *c) {
     int fresh, s = sc_take(c, &fresh); if (fresh && s >= 0) kv_was = kv, kv = sh_view[s]; { int q = (int)sh_says; if (running && kw_mapped && q >= K64_OVER && kv.state != q && kv.state != K64_STOPPED) { kv.state = q; api->log("k64: %d the original has left the fight (state %d)%s\n", frames_, q, q == K64_STOPPED ? ": IT HAS LOST ITS WAY, this fight cannot go on" : ""); } }
     if (!fresh || s < 0 || !kw_mapped || kv.state == K64_WAIT) return; KpMap b = map; int lead = 0; while (lead < 3 && !room_[lead].ok) lead++; kp_next(&map, &kv_was, &kv, &room_[lead]);
     for (int i = 0; i < 4; i++) { u64 h = player_(i); f32 dx, dy; if (!h || !room_[i].ok || !kp_carry(&b, &kv_was, &map, &kv, &room_[i], &dx, &dy)) continue; f32 e = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy); if (e > slip_most) slip_most = e; if (e < .0005f) continue; f32 *l = place_of(h); l[0] += dx; l[1] += dy; l[3] += dx; l[4] += dy; heroes[i].pos.x += dx; heroes[i].pos.y += dy; }
-    if (pic_l() < 1) shift((f32)(int)(ROOM_W - 1 - pic_r())); else if (pic_r() > ROOM_W - 1) shift(-(f32)(int)(pic_l() - 1)); lifts(); W.left = pic_l(); W.right = pic_r(); W.view = (Box2){{pic_l(), pic_b()}, {pic_r(), pic_t()}}; }
+    { int by = pic_l() < 1 ? (int)(ROOM_W - 1 - pic_r()) : pic_r() > ROOM_W - 1 ? -(int)(pic_l() - 1) : 0; if (by) shift((f32)by); /* 0: the picture is as wide as the room */ } lifts(); W.left = pic_l(); W.right = pic_r(); W.view = (Box2){{pic_l(), pic_b()}, {pic_r(), pic_t()}}; }
 static void ground_(Ctx *c) { if (!cleared) cleared = pix_solid_begin(); if (kv.water || flies() || bare_) { la_ground(c, 0, 0); return; }      /* nobody stands there: swims(), in_air() */ static LaColumn p[66 * K64_FLOORS]; la_ground(c, p, la_columns(&map, &kv, px_floor(pic_l()) - 1, pic_r() + 1, p, 66 * K64_FLOORS)); }
 /* a room under water. Before the game lets a player swim it asks 8c238c (the room's land manager, a point, a layer) whether there is water at that point: in the original's picture there is, everywhere. The moves are Deluxe's own then */
 static u64 wet_man; static ImportFn orig_wet; static void wet(Ctx *c, void *u) { u64 man = c->x[0], at = c->x[1]; int lay = (int)c->x[2]; (void)u; f32 x = 0, y = 0; int mine = kv.water && wet_man && man == wet_man && !lay && at && running && GetTickCount() - last_tick < 1500; if (mine) x = AT(at, 0, f32), y = AT(at, 4, f32); orig_wet(c);
@@ -119,7 +128,7 @@ static void new_kirby(Ctx *c, void *u) { u64 m = c->x[0]; (void)u; if (running &
 static void show(Ctx *c) {
     int on = running && the_boss && boss_home && px_comp == boss_home && kw_mapped; if (!on) { if (showing) { show_off("no fight here"); pix_begin(c); pix_end(c); } return; } if (!showing) { showing = 1; api->log("k64: %d the original's picture is on\n", frames_); }
     f32 rows = VIEW_ROWS / map.per; pix_ortho(1, rows, 0); pix_view(1, map.cx, pic_t() + VIEW_UP / map.per - rows / 2); pix_hide_stage(1); pix_hide_boss(1); pix_hide_kirby(0); sc_on = 1; pix_begin(c); pix_backdrop(0, -20); sc_place(c, (PixV3){map.cx, map.cy, 0}, 172 / map.per, -3, 2); curtains(); pix_end(c); }
-static int won_at, clock_off, skip_may;
+static int won_at, clock_off, skip_may, skip_press; static u8 plus_[5];
 #define SKIP_FROM 300
 enum { PAD_A = 1, PAD_B = 2, PAD_X = 4, PAD_Y = 8, PAD_L = 0x40, PAD_R = 0x80, PAD_ZL = 0x100, PAD_ZR = 0x200, PAD_PLUS = 0x400, PAD_MINUS = 0x800, PAD_LEFT = 0x1000, PAD_UP = 0x2000, PAD_RIGHT = 0x4000, PAD_DOWN = 0x8000 };
 #ifdef TEST_BOT
@@ -132,13 +141,17 @@ static ImportFn orig_pads; static void pads(Ctx *c, void *u) { (void)u; int id =
 #ifdef TEST_BOT
     int i = id == 32 ? 0 : id; if (i >= 0 && i < nhero && running && !beaten && peek(the_boss) == boss_home && GetTickCount() - last_tick < 250) bot(i, st);
 #endif
+    /* while the ending may be skipped, + skips it; Deluxe would open its pause menu for it, so it does not get that press, nor the rest of it until the button is let go */
+    { static u64 had[5]; int q = id == 32 ? 4 : id; if (q >= 0 && q < 5) { u64 b = AT(st, 8, u64), now = b & ~had[q]; had[q] = b; if (!(b & PAD_PLUS)) plus_[q] = 0; if ((now & PAD_PLUS) && skip_may && running && !beaten && peek(the_boss) == boss_home && GetTickCount() - last_tick < 250) plus_[q] = 1, skip_press = 1; if (plus_[q]) AT(st, 8, u64) = b & ~(u64)PAD_PLUS; } }
     { static u64 was[5]; int q = id == 32 ? 4 : id, j = id == 32 ? 0 : id; if (q < 0 || q > 4 || j > 3) return; u64 b = AT(st, 8, u64), now = b & ~was[q]; was[q] = b; if (!running || beaten || !flies() || j >= nhero || peek(the_boss) != boss_home || GetTickCount() - last_tick > 250) return; if (now & (PAD_B | PAD_Y)) fire_[j] = 1; AT(st, 8, u64) = b & ~(u64)(PAD_B | PAD_Y); }
 }
 
 /* ---- start, every frame, end */
 /* a long ending may be skipped, from SKIP_FROM frames after health 0 on, by any player, with Deluxe's own part for that (its button, its sign): 28 = is it on, 24 = 4 when somebody has pressed. Nothing skips by itself */
-static void skip_on(Ctx *c, int on) { u64 k = peek(the_boss); if (!k || on == skip_may) return; skip_may = on; call(c, F_SKIP_ON, 2, (u64[]){k, (u64)on}); u64 s = peek(peek(k + 232) + 0x27b50); api->log("k64: %d the ending %s be skipped (part %d, on %d, state %d, buttons %x)\n", frames_, on ? "may" : "can no longer", s != 0, s ? (int)(peek(s + 3628) & 255) : 0, s ? (int)(u32)peek(s + 3624) : 0, s ? (u32)peek(s + 3640) : 0); }
-static int skipped(void) { u64 k = peek(the_boss), s = k ? peek(peek(k + 232) + 0x27b50) : 0; return skip_may && s && (int)(u32)peek(s + 3624) == 4; }
+static void skip_on(Ctx *c, int on) { u64 k = peek(the_boss); if (!k || on == skip_may) return; skip_may = on; skip_press = 0; call(c, F_SKIP_ON, 2, (u64[]){k, (u64)on}); u64 s = peek(peek(k + 232) + 0x27b50); api->log("k64: %d the ending %s be skipped (part %d, on %d, state %d, buttons %x)\n", frames_, on ? "may" : "can no longer", s != 0, s ? (int)(peek(s + 3628) & 255) : 0, s ? (int)(u32)peek(s + 3624) : 0, s ? (u32)peek(s + 3640) : 0); }
+static int skipped(void) { u64 k = peek(the_boss), s = k ? peek(peek(k + 232) + 0x27b50) : 0; return skip_may && (skip_press || (s && (int)(u32)peek(s + 3624) == 4)); }
+/* how the original has held or pushed its Kirby, and how far the room has slid under the players all the same */
+static void slide_log(void) { api->log("k64: %d the original has held or pushed its Kirby in %d steps, by %d units in all; the room has slid by %d\n", frames_, kv.pushed, (int)kv.pulled, (int)kv.slid); }
 /* Some fights have several parts, and the original fills the bar again for each: Acro and HR-H two, Adeleine three paintings and then herself, Dedede two (counted in the player's own ROM). Only when the last one is at 0 does the clock stop
    and may the ending be skipped */
 static int part_, empty_; static int parts_of(int fight) { return fight == 8 ? 4 : fight == 2 || fight == 4 || fight == 9 ? 2 : 1; }
@@ -146,7 +159,7 @@ static void over(Ctx *c) {
     if (kv.state == K64_RUN && empty_) { empty_ = 0; part_++; api->log("k64: %d part %d of %d begins\n", frames_, part_ + 1, parts_of(kw_fight)); if (clock_off && !beaten) { api->log("k64: %d ONE PART MORE THAN KNOWN\n", frames_); skip_on(c, 0); clock_off = won_at = 0; } }
     if (kv.state != K64_WON && kv.state != K64_OVER) return; empty_ = 1; if (kv.state == K64_WON && part_ + 1 < parts_of(kw_fight)) return; if (!clock_off) { clock_off = 1; won_at = frames_; call(c, F_WON, 1, (u64[]){the_boss}); call(c, F_TIME, 1, (u64[]){arena()}); api->log("k64: %d fight %d: his health is 0, the clock stops; blows %d worth %d thousandths, before the fight %d, after it %d\n", frames_, kw_fight, blows.given, m_(blows.points), blows.early, blows.late); }
     if (beaten) return; int end = kv.state == K64_OVER; const char *why = "the original's own end seen"; if (!end && frames_ - won_at >= SKIP_FROM) skip_on(c, 1); if (!end && skipped()) end = 1, why = "A PLAYER SKIPPED HIS END"; if (!end && frames_ - won_at > END_MOST) end = 1, why = "THE LIMIT CUT HIS END"; if (!end) return; skip_on(c, 0); W.nev = 1; W.ev[0].what = EV_CLEAR; beaten = 1;
-    u32 *h = AT(the_boss, 1032, u32 *); h[2] = 0; h[6] = 0; h[0] = 0; api->log("k64: %d fight %d is won (health %d, %s; from health 0 to his end %d frames), over to the game\n", frames_, kw_fight, m_(kv.hp), why, frames_ - won_at); call(c, F_OVER, 2, (u64[]){arena(), 1}); }
+    u32 *h = AT(the_boss, 1032, u32 *); h[2] = 0; h[6] = 0; h[0] = 0; if (!flies()) slide_log(); api->log("k64: %d fight %d is won (health %d, %s; from health 0 to his end %d frames), over to the game\n", frames_, kw_fight, m_(kv.hp), why, frames_ - won_at); call(c, F_OVER, 2, (u64[]){arena(), 1}); }
 static ImportFn orig_name; static void name_(Ctx *c, void *u) { (void)u; orig_name(c); }
 static void bar_on(Ctx *c) { if (the_gauge || kv.state != K64_RUN || !orig_name || !orig_gauge) return; u64 k = peek(the_boss), d = k ? peek(peek(peek(k + 232) + 208) + 10800) : 0; if (!d) return; u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; c->x[0] = d; c->x[1] = 0; orig_name(c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; the_gauge = d; gauge_was = -1; api->log("k64: %d his bar and name are up, %d of %d thousandths\n", frames_, m_(kv.hp), m_(kv.hp_max)); }
 /* what Deluxe's Whispy, who plays his own entrance unseen, starts from his script is not to be heard, nor are his effects to be seen */
@@ -171,8 +184,10 @@ static void begin(Ctx *c); static void each_frame(Ctx *c, void *u) {
 #endif
     if (!beaten) { if (kv.state == K64_WON) lets_end(); else outside(); } kw_objects();
     { static int f; if (kv.state != f || frames_ == 1) api->log("k64: %d the original's fight: state %d, his bar %d of %d thousandths, Kirby %d\n", frames_, kv.state, m_(kv.hp), m_(kv.hp_max), heroes[0].hp); f = kv.state; } if (kv.state == K64_STOPPED) { static int n; if (!n++) api->log("k64: %d THE ORIGINAL HAS LOST ITS WAY: this fight cannot go on\n", frames_); }
-    if (!beaten) { bar_on(c); counter(c); rm_keep(c); } over(c); if (beaten) return; { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x; l[1] = whispy->pos.y; } body(c); carriers(c); if (kv.state == K64_RUN) each(strikes, c);
+    if (!beaten) { bar_on(c); counter(c); rm_keep(c); } over(c); if (beaten) { shields(c); return; } { f32 *l = &AT(AT(boss, 864, u64), 32, f32); l[0] = whispy->pos.x; l[1] = whispy->pos.y; } body(c); carriers(c); if (kv.state == K64_RUN) each(strikes, c); shields(c);
     own += (f32)(px_clock(0) - a) * 1000 / (f32)r;
+    if (frames_ == 30) api->log("k64: %d players: %d; his health is the original's own %d thousandths, the same for any number of players; a blow of %d of Deluxe's points is one of his\n", frames_, nhero, m_(kv.hp_max), (int)STAR);
+    if (!flies() && frames_ % 1200 == 0) slide_log();
 #ifndef SHIP
     if (flies() && frames_ % 240 == 1) api->log("k64: %d flying: presses %d (%d %d %d %d), shots in the air %d %d %d %d, the original's Kirby at %d %d, player 1 at %d %d of the picture\n", frames_, shots_, fired_[0], fired_[1], fired_[2], fired_[3], kv.shots[0], kv.shots[1], kv.shots[2], kv.shots[3], (int)kv.ksx, (int)kv.ksy, (int)told.p[0].sx, (int)told.p[0].sy);
     if (kv.water && frames_ % 240 == 1) { api->log("k64: %d water: the current has carried somebody in %d frames, a wall has held somebody in %d\n", frames_, carried_, held_up); carried_ = held_up = 0; }
@@ -197,7 +212,7 @@ static void begin(Ctx *c) {
     u32 *h = AT(the_boss, 1032, u32 *); last_hp = h ? (int)h[0] : 0; unit = h && h[1] ? (f32)whispy->hp_full / (f32)h[1] : 1; pix_boss_still(1); kw_objects(); whispy->pos = (V3){17, W.ground + 3, 0}; int ms = (int)(GetTickCount() - t); Sleep(540);      /* Redream's fast loading has to run out */
     api->log("k64: fight %d on after %d ms, %d thousandths of a point to a block, the picture %d by %d, ground at %d, the original's Kirby at %d %d; Deluxe gives him %d of %d\n", kw_fight, ms, m_(map.per), m_(300 / map.per), m_(172 / map.per), m_(map.level_y), (int)kv.ksx, (int)kv.ksy, last_hp, h ? (int)h[1] : 0); }
 static void fresh(void) {      /* before every fight, the first and all others */
-    boss_home = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = skip_may = partner_wait = part_ = empty_ = 0; for (int i = 0; i < 4; i++) known[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0, hurt_[i].on = 0, idle_[i] = wait_[i] = 0, mouth_[i] = 0, fire_[i] = fired_[i] = won_air[i] = lost_air[i] = 0; shots_ = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
+    boss_home = 0; running = 0; frames_ = 0; idle = 0; sa_reset(); whispy = 0; beaten = clock_off = won_at = skip_may = skip_press = partner_wait = part_ = empty_ = 0; for (int i = 0; i < 4; i++) known[i] = 0, shield_[i] = 0, lost_[i] = held_[i] = 0, striker_[i] = (Carrier){0}, struck_by_[i] = 0, struck_at_[i] = -99, hurt_[i].on = 0, idle_[i] = wait_[i] = 0, mouth_[i] = 0, fire_[i] = fired_[i] = won_air[i] = lost_air[i] = 0; shots_ = 0; for (int i = 0; i < 96; i++) car[i] = (Carrier){0}; }
 static void wait_begin(Ctx *c, void *u) { struck_ = 0; the_gauge = 0; gauge_was = 1; the_boss = c->x[1]; his_ability = boss_home = 0; (void)u; orig_wait_begin(c); fresh(); u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static void wait_step(Ctx *c, void *u) { (void)u; if (!running && ready) begin(c); orig_wait(c); }
 static int load(int later) {
