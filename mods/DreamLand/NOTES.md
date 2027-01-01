@@ -11,6 +11,7 @@ No game data in here, only our own measurements.
 When Deluxe's health is at 0 the original takes its last blow through its own routine and dies its own death to its end, wherever Deluxe takes its unseen Kirby meanwhile ("dying" in dl1_walk.c).
 - Length in steps: 222 (1992), 287 (1993), 288 (1995).
 - Tune: Deluxe asks 10f9a90 for "_NO_SOUND" at once (e4d9cc) and 60 steps later for BGM_NOLP_DEAD1 (from efbb90, return address efbbf8). The second question is turned into the first one again, so only the original's tune is heard.
+- Deluxe's own music in the fights of the older games (src_dx/room_music.h, for all of them): the boss room asks 10f9a90 for its music by itself, with rank 0, when it is loaded and about when the fight begins. That requestor is stopped with 10f9944, so that only the original's music is heard. The next room asks with its own.
 - End of the stage: Deluxe's death state e4d468 (this +8 = player, +16 = its counter); the player's parameters (+200) hold the step of the fade at +2708 and of the end at +2716, 244 steps after the death in a boss room. The counter waits right before the fade until the original is done, 400 steps at most.
 - Deluxe's own death sound SE_Hero_Dead starts at step 0 from the source hero+656, 1304 (one of the game's sources): left out by its name, for player one only.
 - In a fight of his own game (dl1_deluxe.c) the original dies inside the fight. When its death is over (about 221 steps) Deluxe's count goes right before the fade: no second death and no second tune, the stage is over 46 steps later.

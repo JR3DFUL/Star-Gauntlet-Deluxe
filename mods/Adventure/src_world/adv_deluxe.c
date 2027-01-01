@@ -93,7 +93,8 @@ static u64 lost_h; static int lost_now(void) { return lost_h && dl_kirby && here
 static ImportFn orig_dying; static void death_state(Ctx *c, void *u) { (void)u; u64 s = c->x[0], h = s ? peek(s + 8) : 0;
     if (h && lost_now() && h == lost_h && AT(s, 48, u8)) { u64 q = peek(h + 200); int lim = q ? AT(q, 2708, int) : 0, *n = &AT(s, 16, int); if (lim > 1 && *n >= 0 && *n < lim - 1) { api->log("adv: %d Deluxe's death goes from step %d to its end, %d\n", frames_, *n, lim); *n = lim - 1; } }
     orig_dying(c); }
-static ImportFn orig_tune; static void death_tune(Ctx *c, void *u) { (void)u; if (lost_now() && c->x[30] == G + 0xefbbf8) { api->log("adv: %d Deluxe's own death tune left out\n", frames_); c->x[2] = G + 0x12c22a1; } orig_tune(c); }
+#include "../../DreamLand/src_dx/room_music.h"
+static ImportFn orig_tune; static void death_tune(Ctx *c, void *u) { (void)u; u64 from = c->x[0]; int rank = (int)c->x[3]; if (lost_now() && c->x[30] == G + 0xefbbf8) { api->log("adv: %d Deluxe's own death tune left out\n", frames_); c->x[2] = G + 0x12c22a1; } orig_tune(c); rm_asked(from, rank); }
 static int dead_sound(u64 name) { return peek(name) == 0x5f6f7265485f4553ull && (peek(name + 8) & 0xffffffffffull) == 0x64616544; }      /* SE_Hero_Dead */
 static ImportFn orig_own; static void own_sound(Ctx *c, void *u) { (void)u; if (lost_now() && dead_sound(c->x[2])) { u64 b = peek(lost_h + 656); if (b && c->x[0] == b + 1304) { api->log("adv: %d Deluxe's own death sound left out\n", frames_); return; } } orig_own(c); }
 /* the original Kirby plays: Deluxe's waits, and his bar shows the other's health */
@@ -239,7 +240,7 @@ static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *
     { static int once; if (frames_ == TEST_AGAIN && !once) { once = 1; api->log("adv: %d the fight begins once more\n", frames_); fresh(); begin(c); return; } }
 #endif
     { static int f; if (dv.fight != f || frames_ == 1) api->log("adv: %d the original's fight: state %d, his health %d of %d, Kirby %d\n", frames_, dv.fight, dv.boss_health, dv.boss_health_max, dl_kirby ? dv.health : heroes[0].hp); f = dv.fight; }
-    if (!beaten) { bar_on(c); counter(c); } over(c); if (bgm) AT(bgm, 2059, u8) = !beaten; if (beaten) { each(edges, c);
+    if (!beaten) { bar_on(c); counter(c); rm_keep(c); } over(c); if (beaten) { each(edges, c);
 #ifndef SHIP
     if (THE.flying && frames_ % 15 == 0) api->log("adv: %d after the win: Kirby in the picture at %d %d, health %d\n", frames_, (to_x(heroes[0].pos.x) - dv.cam_x) >> 8, (to_y(heroes[0].pos.y) - dv.cam_y) >> 8, heroes[0].hp);
 #endif
@@ -265,7 +266,7 @@ static void begin(Ctx *c); static void fresh(void); static void each_frame(Ctx *
 static int load(void); static void begin(Ctx *c) {
     if (dl_kirby && power_kept_() != power_ready) load();      /* another ability than the one this start was made with: half a second, behind the curtain */
     f32 hx = AT(the_boss, 52, f32), hy = AT(the_boss, 56, f32); W.ground = (f32)(int)(hy + .5f); OX0 = (f32)(int)(hx + .5f) - 12; OY0 = W.ground; m_set(heroes, 0, sizeof heroes);
-    boss_home = AT(the_boss, 0, u64); heroes_in(); whispy = dl_begin(); running = whispy != 0; if (!running) { api->log("adv: the original does not run\n"); return; }
+    boss_home = AT(the_boss, 0, u64); heroes_in(); whispy = dl_begin(); running = whispy != 0; if (!running) { api->log("adv: the original does not run\n"); return; } rm_quiet(c);
     u32 *h = AT(the_boss, 1032, u32 *); last_hp = h ? (int)h[0] : 0; unit = h && h[1] ? (f32)whispy->hp_full / (f32)h[1] : 1; pix_boss_still(1); adv_sound_start(api->log); { int a, b; for (int i = 0; i < 120 && (!i || !dv.shown); i++) { if (i) adv_outside(&dl, !dl_kirby, dv.kx, dv.ky + (ADV_FEET << 8)); sa_frame(); sound(); } rebase(1, &a, &b); dl_objects(); }
     whispy->pos = (V3){pic_l() + 12, pic_b() + 4, 0};
     int made = 0; if (px_comp == boss_home) { px_c = c; for (int i = 0; i < PX_ONE; i++) made += px_make(c, i); }      /* everything that has to be read is read now, behind the game's curtain; then Redream's fast loading has to run out: half a second */
@@ -297,5 +298,5 @@ __declspec(dllexport) void kirby_mod_main(const KirbyModApi *a) {
     bad += !a->hook(G + 0xafecf4, no_trail, 0, &orig_trail); bad += !a->hook(G + 0x10fcd98, no_spin, 0, &orig_spin); bad += !a->hook(G + 0xd06b10, no_crash, 0, &orig_crash); bad += !a->hook(G + 0x7844a4, no_sweep, 0, &orig_sweep); bad += !a->hook(G + 0xc7dc8c, show_enemies, 0, &orig_show);
     bad += !a->hook(G + 0xe721e0, dead_check, 0, &orig_dead); bad += !a->hook(G + 0xe4d468, death_state, 0, &orig_dying); bad += !a->hook(G + 0x10f9a90, death_tune, 0, &orig_tune); bad += !a->hook(G + 0x10fcd98, own_sound, 0, &orig_own); bad += !a->hook(G + 0xf9873c, gauge, 0, &orig_gauge); bad += !a->hook(G + 0xf97ffc, name_, 0, &orig_name); bad += !a->hook(G + 0xafecf4, no_fx, 0, &orig_fx0);
     bad += !a->hook(G + 0xcf47a8, swallow, 0, &orig_swallow); bad += !a->hook(G + 0x110a6a0, pads, 0, &orig_pads);
-    bad += !a->hook(G + 0xb26764, place, 0, &orig_place); bad += !a->hook(G + 0xf0f5b8, new_kirby, 0, &orig_new); bad += !a->hook(G + 0x764edc, no_se, 0, &orig_se); bad += !a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin); bad += !a->hook(G + 0xab649c, wait_step, 0, &orig_wait); bad += !a->hook(G + 0xab2c20, each_frame, 0, &orig_each); bad += !a->hook(G + 0xb102f4, t_bgm, 0, &orig_bgm);
+    bad += !a->hook(G + 0xb26764, place, 0, &orig_place); bad += !a->hook(G + 0xf0f5b8, new_kirby, 0, &orig_new); bad += !a->hook(G + 0x764edc, no_se, 0, &orig_se); bad += !a->hook(G + 0xab6260, wait_begin, 0, &orig_wait_begin); bad += !a->hook(G + 0xab649c, wait_step, 0, &orig_wait); bad += !a->hook(G + 0xab2c20, each_frame, 0, &orig_each); bad += !a->hook(G + 0x10f9944, pass_, &rm_stop, &rm_stop);
     ready = load(); a->log("adv: ready %d, %d of the game's functions not found\n", ready, bad); }

@@ -204,10 +204,6 @@ static int held_[4], lost_[4];
 static int hitter(void) { for (int i = 0; i < nhero; i++) { u64 h = player_(i), q = h ? peek(h + 496) : 0; int n = q ? (int)peek(q) : 0; if (n >= 1 && n <= 30) return i; } return 0; }      /* who has just hit him: the one who pauses */
 //       /* what the game took from Kirby in this frame */
 static int spat_at[4];
-/* what his script asks of sound, music and camera */
-static u64 bgm; static ImportFn orig_bgm;
-static void t_bgm(Ctx *c, void *u) { bgm = c->x[0]; if (GetTickCount() - (u32)last_tick > 500) AT(bgm, 2059, u8) = 0;     /* the fight is over or was left: Deluxe's music again */
-    static int n; if (n++ < 12) api->log("star: Deluxe asks for music %d\n", (int)c->x[2]); orig_bgm(c); }
 #ifndef TEST_PAD
 #define TEST_PAD "C:\\Games\\StarAllies\\fight\\test_pad"
 #endif
