@@ -29,6 +29,7 @@ DREAM_LAND = ['3-%d' % i for i in range(8)]
 DREAM_LAND_2 = ['4-' + n for n in '0123456789abcde']
 ADVENTURE = ['5-' + '0123456789abcdefghijklmnopqrstuvwxyz'[i] for i in range(22)]
 DREAM_LAND_3 = ['k-' + n for n in '0123456789ab']
+KIRBY_64 = ['l-' + n for n in '0123456789abcdefghijklmno']
 # each boss's own picture in Star Allies' display (a file there names two: his own and the one of the boss after him)
 STAR_ALLIES = {'1-0': 'StageSs1-4^o', '2-0': 'StageSs4-2^u', '6-0': 'StageSs4-10^u', '7-0': 'StageSs3-6^u', '8-0': 'StageSsBknight^u', '9-0': 'StageSs3-5^u', 'a-0': 'StageSs3-3^u', 'b-0': 'StageSs4-14^u', 'c-0': 'StageSs4-12^u', 'd-0': 'StageSs4-8^u', 'e-0': 'StageSsHiness^u',
                'f-0': 'StageSs2-5^u', 'g-0': 'StageSs1-5^u', 'h-0': 'StageSs3-1^u', 'i-0': 'StageSsLastBoss^u', 'j-0': 'StageSsLastBossEx^u'}
@@ -267,6 +268,19 @@ def dream_land_3(rom, start, dll):
         yield n, px
 
 
+def kirby_64(rom, dll):
+    """Kirby 64: the finished picture comes out of the dll, the boss at two thirds of the width"""
+    f = ctypes.CDLL(os.path.abspath(dll)).k64_portrait
+    f.argtypes = [ctypes.c_char_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_int]
+    with open(rom, 'rb') as g:
+        rom = g.read()
+    for i, n in enumerate(KIRBY_64):
+        out = ctypes.create_string_buffer(W * H * 4)
+        if f(rom, len(rom), i, out, W, H):
+            raw = out.raw
+            yield n, [(raw[o], raw[o + 1], raw[o + 2], shade(o // 4 % W, o // 4 // W)) for o in range(0, W * H * 4, 4)]
+
+
 def star_allies(romfs):
     import re
     import texs
@@ -315,6 +329,9 @@ def main():
     if '--dream-land-3' in a:                        # its rom, the state made from it and dl3_portrait.dll
         k = a.index('--dream-land-3')
         made += dream_land_3(*a[k + 1:k + 4])
+    if '--kirby-64' in a:                            # its rom and k64_portrait.dll
+        k = a.index('--kirby-64')
+        made += kirby_64(*a[k + 1:k + 3])
     if '--star-allies' in a:
         made += star_allies(a[a.index('--star-allies') + 1])
     d = load(os.path.join(dx, FILE))

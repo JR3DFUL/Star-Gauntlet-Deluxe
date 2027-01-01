@@ -37,7 +37,7 @@ STAR_ALLIES = {'whispy': 'StarAlliesWhispy', 'yggy': 'StarAlliesYggy', 'sa-krack
 FOLDERS = [os.path.join(MODS, m, 'romfs') for m in list(STAR_ALLIES.values()) + ['DreamLand', 'DreamLand2', 'Star Gauntlet Names']]
 ADV, ADV2 = os.path.join(MODS, 'Adventure', 'adv_fight.off'), os.path.join(MOD, 'adv_fight2.off')
 FIGHT, FIGHT2 = os.path.join(MODS, 'DreamLand', 'dl1_fight.off'), os.path.join(MOD, 'dl1_fight2.off')
-LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland', 'dreamland2', 'adventure', 'sa-kracko', 'sa-zan', 'sa-morpho', 'sa-flamberge', 'sa-francisca', 'sa-zan-ex', 'sa-flamberge-ex', 'sa-francisca-ex', 'sa-hyness', 'sa-meta-knight', 'sa-dedede', 'sa-pon-con', 'sa-void', 'sa-void-ex', 'dreamland3')      # HUB: BOSS[] in hub.c
+LOOKS, FRIENDS, HUB = ('sprite', 'extruded', 'voxel'), ('dee', 'joe'), ('deluxe', 'whispy', 'yggy', 'dreamland', 'dreamland2', 'adventure', 'sa-kracko', 'sa-zan', 'sa-morpho', 'sa-flamberge', 'sa-francisca', 'sa-zan-ex', 'sa-flamberge-ex', 'sa-francisca-ex', 'sa-hyness', 'sa-meta-knight', 'sa-dedede', 'sa-pon-con', 'sa-void', 'sa-void-ex', 'dreamland3', 'kirby64')      # HUB: BOSS[] in hub.c
 with open(os.path.join(MOD, 'bosses.json'), encoding='utf-8') as f_:
     LISTS = json.load(f_)
 GAMES, BOSSES = LISTS['games'], {b['id']: b for b in LISTS['bosses']}
@@ -61,6 +61,7 @@ def there(hub):
     need = {k: [v + '/star_whispy.off'] for k, v in STAR_ALLIES.items()}
     need.update({'dreamland': ['DreamLand/dl1_fight.off', 'DreamLand/dl1.gb'], 'dreamland2': ['DreamLand2/dl2_fight.off', 'DreamLand2/dl2.gb'], 'adventure': ['Adventure/adv_fight.off', 'Adventure/adv.nes']})
     need['dreamland3'] = ['DreamLand3/dl3_fight.off', 'DreamLand3/dl3.sfc', 'DreamLand3/dl3_start.bin']
+    need['kirby64'] = ['Kirby64/k64_fight.off', 'Kirby64/k64.z64', 'Kirby64/k64_colours.bin']
     return all(os.path.isfile(os.path.join(MODS, n)) for n in need.get(hub, []))
 
 
@@ -209,7 +210,7 @@ def menu(run, usual):
     for b in run:
         g = next(i for i, x in enumerate(games) if x['game'] == b['game'])
         place = at[g] = at.get(g, -1) + 1
-        v = b['kind_no'] > 12 if b.get('room') else {'normal': 0, 'other': 2}.get(b['variant'], 1)      # Deluxe: its Arena's list has 13 fights, then comes the True Arena's
+        v = b['kind_no'] > 12 if b.get('room') else {'normal': 0, 'other': 2, 'extended': 3}.get(b['variant'], 1)      # Deluxe: its Arena's list has 13 fights, then comes the True Arena's
         lines.append('%s,%d,%d,%d,%d' % (b['id'], g, v, place, b['id'] in usual))
     return dict(HUB_MENU='\n'.join(lines), HUB_GAMES='\n'.join('%d %s' % (g['year'], g['short']) for g in games))
 
@@ -233,12 +234,13 @@ def main():
     usual = {b['id'] for b in run}
     if not one and not only:
         run = list(playable.values())                        # all of them, for the menu on Magolor's screen; the usual ones are chosen
-    lines = ['%d %d %d %s' % (HUB.index(b['hub']), b.get('room') or b['dl1'] or b.get('dl2') or b.get('adv') or b.get('dl3') or 0, b['kind_no'] + 100 * b.get('after', 0) if b.get('room') else b['dl1_extra'], ('%s \u2605 %s' % (b['name'], b['short']))[:47]) for b in run]
+    lines = ['%d %d %d %s' % (HUB.index(b['hub']), b.get('room') or b['dl1'] or b.get('dl2') or b.get('adv') or b.get('dl3') or b.get('k64') or 0, b['kind_no'] + 100 * b.get('after', 0) if b.get('room') else b['dl1_extra'], ('%s \u2605 %s' % (b['name'], b['short']))[:47]) for b in run]
     os.environ.update(HUB_MODS=MODS, HUB_RUN='\n'.join(lines), DL1_BOSS=str(run[0]['dl1'] or 0) if one else '0', DL1_EXTRA=str(run[0]['dl1_extra']) if one else '0', HUB_ROMFS=romfs(), HUB_PICS=pictures(), SA_STORY='1' if story else '0', SA_FRIEND=friend or '0', DL1_KIRBY='0', DL1_WORLD='0',
                       DL1_LOOK=str(LOOKS.index(look)), DL1_ROM=os.path.join(MODS, 'DreamLand', 'dl1.gb'),
                       DL2_BOSS=str(run[0].get('dl2') or 0) if one else '0', DL2_KIRBY='0', DL2_LOOK=str(LOOKS.index(look)), DL2_ROM=os.path.join(MODS, 'DreamLand2', 'dl2.gb'),
                       ADV_BOSS='0', ADV_EXTRA='0', ADV_KIRBY='0', ADV_LOOK=str(LOOKS.index(look)), ADV_ROM=os.path.join(MODS, 'Adventure', 'adv.nes'))
     os.environ.update(DL3_BOSS='0', DL3_KIRBY='0', DL3_LOOK=str(LOOKS.index(look)), DL3_ROM=os.path.join(MODS, 'DreamLand3', 'dl3.sfc'), DL3_START=os.path.join(MODS, 'DreamLand3', 'dl3_start.bin'))
+    os.environ.update(K64_FIGHT='0', K64_WAIT='1', K64_ROM=os.path.join(MODS, 'Kirby64', 'k64.z64'), K64_COLOURS=os.path.join(MODS, 'Kirby64', 'k64_colours.bin'))
     os.environ.update(menu(run, usual))
     if os.path.isfile(os.path.join(MODS, 'DreamLand2', 'dl2_fight.off')):
         shutil.copyfile(os.path.join(MODS, 'DreamLand2', 'dl2_fight.off'), os.path.join(MOD, 'dl2_fight2.off'))

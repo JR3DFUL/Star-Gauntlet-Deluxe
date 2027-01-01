@@ -49,12 +49,12 @@ static const u16 *panel_name(int p, int f, const u16 *s) { static u16 out[4][48]
 
 /* ---- what is to be fought */
 static int heads(int g, int *out) { int n = 0; for (int i = 0; i < fights; i++) if (!fight[i].after && (g < 0 || info[i].game == g)) { if (out) out[n] = i; n++; } return n; }      /* a second form belongs to the one before it */
-static int in_preset(const int k, int i) { int g = preset[k].game, t = preset[k].kind; if (t == 3) return info[i].usual; if (g >= 0 && info[i].game != g) return 0; return t == 2 || (t == 1) == (info[i].variant == 1) ? info[i].variant < 2 || t == 2 : 0; }
+static int in_preset(const int k, int i) { int g = preset[k].game, t = preset[k].kind; if (t == 3) return info[i].usual; if (g >= 0 && info[i].game != g) return 0; int v = info[i].variant /* 3: in the longer list of its game only */; return t == 2 || (t == 1 ? v == 1 : v == 0 || (v == 3 && g < 0)); }
 static int preset_now(void) { for (int k = 0; k < presets; k++) { int ok = 1; for (int i = 0; i < fights && ok; i++) if (!fight[i].after && !in_preset(k, i) != !info[i].on) ok = 0; if (ok) return k; } return -1; }
 static void take_preset(int k) { for (int i = 0; i < fights; i++) info[i].on = !fight[i].after && in_preset(k, i); }
 static void presets_start(void) { static const char *KIND[3] = {"", " Hard", " Both"}; ascii16(preset[0].name, 48, "Star Gauntlet"); preset[0].game = -1; preset[0].kind = 3; presets = 1;
-    for (int g = 0; g < games; g++) { int n = 0, h = 0, own = 0; for (int i = 0; i < fights; i++) if (info[i].game == g) own = !fight[i].hub, n += info[i].variant == 0, h += info[i].variant == 1;
-        for (int t = 0; t < 3; t++) if ((t == 0 ? n : t == 1 ? h : n && h) && presets < PRESETS - 3) { int k = cat16(preset[presets].name, 0, 48, game[g].name); catn(preset[presets].name, k, 48, own ? t == 0 ? " Arena" : t == 1 ? " True Arena" : " Both" : KIND[t]); preset[presets].game = g; preset[presets++].kind = t; } }
+    for (int g = 0; g < games; g++) { int n = 0, h = 0, own = 0, more = 0; for (int i = 0; i < fights; i++) if (info[i].game == g) own = !fight[i].hub, n += info[i].variant == 0, h += info[i].variant == 1, more += info[i].variant == 3;
+        for (int t = 0; t < 3; t++) if ((t == 0 ? n : t == 1 ? h : (n && h) || more) && presets < PRESETS - 3) { int k = cat16(preset[presets].name, 0, 48, game[g].name); catn(preset[presets].name, k, 48, own ? t == 0 ? " Arena" : t == 1 ? " True Arena" : " Both" : more && t != 1 ? t ? " Extended" : " Original" : KIND[t]); preset[presets].game = g; preset[presets++].kind = t; } }
     static const char *ALL[3] = {"Base, all games", "Hard / True / EX, all games", "All"}; for (int t = 0; t < 3; t++) ascii16(preset[presets].name, 48, ALL[t]), preset[presets].game = -1, preset[presets++].kind = t; }
 /* the run: the chosen ones in the chosen order; first forms only, the caller adds what always follows */
 static void mix(int *a, int n) { for (int i = n - 1; i > 0; i--) { int k = (int)roll((u32)i + 1), q = a[i]; a[i] = a[k]; a[k] = q; } }

@@ -10,6 +10,7 @@ once it is set up.
 | Adventure | 44 | 22 | 22 (Extra Game) |
 | Dream Land 2 | 15 | 15 | |
 | Dream Land 3 | 12 | 12 | |
+| Kirby 64 | 5 | 5 | |
 | Star Allies | 15 | 11 | 4 |
 
 ## Return to Dream Land Deluxe
@@ -39,6 +40,12 @@ Master Green, Blocky, Mr. Frosty, Waiu, Captain Stitch.
 
 Whispy Woods, Acro, Pon & Con, Ado, King Dedede, Dark Matter & Zero (one fight after the other), Captain Stitch, Yuki, Blocky, Jumper
 Shoot, Boboo, Haboki.
+
+## Kirby 64
+
+Waddle Doo, Big N-Z, Big Bouncy, Big Kacti, Big Spark-i.
+
+The other fights of the game are in testing.
 
 ## Star Allies
 
