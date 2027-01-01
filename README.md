@@ -74,8 +74,8 @@ Some settings need a restart.
 
 ## Co-op (experimental)
 
-Up to four players on one computer, joining as in Return to Dream Land Deluxe. Eight of the
-fourteen fights of Star Allies have been won with two players in tests. Three and four players are hardly tested. It is
+Up to four players on one computer, joining as in Return to Dream Land Deluxe. All
+fourteen fights of Star Allies have been won by two players in automatic tests, with help on damage. Three and four players are hardly tested. It is
 experimental and has known bugs.
 
 ## Saves

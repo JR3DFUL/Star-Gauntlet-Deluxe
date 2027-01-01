@@ -7,7 +7,8 @@ static void carried_ground(Ctx *c) {
 #define was was_[who]
     if (!h || land_off || o->captor || (own_(who) ? !o->use_map : o->state[0] != 0)) { was = 0; return; }
     f32 *l = &AT(AT(h, 264, u64), 32, f32), x = own_(who) ? o->pos.x : l[0] + OX, y = own_(who) ? o->pos.y : l[1] + OY, lo = 1e9f, hi = -1e9f;
-    for (int i = 0; i < land_n; i++) { f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
+    for (int i = 0; i < land_n; i++) { if (land[i].shape >= 26) continue;      /* a floor that lets him through from below is no wall (Pon & Con's floors) */
+        f32 cx = land[i].x + land_at.x, cy = land[i].y + land_at.y; if (cy >= y + .9f || cy + land[i].b <= y + .05f) continue; if (cx < lo) lo = cx; if (cx + land[i].a > hi) hi = cx + land[i].a; }
     lo -= .5f; hi += .5f; if (x <= lo || x >= hi) { was = 0; return; }
     int left = x - lo < hi - x || hi > W.cage.hi.x - CAGE_SIDE; if (lo < W.cage.lo.x + CAGE_SIDE) left = 0; f32 to = left ? lo : hi; l[0] = to - OX; if (own_(who)) { o->pos.x = to; o->wall = left ? 2 : 1; if ((o->vel.x > 0) == left) o->vel.x = 0; }
     static int n; if (!was && n++ < 40) api->log("star: %d trunk keeps Kirby out, %d to %d\n", frames_, m_(x), m_(to)); was = 1; }

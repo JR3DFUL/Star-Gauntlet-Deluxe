@@ -1031,6 +1031,12 @@ static void wait_step(Ctx *c, void *u) {
     orig_wait(c);
 }
 static const u32 dx_move[] = {0x7992d0, 0x79934c, 0x7993c8, 0x799444, 0x7994b4, 0x799524, 0x799594, 0x7995e8, 0x798eb8}; static ImportFn dx_orig[9];
+/* Deluxe's Whispy stands unseen behind the fight and still plays his entrance (Boss.Whispy.AnimScript.Appear): three sounds through his own requestors (boss + 952, one for each of normal, state and loop, 144 apart: 797634, 79764c, 797668)
+   and two seconds of ReqQuake. None of it is the fight's. With King Dedede it comes only after his change, long after the first seconds */
+static ImportFn orig_se, orig_quake; static int hidden_(void) { return running && the_boss && !room_gone; }
+static void hush_se(Ctx *c, void *u) { (void)u; if (hidden_()) { u64 q = peek(G + 0x16a1000 + 3496), r = peek(the_boss + 952); if (r && q >= r && q < r + 432) return; } orig_se(c); }
+static int his_script(u64 frame) { static const char w[] = "Scn.Step.Boss.Whispy."; u64 n = peek(peek(peek(frame + 96)) + 8), got = 0; char t[24]; if (n < 0x10000 || !ReadProcessMemory((void *)-1, (void *)n, t, sizeof w - 1, &got)) return 0; for (int i = 0; i < (int)sizeof w - 1; i++) if (t[i] != w[i]) return 0; return 1; }
+static void no_quake(Ctx *c, void *u) { (void)u; if (hidden_() && his_script(AT(c->x[0], 0, u64))) return; orig_quake(c); }
 /* he would also grow when his health falls under a share (engine ab2c20): 210 frames of shaking camera, his sounds and dust, though nobody sees him */
 #ifdef CULL_LOG      /* test: after 60 % of the health, how often this function was asked and how often the fight's own step, on the same address, ran; and every shake Deluxe's scripts ask for, with the script */
 static int low_steps, low_grow, low_each, low_at, low_last = -1; static int low_(void) { u32 *b = the_boss ? AT(the_boss, 1032, u32 *) : 0; return b && b[1] && (u64)b[0] * 100 <= (u64)b[1] * 60; }
@@ -1087,6 +1093,7 @@ __declspec(dllexport) void mod_hooks(const KirbyModApi *a) {
 #ifdef CULL_LOG
     if (!a->hook(G + 0x7955fc, q1, 0, &orig_q1) || !a->hook(G + 0x795d40, q2, 0, &orig_q2)) a->log("star: Deluxe's requests for a shake were not found\n");
 #endif
+    if (!a->hook(G + 0x764edc, hush_se, 0, &orig_se) || !a->hook(G + 0x7955fc, no_quake, 0, &orig_quake)) a->log("star: the sounds or shakes of Deluxe's hidden Whispy were not found\n");
     if (!a->hook(G + 0xab2c20, no_grow, 0, &orig_grow)) a->log("star: the growing of Deluxe's Whispy was not found\n");
     if (!a->hook(G + 0x872f24, fill_light, 0, &orig_fill)) a->log("star: light fill not found\n");
     if (!a->hook(G + 0xafecf4, no_trail, 0, &orig_trail) || !a->hook(G + 0x10fcd98, no_spin, 0, &orig_spin) || !a->hook(G + 0xd06b10, no_crash, 0, &orig_crash)) a->log("star: the cutter's trail or sounds not found\n");

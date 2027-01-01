@@ -1,6 +1,7 @@
 /* The engine side that Star Allies' boss scripts expect. Holds the fight's objects; the game (or the test) reads them each frame. */
 #pragma once
 #include "mint_vm.h"
+#define HOWMANY(v) ((v) == 4 ? 2 : (v) > 1 ? (v) + 1 : 1)      /* how many numbers a shader value holds: 1 one, 2 three, 3 a colour, 4 two */
 typedef struct { f32 x, y, z; } V3; typedef struct { f32 x, y; } V2; typedef struct { V2 lo, hi; } Box2; typedef struct { V3 lo, hi; } Box3; typedef struct { i32 cur, total; } Count;
 typedef struct Obj Obj;
 #define NMESH 32      /* parts of one model that can be hidden at a time (the last boss's circle: 24) */

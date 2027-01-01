@@ -42,3 +42,7 @@ Nothing in this folder comes out of a game file. You need your own dumps of both
 - The paths `C:\Games\StarAllies` and `C:\Games\KirbyRedream` are fixed in the source and the tools.
 - `tools/port_effects.py` needs a few helper scripts that are not in this folder yet.
 - So another PC cannot build the whole mod from this folder alone yet.
+
+## Notes
+- Ground that moves: the floors of Pon & Con's room let a player through from below (shape 26 and up in the scripts). They are no wall, so the code that keeps Kirby out of a tree's trunk (carried_ground) passes them over. No other fight's scripts make such floors.
+- Names with numbers: the scripts put names together with "%02d", for the five pillars of Pon & Con's room and for the places of King Dedede's fruit, L01 to L47. FixedString.FromFormat fills up with zeros, as the original does; without them the pillars and the first nine fruits are not found.

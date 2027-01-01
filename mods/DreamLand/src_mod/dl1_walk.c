@@ -106,7 +106,7 @@ static void walk(Ctx *c) { draw_due = 0;
     u64 m = his_mouth = dxg_peek(h + 528); int mouth = m ? (int)dxg_peek(m + 40) : 0; int full = dv.kstate == DL1_KS_FULL || dv.kstate == DL1_KS_FULLAIR;
     { u64 q = his_powers = dxg_peek(h + 544); static int had; int now = q ? (int)dxg_peek(q + 48) : 0; if (now != had) api->log("dl1: %d the unseen one's ability: %d\n", frames, now); if (now && now != RIDE && !led && !DXAT(q, 52, u8) && !DXAT(q, 112, u8)) { int p = pickup_power(now); if (p >= 0 && p != DL1_P_NONE) power_due = p; DXAT(q, 112, u8) = 1; DXAT(q, 116, int) = 0; DXAT(q, 120, u8) = 0; } /* Hero.AbilityManager.clearAbility 76a9c4 */ had = now; }
     no_ability(m); if (mouth != mouth_was) api->log("dl1: %d his mouth: %d\n", frames, mouth);
-    if (mouth && !mouth_was) full_wait = 40, api->log("dl1: %d Deluxe's Kirby has something in his mouth (%d)\n", frames, mouth); if (!mouth) full_wait = spat_due = 0; if (spat_due) full_wait = 0; mouth_was = mouth;
+    if (mouth && !mouth_was) full_wait = 40, api->log("dl1: %d Deluxe's Kirby has something in his mouth (%d)\n", frames, mouth); if (!mouth) full_wait = spat_due = 0; if (spat_due || (full && mouth)) full_wait = 0; /* the original has it: the button is let go for good. Pressed once more while the original gulps, the unseen one would spit it out again at once, and no star would fly later */ mouth_was = mouth;
     if (full_wait && !full) { full_wait--; s32 side = dv.kfacing ? -10 * 256 : 10 * 256; int r = dl1_world_offer(&dl, 1, dv.kx + side, dv.ky, 4 * 256, 4 * 256); if (r == 2) full_wait = 0; }
 #ifndef BOT_AT
 #define BOT_AT 24.5f
