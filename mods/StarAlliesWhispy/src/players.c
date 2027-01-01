@@ -13,6 +13,7 @@ static int fallen_(u64 h) { u64 d = peek(h + 624); return d ? AT(d, 8, u8) : 0; 
 static int thrown[4];
 static void throw_(Ctx *c) {
     u64 h = hero_(); Obj *o = ME; if (!h || own_(who)) return; if (frames_ < 5) thrown[who] = 0; int on = o->state[0] != 0;
+    if (has(o->state, "TwinkleShip.HeroStateRide")) on = 0;      /* ride.c */
     if (on && (fallen_(h) || o->hp <= 0 || down[who].on)) { o->state[0] = 0; on = 0; }
     if (!on && !thrown[who]) return; u64 m = peek(peek(h + 304) + 24); f32 *l = &AT(AT(h, 264, u64), 32, f32), *r = m ? &AT(m, 5784, f32) : 0;
     if (on && !thrown[who]) { thrown[who] = 1; safe_(c, h, 1); call(c, F_FALL, 1, (u64[]){h}); api->log("star: %d player %d is thrown up, from %d %d\n", frames_, who + 1, m_(o->pos.x), m_(o->pos.y)); }
@@ -24,7 +25,14 @@ static void throw_(Ctx *c) {
    a friend; whoever holds X within 2 of him brings him back with 1 health. Only when the time is up, or nobody stands, does the game's own end follow */
 static ImportFn orig_dead; static int fight_lost;
 static int standing(void) { int n = 0; for (int i = 0; i < nhero; i++) { u64 h = player_(i); if (h && !down[i].on && !fallen_(h) && AT(AT(h, 592, u64), 0, int) > 0) n++; } return n; }
-static void dead_check(Ctx *c, void *u) { (void)u; idle++; u64 d = c->x[0], h = peek(d); int i = -1; if (here_() && !beaten && h) for (int k = 0; k < nhero; k++) if (known[k] == h) i = k;      /* the list from the last frame of the fight: the real one is gone once he is left */
+/* idle: for how many pictures the fight has not had its turn. The game asks this several times in each picture and for every player, also while everything stands still, so it is counted by the clock (8 ms, as in screen_frame);
+   counted by the call, a standstill of 60 pictures alone took the fight for left as soon as two played */
+static void idle_count(void) { static u64 rate, last; u64 now; static int (*clock)(u64 *); if (!rate) { void *k = LoadLibraryA("kernel32.dll"); clock = (int (*)(u64 *))GetProcAddress(k, "QueryPerformanceCounter"); ((int (*)(u64 *))GetProcAddress(k, "QueryPerformanceFrequency"))(&rate); } clock(&now); if ((now - last) * 125 < rate) return; last = now; idle++;
+#ifdef CULL_LOG
+    { static int most; if (running && !room_gone && idle > most) { most = idle; if (most % 10 == 0) api->log("star: %d the fight has had no turn for %d pictures\n", frames_, most); } }
+#endif
+}
+static void dead_check(Ctx *c, void *u) { (void)u; idle_count(); u64 d = c->x[0], h = peek(d); int i = -1; if (here_() && !beaten && h) for (int k = 0; k < nhero; k++) if (known[k] == h) i = k;      /* the list from the last frame of the fight: the real one is gone once he is left */
     if (i == 0 && down[0].over && !fight_lost && whispy && boss_hp(whispy) > 0) { fight_lost = 1; lost_fight(); }      /* nobody helped player 1 up in time: that ends it too */
     if (i >= 0 && own_(i)) AT(d, 10, u8) = 0;      /* Deluxe's own 'nobody dies now' (set for its hidden player by its own phase change, and left on): for a Star Allies hero his own script says so, see cannot_die */
 #ifdef PAD2

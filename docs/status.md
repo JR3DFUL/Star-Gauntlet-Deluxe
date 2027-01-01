@@ -23,7 +23,7 @@ This page lists partial and planned features, and known issues.
 | Issue | Where |
 | --- | --- |
 | Large parts of the picture are black. | Francisca EX (Star Allies) |
-| A friend heart makes an enemy disappear, but he does not join you yet. | Every fight of Star Allies with enemies |
+| A friend heart makes an enemy disappear, but he does not join you yet; Burning Leo stays. | Every fight of Star Allies with enemies |
 | Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
 | The game can close by itself in the second half of the fight. A fix is in place for one build of Kirby: Redream only. | Mr. Dooter and Mr. Dooter EX |
 

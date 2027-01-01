@@ -6,12 +6,11 @@ int friend_want = 1;
 #else
 int friend_want;
 #endif
-static struct { u64 b; int x, y, seen; } pads[8]; static ImportFn orig_pads;
-static void pad_seen(u64 st, int id) { if (id < 0 || id > 7) return; pads[id].b = AT(st, 8, u64); pads[id].x = AT(st, 16, int); pads[id].y = AT(st, 20, int); pads[id].seen = 1; }
+static ImportFn orig_pads;
+static void pad_seen(u64 st, int id) { if (id < 0 || id > 7) return; pads[id].b = AT(st, 8, u64); pads[id].x = AT(st, 16, int); pads[id].y = AT(st, 20, int); pads[id].rx = AT(st, 24, int); pads[id].ry = AT(st, 28, int); pads[id].seen = 1; }
 #ifndef PAD2
 static void pads_(Ctx *c, void *u) { (void)u; u64 st = c->x[0]; int id = AT(c->x[1], 0, int); orig_pads(c); pad_seen(st, id); run_pad(st, id); }
 #endif
-/* HIDConvDataInit, the usual layout: A jump, B attack, X help, Y put away, L R ZL ZR guard; the stick by its angle (60, 35 and 45 degrees to each side) */
 /* only for test runs (-DTEST_GRAB=1): he goes to the nearest thing he can grab, grabs it, throws it at the boss, walks into the vacuum, and helps player 1 up. Buttons only; the rest is his own scripts */
 #ifndef TEST_GRAB
 #define TEST_GRAB 0
@@ -23,11 +22,6 @@ static u64 test_grab(void) {
     if (gr_held(1)) return press ? RIGHT | HIT : 0;
     for (int i = 1; i < 96; i++) { Obj *t = &pool_o[i]; f32 d = t->pos.x - o->pos.x, h = t->pos.y - o->pos.y; if (!t->live || t->dying || t->owner || !t->can_capture || t->team == 8 || h > 1 || h < -1) continue; if (d < 0) d = -d; if (d < best) best = d, e = t; }
     if (!e) return 0; u64 way = e->pos.x < o->pos.x ? LEFT : RIGHT; return best > 1.1f ? way : press ? way | HIT : 0; }
-static u64 friend_buttons(int id) {
-    u64 b = pads[id].b, m = 0; f32 x = pads[id].x / 32767.f, y = pads[id].y / 32767.f, l = x * x + y * y; if (b & 1) m |= 1 << 4; if (b & 2) m |= 1 << 5; if (b & 4) m |= 1 << 11; if (b & 8) m |= 1 << 7 | 1 << 12 | 1 << 14 | 1 << 9; if (b & 0x3c0) m |= 1 << 6;
-    if (b & 0x1000) m |= 1 | 1 << 16 | 1 << 20; if (b & 0x4000) m |= 2 | 1 << 17 | 1 << 21; if (b & 0x8000) m |= 4 | 1 << 18 | 1 << 22; if (b & 0x2000) m |= 8 | 1 << 19 | 1 << 23;
-    if (l > .04f) { f32 k = 1 / sq(l); x *= k; y *= k; l = 1 / k; f32 v[4] = {-x, x, -y, y}; for (int i = 0; i < 4; i++) { if (v[i] >= .5f) m |= 1ull << i; if (l > .6f && v[i] >= .7071f) m |= 1ull << (20 + i); if (l > .95f && v[i] >= .8192f) m |= 1ull << (16 + i); } }
-    return m; }
 static Pic fpic[2]; static int friend_hp; static f32 friend_part;
 static void friend_struck(int w, Obj *t, int power, int elem, V3 at, const Branch *q) {
     if (t != whispy) { sa_element = elem ? elem : 1; sa_hit(t, power, at, mid(&heroes[w]) /* CenterSpot: the thrower's, also for what is thrown (setIsIgnoringRoot is for the fruit's last fire) */, q, w); static int n; if (n++ < 60) api->log("star: %d the friend hits %s for %d\n", frames_, t->type + 27, power); return; }
@@ -127,6 +121,7 @@ static void friend_draw(Ctx *c) {
         if (!i) { int on = cast[friend_cast].hold && h->sub[2] == 5 ? 1 + (o[0]->right != 0) : 0; static int was, sub_from; if (on != p->eye || was != p->id) { was = p->id; sub_from = h->life; /* from its beginning, also when it changes sides */ p->eye = on; if (!on) call(c, F_SUBCLEAR, 2, (u64[]){p->anim, 0}); else { static u64 ref; ref = p->motion; call(c, F_SUB, 5, (u64[]){p->anim, 1, P(&ref), P(cast[friend_cast].hold), P(on == 2 ? "R_ShoulderJ" : "L_ShoulderJ")}); } } if (on) call(c, F_SUBFRAME, 3, (u64[]){p->anim, 0, fl((f32)((h->life - sub_from) % 60))}); }
         if (!i) blink(c, p, h);
         if (i) { f32 m[16]; const char *n = h->node[h->gear[1].sub[0] < 20 ? h->gear[1].sub[0] : 0]; int b = bone_no(cast[friend_cast].bone, n); Obj *g = o[1]; if (bone_at(&fpic[0], b, m)) { g->inst = 1; g->mtx_age = g->age; g->mtx_sc = 1; for (int q = 0; q < 3; q++) { f32 k = 0; for (int r = 0; r < 3; r++) k += m[4 * q + r] * m[4 * q + r]; k = k > 1e-8f ? 1 / sq(k) : 0; for (int r = 0; r < 3; r++) g->mtx[r][q] = m[4 * q + r] * k; } g->mtx[0][3] = m[12] + OX; g->mtx[1][3] = m[13] + OY; g->mtx[2][3] = m[14]; if (h->rt_on) { M34 w, own; m_cpy(&w, g->mtx, 48); m_cpy(&own, h->rt, 48); w = m34_mul(w, own); m_cpy(g->mtx, &w, 48); } } }
+        if (!i) { Obj *g = o[0]; static int sat; int on = seats[1].on && on_ship(1); if (on) { g->inst = 1; g->mtx_age = g->age; g->mtx_sc = 1; m_cpy(g->mtx, &seats[1].m, 48); } else if (sat) g->inst = 0; sat = on; }      /* on the ship of the battle in space: placed whole (Hero.Model.customMtxCtrl) */
         draw(c, p, o[i]); if (!i) body_look(p, h); }
     /* what his ability does last in a frame, with every point where it is now (sa 218c0c after each step): it holds the parasol upright */
     if (h->on && h->fix_due) { h->fix_due = 0; abil(h, "procFixPos()"); } if (h->on && fpic[1].id && !fpic[1].bad) point_own(&fpic[1], h); bone_log();

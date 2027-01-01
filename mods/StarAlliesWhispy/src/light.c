@@ -37,7 +37,7 @@ static void light_step(void) {
         if (la[i].f >= la[i].total) { la[i].live = 0; if (i == 3) { api->log("star: land light now %d %d %d\n", (int)(v[0] * v[3] * 1000), (int)(v[1] * v[3] * 1000), (int)(v[2] * v[3] * 1000)); } if (la[i].n) light_go(i, la[i].n); }
     }
 }
-static void light_start(void) { int n = 0; if (!zones) { char p[500]; mod_file(p, 500, "data\\light.bin"); zones = (f32 *)slurp(p, &n); if (n != 624) zones = 0; } lit = 0; for (int i = 0; i < 6; i++) la[i].live = 0; api->log("star: lights %d\n", zones != 0); }
+static void light_start(void) { int n = 0; if (!zones) { zones = (f32 *)mod_read("data\\light.bin", &n); if (n != 624) zones = 0; } lit = 0; for (int i = 0; i < 6; i++) la[i].live = 0; api->log("star: lights %d\n", zones != 0); }
 /* Deluxe takes 80 % of the colour out of the sky light on the front of figures (settings +476 = 0.2, its default); Star Allies' lighting has no such step: 1 gives its result exactly (work/light/sh/gen.py).
    Changed only while the light block is filled during his fight, then put back. */
 static ImportFn orig_fill; static void fill_light(Ctx *c, void *u) {

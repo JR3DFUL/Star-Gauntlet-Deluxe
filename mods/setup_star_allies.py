@@ -23,10 +23,11 @@ import sys
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+GRADES = r'\gfx\Step\Rendering\ColorGrading.bfres.cmp', r'\cinemoparam\Step\Rendering\ColorGrading.cndbin'
 BOSSES = ('whispy', 'yggy', 'kracko', 'thunder', 'bknight', 'fire', 'ice', 'thunderex', 'fireex', 'iceex', 'hiness', 'mknight', 'dedede', 'ponkon')
 STEP = 13158704, 0x49281660      # size and check number of romfs/mint/Step.bin of version 1.0.0: places in his files are known for this one only
 SCRIPTS = ('App', 'Default', 'Step')
-MADE = ('hero_auto.h', 'aura_curve.h', 'blur_curve.h', 'fruit_curve.h', 'fx_anim.h', 'fx_table.h', 'fx_table_yggy.h', 'fx_rows_ability.h')     # never in the repo
+MADE = ('hero_auto.h', 'aura_curve.h', 'blur_curve.h', 'fruit_curve.h', 'fx_anim.h', 'fx_table.h', 'fx_table_yggy.h', 'fx_rows_ability.h', 'sa_dyna_gen.h')     # never in the repo
 # the animations whose lengths the scripts ask for, in every fight (path under gfx, name of a material animation or none)
 ANIMS = ['Step/Enemy/Whispywoods/' + n for n in ('Motion', 'Weapon/AirBall', 'Weapon/Apple', 'Weapon/BurstFruit', 'Weapon/BurstFruitBig', 'Weapon/Cherry', 'Weapon/CherryGold', 'Weapon/DarkAirBall', 'Weapon/DarkStar', 'Weapon/Tear')] + \
         ['Common/Hero/' + n for n in ('Waddledee/Motion', 'Waddledee/Parasol', 'Knucklejoe/Motion', 'Kirby/Normal/Motion', 'Kirby/Parasol/Parasol', 'BurningLeo/Motion', 'Bladeknight/Motion', 'Chilly/Motion')]
@@ -149,11 +150,18 @@ class Maker:
             f.write(self.key)
         return folder
 
+    def repo(self):
+        """the project's folder, with the translator (tools/lifter) and its header (runtime)"""
+        return sys.modules[type(self.c).__module__].REPO
+
     # ---------------------------------------------------------------- lists every fight needs
     def lists(self, g):
         self.tool('sa_names.py', self.sa, g)
         self.tool('heroauto.py', self.S, g, os.path.join(g, 'hero_auto.h'))
         self.tool('sa_curves.py', g)
+        self.tool('lift_dyna.py', self.repo(), self.sa, os.path.join(g, 'dyna'), os.path.join(g, 'sa_dyna_gen.h'))
+        os.remove(os.path.join(g, 'dyna', 'main.elf'))
+        os.remove(os.path.join(g, 'dyna', 'dyna_raw.c'))
         self.tool('sa_music.py', os.path.join(g, 'music.txt'))
         shutil.copyfile(self.c.dll('allies_recipes.dll', [(os.path.join(self.code, 'recipes.c'), [])]), os.path.join(g, 'recipes.dll'))
         self.tool('sa_recipes.py', os.path.join(g, 'recipes.dll'), os.path.join(g, 'recipes.txt'))
@@ -162,6 +170,8 @@ class Maker:
         self.tool('port_light.py', os.path.join(g, 'light.bin'))
         self.tool('makeui.py', os.path.join(g, 'ui.arc'))
         self.tool('sa_anims.py', os.path.join(g, 'anims.txt'), *(ANIMS + ['%s:%s' % x for x in ANIMS_MAT]))
+        self.tool('stage_lines.py', os.path.join(g, 'anims.txt'), self.S)
+        self.tool('boss_ui.py', self.S, self.D, os.path.join(g, 'boss_ui.arc'), self.B.PLATE)
 
     # ---------------------------------------------------------------- what is laid over the game
     def finish_room(self, b, o):
@@ -184,6 +194,7 @@ class Maker:
         for n in ('port_hero.py', 'port_fxmodels.py', 'port_stage.py') + (('port_como.py', 'port_stick.py', 'port_gordo.py') if b == 'yggy' else ()) + ('port_folk.py',):
             surface(n)
         self.tool('port_brain.py', D, o, boss=b)
+        self.tool('halftone_models.py', S, D, o, boss=b)
         self.tool('port_room_sa.py', S, D, o, boss=b)
         self.tool('port_polyfx.py', S, D, o, boss=b)
         shadows = ['WhispyWoods', 'StarWaddledee', 'StarParasol'] + (['StarComo', 'StarComoThread', 'StarStick', 'StarStickGear', 'StarGordo', 'StarBurningleo', 'StarWaterEnemy'] if b == 'yggy' else ['StarBurningleo', 'StarBladeknight', 'StarChilly', 'StarSword'])
@@ -203,6 +214,14 @@ class Maker:
         self.tool('port_water.py', S, D, o, boss=b)
         self.tool('sa_fx.py', os.path.join(self.gen, 'recipes.txt'), S, D, o, '-', b, boss=b)
 
+    def grades(self, o):
+        """The colour tables. The game reads their file once, when it starts, from whichever module comes first: so all of them carry the same one, with every table that a boss asks for"""
+        for p in GRADES:
+            os.makedirs(os.path.dirname(o + p), exist_ok=True)
+            shutil.copyfile(self.path('romfs_whispy') + p, o + p)
+        names = list(dict.fromkeys(n for x in self.B.BOSS.values() for n in x.get('grades', ())))
+        self.tool('boss_grades.py', self.S, self.D, o, os.path.join(o, 'grades.txt'), *names)
+
     def room_boss(self, b, top):
         """A boss with an entry in bosses.py: only his own things; the rest is Whispy's set"""
         S, D, o = self.S, self.D, top + r'\romfs'
@@ -211,6 +230,7 @@ class Maker:
         self.tool('boss_bones.py', b, S, os.path.join(top, 'bones.bin'), boss=b)
         self.tool('boss_first.py', b, S, os.path.join(top, 'first.bin'), boss=b)
         self.tool('boss_fx.py', b, S, D, os.path.join(self.gen, 'recipes.txt'), os.path.join(self.gen, 'fx_table.h'), o, os.path.join(top, 'fx_table_%s.h' % b), os.path.join(top, 'fx_anim_%s.h' % b), boss=b)
+        self.tool('port_casts.py', 'all', o, boss=b)
         self.tool('port_room_sa.py', S, D, o, boss=b)
         self.tool('port_surface.py', os.path.join(self.tools, 'port_stage.py'), S, D, o, boss=b)
         self.tool('port_meshlights.py', S, o, boss=b)
@@ -219,11 +239,18 @@ class Maker:
         self.tool('mkanims.py', f, *x['gfx'], boss=b)
         if x.get('matgfx'):
             self.tool('mataanims.py', f, *x['matgfx'], boss=b)
+        if x.get('lyt'):
+            self.tool('boss_lyt.py', f, S, *x['lyt'], boss=b)
+        self.tool('stage_lines.py', f, S, boss=b)
+        if x.get('lyt'):
+            self.tool('boss_ui.py', S, D, os.path.join(top, 'boss_ui.arc'), *x['lyt'], self.B.PLATE, boss=b)
+        if b in getattr(self.B, 'LIGHT2', {}):
+            self.tool('boss_light2.py', *[S + '\\gfx\\Step\\Decoration\\' + p.replace('/', '\\') + '.bfres.cmp' for p in self.B.LIGHT2[b]], os.path.join(top, 'light.bin'), boss=b)
         if b in self.B.LIGHT:
             p, a = self.B.LIGHT[b]
             self.tool('boss_light.py', S + '\\gfx\\Step\\Decoration\\' + p.replace('/', '\\') + '.bfres.cmp', a, os.path.join(top, 'light.bin'), boss=b)
         if b in self.B.CAMS:
-            self.tool('boss_cam.py', S + '\\gfx\\' + self.B.CAMS[b].replace('/', '\\') + '.bfres.cmp', os.path.join(top, 'cams.txt'), boss=b)
+            self.tool('boss_cam.py', S + '\\gfx', os.path.join(top, 'cams.txt'), *self.B.CAMS[b], boss=b)
 
     # ---------------------------------------------------------------- sounds
     def sounds(self, pool, bosses):
@@ -265,7 +292,7 @@ class Maker:
         if b not in ('whispy', 'yggy'):
             for n in ('fx_table_%s.h' % b, 'fx_anim_%s.h' % b):
                 shutil.copyfile(self.path('boss_' + b, n), os.path.join(t, n))
-        return self.c.dll('allies_%s.dll' % b, [(os.path.join(t, 'star_whispy.c'), ['-DSHIP'] + own)])
+        return self.c.dll('allies_%s.dll' % b, [(os.path.join(t, 'star_whispy.c'), ['-DSHIP'] + own), (os.path.join(t, 'dyna.c'), ['-I', t, '-I', os.path.join(self.repo(), 'runtime')])])
 
     def copy(self, *p):
         """A file of the dump, copied here once: the mod folders share this copy and never the player's own file"""
@@ -274,6 +301,15 @@ class Maker:
             os.makedirs(os.path.dirname(b), exist_ok=True)
             shutil.copyfile(a, b)
         return b
+
+    def check(self, b, o):
+        """Everything the scripts and tables of the fight name has to be on the lists and in the finished folder; otherwise the setup stops and names it"""
+        if b in ('whispy', 'yggy'):
+            print(self.tool('check_files.py', b, o, self.S, self.D, os.path.join(self.gen, 'recipes.txt'), self.code, os.path.join(self.gen, 'fx_table_yggy.h' if b == 'yggy' else 'fx_table.h'), boss=b).rstrip())
+            return
+        top = self.path('boss_' + b)
+        print(self.tool('check_files.py', b, o, self.S, os.path.join(self.gen, 'recipes.txt'), os.path.join(self.code, 'boss_%s.h' % b), os.path.join(top, 'fx_table_%s.h' % b),
+                        os.path.join(top, 'fx_anim_%s.h' % b), '-', boss=b).rstrip())
 
     def folder(self, b, dll):
         """A finished mod folder; files that several bosses share are there once on the disk (hard links), where the disk can do that"""
@@ -297,6 +333,17 @@ class Maker:
         light = os.path.join(self.gen if first else top, 'light.bin')
         if os.path.isfile(light):
             link(light, os.path.join(data, 'light.bin'))
+        ui = os.path.join(top, 'boss_ui.arc')      # the layouts of the fight; the plate with the name alone is the same for all
+        link(ui if not first and os.path.isfile(ui) else os.path.join(self.gen, 'boss_ui.arc'), os.path.join(data, 'boss_ui.arc'))
+        for p in GRADES:
+            if os.path.isfile(o + r'\romfs.off' + p):
+                os.remove(o + r'\romfs.off' + p)
+            link(self.path('grades') + p, o + r'\romfs.off' + p)
+        if self.B.BOSS.get(b, {}).get('grades'):
+            link(os.path.join(self.path('grades'), 'grades.txt'), os.path.join(data, 'grades.txt'))
+        if not first and os.path.isfile(os.path.join(top, 'space.bin')):
+            link(os.path.join(top, 'space.bin'), os.path.join(data, 'space.bin'))
+        self.tool('boss_box.py', self.S, 'Etc/Arena/Boss04' if b == 'yggy' else self.B.BOSS[b]['room'], os.path.join(data, 'box.bin'), *(('16', '1') if b == 'yggy' else ()), boss=b)      # how far the camera may see
         cams = os.path.join(top, 'cams.txt')
         if not first and os.path.isfile(cams):
             link(cams, os.path.join(data, 'cams.txt'))
@@ -349,9 +396,11 @@ def build(c, sa, work, src, bosses=BOSSES, say=print):
                 todo.append(pool.submit(m.once, 'boss_' + b, lambda o, b=b: m.room_boss(b, o), m.path('boss_' + b)))
         for t in todo + m.sounds(pool, bosses):
             t.result()
+    m.once('grades', m.grades, m.path('grades'))
     made = {}
     for b in bosses:
         made[b], missing = m.folder(b, m.fight(b))
+        m.check(b, made[b])
         if missing:
             say('  %s: no sound for the numbers %s' % (b, missing))
         # whatever the scripts of this fight can make has to have its picture in the finished folder: else the setup stops here with the names

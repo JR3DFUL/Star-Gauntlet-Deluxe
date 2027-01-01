@@ -1,7 +1,7 @@
 /* Friend Hearts and the rain of food, in the game: X raises a heart, letting go throws it (AnimScriptThrowHelperBall); the scripts do the rest (heart.c). In story mode as there, and in the arena.
    The two switches of this fight come from the starter: SA_STORY (his story fight instead of The Ultimate Choice's) and SA_FRIEND (player two is a Star Allies character) */
 static int option(const char *n) { static u32 (*get)(const char *, char *, u32); if (!get) get = (u32 (*)(const char *, char *, u32))GetProcAddress(LoadLibraryA("kernel32.dll"), "GetEnvironmentVariableA"); char v[8]; v[0] = 0; return get && get(n, v, 8) > 0 && v[0] != '0'; }
-static void options(void) { story_want = option("SA_STORY");
+static void options(void) { story_want = option("SA_STORY"); { extern int sa_last; sa_last = option("STAR_LAST"); }
 #ifndef FRIEND_ON
     friend_want = 0;
 #endif
@@ -62,7 +62,7 @@ static void dance_plan(Ctx *c, int i) {
 static void dance_step(Ctx *c) {
     dance_here = 1; if (dance != 1 && !dance_t) return; if (!dance_t++) for (int i = 0; i < nhero; i++) { dn[i].k = 0; if (may_take(i)) dance_plan(c, i); }
     int busy = 0, ready = 1; for (int i = 0; i < nhero; i++) if (dn[i].k && player_(i)) { ready &= dn[i].k == 100 || dn[i].k > 3; busy |= dn[i].k < 8 || dn[i].k == 100; }
-    if (ready && busy) for (int i = 0; i < nhero; i++) if (dn[i].k == 100) { dn[i].k = 4; dn[i].n = 0; want_music = 105; }
+    if (ready && busy) for (int i = 0; i < nhero; i++) if (dn[i].k == 100) { dn[i].k = 4; dn[i].n = 0; want_pos = want_in = want_wait = 0; want_out = 30; want_music = 105; }
     for (int i = 0; i < nhero; i++) { Dance *d = &dn[i]; u64 h = player_(i); if (!d->k || !h) continue; controls(h, 0); if (d->k > 7) continue; if (d->n == 0 && d->k <= 3 && heroes[i].air && dance_t < 90) continue;      /* he lands first */
         int kind = d->kind[d->k], end; d->n++;
         if (own_(i)) { hx_dance[i] = kind + 1; end = d->n > 1 && heroes[i].anim == kind && heroes[i].anim_end; if (end && d->k == 3 && d->n < (int)heroes[i].anim_len + 120) end = 0; }

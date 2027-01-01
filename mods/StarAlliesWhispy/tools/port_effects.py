@@ -163,6 +163,7 @@ def part(m, b):
     elif m == 'EP04': assert w[19] == z; w = w[:19]
     elif m == 'EP02': w = w[:11] + [z, z] + w[11:]                       # the ribbon: Deluxe knows two settings more, 0 in its own files
     elif m == 'EP03': assert not any(map(any, w[27:])), 'EP03'; w = w[:27]      # the super ribbon: the same 27 settings, Star Allies' file has 6 more that are 0 in all of its files
+    elif m == 'CSDP': assert not b, 'CSDP'; return struct.pack('<2f', 1, 0)      # numbers for a shader of the game's own: Star Allies' are always empty (17 of 17); Deluxe reads two there, and these are the ones that change nothing (645 of its own 968)
     else: raise ValueError('no rule for the part ' + m)
     r = b''.join(w); r += bytes(max(0, SIZE[m] - len(r))); assert len(r) == SIZE[m], (m, len(r)); return r
 

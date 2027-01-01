@@ -31,11 +31,12 @@ static void carried_ground(Ctx *c) {
 #define BOSS_FOLK {{"Burningleo.Burningleo", 5}, {"Bladeknight.Bladeknight", 1}, {"Chilly.Chilly", 18}, {0, 0}}      /* the enemies he drops: their ability kinds 23, 17 and 3 are Fire, Sword and Ice in Deluxe too */
 #endif
 #ifdef BOSS_FOLK
-static const struct { const char *type; int ability; } boss_folk[] = BOSS_FOLK; static int folk_(Obj *o) { for (int i = 0; boss_folk[i].type; i++) if (has(o->type, boss_folk[i].type)) return boss_folk[i].ability; return 0; }
+static const struct { const char *type; int ability; } boss_folk[] = BOSS_FOLK; static int folk_(Obj *o) { for (int i = 0; boss_folk[i].type; i++) if (whole(o->type, boss_folk[i].type)) return boss_folk[i].ability; return 0; }
 #else
 #define folk_(o) 0
 #endif
-static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : folk_(o) ? folk_(o) : FIRE; if (kind == FIRE && !folk_(o) && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
+static int ability_in(Obj *o, u64 m) { int kind = has(o->type, "StickEnemy.StickEnemy") ? SPEAR : has(o->type, "Como.Como") ? WHIP : folk_(o) ? folk_(o) : FIRE; if (kind < 0) return 0;      /* an enemy that gives none */
+    if (kind == FIRE && !folk_(o) && (!has_fire(o->type) || has(o->type, "Vine"))) return 0;
     int n = m ? (int)peek(m + 4388) : 0; for (int i = 0; i < n && i < 10; i++) if (AT(m, 4392 + 8 * i, int) == kind) return 0; return kind; }
 static int ability_of(Obj *o) { u64 h = hero_(); return ability_in(o, h ? peek(h + 528) : 0); }      /* one is enough: the game mixes at random for three */
 static ImportFn orig_swallow; static u64 bot_mouth;

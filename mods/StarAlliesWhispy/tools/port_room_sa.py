@@ -58,14 +58,14 @@ def the_room():
     out(p + '.bin', d)
     assert room.read(d)['layers'][1] == tile
 
-    s = cnd.read(open(SA + '\\map\\Step\\Etc\\Arena\\%s.cndbin' % WHICH['room'], 'rb').read(), False)
+    s = cnd.read(open(SA + '\\map\\Step\\%s.cndbin' % WHICH.get('scene', 'Etc\\Arena\\' + WHICH['room']), 'rb').read(), False)
     c = cnd.read(open(DX + p + '.cndbin', 'rb').read(), True)
 
     def put(n, k, v): value(c, n, k)[3] = v
     objs = []
     for o in s['objects']:
         V = {v[0]: v for v in o[3][0][1]}
-        if o[1] == 'PointLight':
+        if o[1] in ('PointLight', 'TubeLight'):      # both kinds are the same in the two games (Deluxe's DarknessRadiusFactor is not read by its code)
             x, y, z = U('<3f', V['Translate'][3]); V['Translate'][3] = fl(x - X0, y - Y0, z); objs.append([o[0], o[1], o[2], [['Basic', o[3][0][1]]]]); continue
         if 'FileName' not in V: continue      # fires: effects, not models (boss table: 'fires')
         x, y, z = U('<3f', V['Translate'][3])
@@ -124,11 +124,25 @@ def the_room():
     print('  settings taken over:', n)
 
 
+def own_light(d):
+    """The room's own light table. A light file can hold more of them (for light animations and for the ending), in any order: the room's own is called Light.cnd"""
+    i = d.find(b'XBIN')
+    while i >= 0:
+        try:
+            t = cnd.read(d[i:], False)
+        except Exception:
+            t = None
+        if t and t['name'] == 'Light.cnd':
+            return t
+        i = d.find(b'XBIN', i + 4)
+    raise SystemExit('no Light.cnd in the light file of ' + WHICH['room'])
+
+
 def light():
     """The light set Star Allies uses at the arena (its zone "Default") and its two light pictures."""
     dx = bytearray(fres.load(DX + L + r'\Light.bfres.cmp'))
     sa = fres.load(G + '\\%sLight\\%s.bfres.cmp' % (WHICH['deco'], WHICH['light']))
-    s = cnd.read(sa[sa.find(b'XBIN'):], False)
+    s = own_light(sa)
     at = dx.find(b'XBIN')
     c = cnd.read(bytes(dx[at:]), True)
     src = {x[0]: x for a in ('sections', 'objects') for x in s[a]}

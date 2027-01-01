@@ -6,7 +6,7 @@
 #ifndef DOF_GATHER
 #define DOF_GATHER -5, 22, 300
 #endif
-static ImportFn o_dof, o_dofnew, o_tone; static u64 dof; static int dof_log;
+static void half_paint(Ctx *c); static ImportFn o_dof, o_dofnew, o_tone; static u64 dof; static int dof_log;
 static f32 m_root(f32 v) { f32 r = v > 1 ? v : 1; for (int i = 0; i < 20; i++) r = .5f * (r + v / r); return r; }
 static void dof_make(Ctx *c) {
     if (dof || !o_dofnew) return; u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; u64 a[] = {G + 0x1632668, 1920, 1080, 1920, 1080, 0}; for (int i = 0; i < 6; i++) argb[2 + i] = a[i];
@@ -14,7 +14,7 @@ static void dof_make(Ctx *c) {
 }
 static void dof_draw(Ctx *c) {
     u64 r = c->x[19], cmd = c->x[1], pic = c->x[2]; if (!running || !dof || !sa_blur || c->x[30] != G + 0xb1ce14) return; u64 deep = AT(r, 16, u64), dof_cam = AT(AT(AT(r, 0, u64), 88, u64), 12264, u64); if (!deep || !pic || !dof_cam) return;      /* the room's drawing: +8 the picture, +16 the depths (as its own shade effect reads them) */
-    f32 *m = &AT(dof, 11752, f32), *p = &AT(dof_cam, 0, f32), far = cam_far();      /* the eye of view_ (star_whispy.c) */
+    f32 *m = &AT(dof, 11752, f32), *p = &AT(dof_cam, 0, f32); extern f32 sa_focus_z; f32 far = cam_far(), k = far > 1 ? (far - sa_focus_z) / far : 1; if (k > 0) far *= k;      /* the eye of view_ (star_whispy.c) */
     for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) m[4 * i + j] = p[4 * j + i];
     /* the blur counts what lies ahead of the camera as negative (measured: a range of 0 to -1 blurs everything, 0 to 1 nothing) */
 #ifdef DOF_PLANE
@@ -31,6 +31,6 @@ static void dof_draw(Ctx *c) {
 #endif
 }
 static void tone_in(Ctx *c, void *u) {
-    dof_draw(c); o_tone(c);
+    half_paint(c); dof_draw(c); o_tone(c);
 }
 static void depth_hooks(void) { api->log("depth: hooks %d %d %d\n", api->hook(G + 0x901f0c, pass_on, &o_dof, &o_dof), api->hook(G + 0x6eb61c, pass_on, &o_dofnew, &o_dofnew), api->hook(G + 0x90454c, tone_in, 0, &o_tone)); }

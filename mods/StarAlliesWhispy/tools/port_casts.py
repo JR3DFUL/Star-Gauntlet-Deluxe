@@ -1,4 +1,4 @@
-"""port_casts.py <Deluxe model.bfres.cmp> [list] : Star Allies has no 'casts no shadow' mark on Whispy or his things; Deluxe's own Whispy has it on every part, and the
+"""port_casts.py <Deluxe model.bfres.cmp> [list], or port_casts.py all <romfs folder> (every model of a fight but its scenery) : Star Allies has no 'casts no shadow' mark on Whispy or his things; Deluxe's own Whispy has it on every part, and the
 converted materials took it over. Points the mark of every solid material (writes depth, is no outline) at the 0 of its 'IsOutline' entry. Nothing else changes."""
 import sys, struct; sys.path.insert(0, __import__('os').path.dirname(__import__('os').path.abspath(__file__))); import fres, zstandard, lz4.frame; U = struct.unpack_from
 def run(p, only_list=False):
@@ -15,8 +15,17 @@ def run(p, only_list=False):
             was = v('IsShadowCastDisable'); solid = v('depthWriteEnabled') and not v('IsOutline')
             if was and solid and not only_list: struct.pack_into('<Q', d, I['IsShadowCastDisable'] + 8, f.q(I['IsOutline'] + 8))
             R.append((f.str(f.q(D + 8)), 'mark %d%s' % (was, ' -> 0' if was and solid else '')))
-    if not only_list:
+    if not only_list and any('->' in x[1] for x in R):
         c = zstandard.ZstdCompressor(level=19).compress(bytes(d)) if raw[4:8] == b'\x28\xb5\x2f\xfd' else lz4.frame.compress(bytes(d)) if raw[4:8] == b'\x04\x22\x4d\x18' else None
         open(p, 'wb').write(bytes(d) if c is None else raw[:4] + c); assert fres.load(p) == bytes(d)
     return R
-if __name__ == '__main__': print(sys.argv[1].split('gfx')[-1], run(sys.argv[1], len(sys.argv) > 2))
+if __name__ == '__main__' and sys.argv[1] == 'all':
+    import os
+    G = os.path.join(sys.argv[2], 'gfx', 'StarAllies'); n = t = 0
+    for w, _, F in os.walk(G):
+        if 'Decoration' in w[len(G):]: continue
+        for x in F:
+            if not x.endswith('.bfres.cmp') or 'Motion' in x or not fres.F(fres.load(os.path.join(w, x))).q(0x30): continue
+            k = sum('->' in a[1] for a in run(os.path.join(w, x))); n += k > 0; t += k
+    print('casts: %d materials in %d models cast shadows now' % (t, n))
+elif __name__ == '__main__': print(sys.argv[1].split('gfx')[-1], run(sys.argv[1], len(sys.argv) > 2))

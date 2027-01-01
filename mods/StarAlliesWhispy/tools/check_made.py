@@ -12,6 +12,7 @@ NEVER = {
  'whispy': {**{k: "only Yggy's forms of the fight (variations 3 and 4) drop it" for k in ('StickEnemy.StickEnemy', 'Como.Como', 'Como.Thread', 'Gordo.Gordo', 'WaterEnemy.WaterEnemy', 'WaterEnemy.Bullet', 'Whispywoods.Blado')}, 'EnemyCommon.Parasol': 'only the Waddle Dees of variations 6 to 8 come with it, he drops variation 12'},
  'mknight': {'MetaKnight.Sword': 'the sword he throws to the player: StateAppear makes it only outside the arena'},
  'kracko': {'EnemyCommon.Parasol': 'only the Waddle Doos of other variations come with it, he sends variation 4'},
+ 'ponkon': {'EnemyCommon.Parasol': 'only the Waddle Doos of other variations come with it, those of the gates have 9 and 10'},
  'yggy': {**{k: "only Whispy's forms of the fight (variations 1 and 2) drop it" for k in ('Bladeknight.Bladeknight', 'Chilly.Chilly')}, 'EnemyCommon.Parasol': 'only the Waddle Dees of variations 6 to 8 come with it, he drops variation 12'}}
 # known gaps of the present version: told at every build, but they do not stop it
 NOT_YET = {}
@@ -24,9 +25,17 @@ def enum(cls):
             if o.str(o.u(c)) == cls: out.update({o.u(z + 4): o.str(o.u(z)) for z in o.list(o.u(c + 16))})
     return out
 
-def text(name):
+def text(name, root=C):
     """all functions of one object of the game (its class and what lies in it)"""
-    return [(c, f, T.dec(c, f, w, o)) for o in T.O.values() if o.name == C + name or o.name.startswith(C + name + '.') for c, f, w in T.mint.funcs(o)]
+    return [(c, f, T.dec(c, f, w, o)) for o in T.O.values() if o.name == root + name or o.name.startswith(root + name + '.') for c, f, w in T.mint.funcs(o)]
+
+def scenery(F):
+    """the scripts of the scenery that these functions speak to (Pon & Con's gates send their young and the Waddle Doos), and those that these speak to"""
+    seen, todo = {}, [F]
+    while todo:
+        for g in sorted({x for c, f, L in todo.pop() for l in L for x in re.findall(r'(?<![\w.])(?:Scn\.Step\.)?Gimmick\.([A-Z]\w+)', l)}):
+            if g not in seen: seen[g] = text(g, 'Scn.Step.Gimmick.'); todo.append(seen[g])
+    return [x for F in seen.values() for x in F]
 
 def split(s):
     """the arguments of a call, s begins after its bracket"""
@@ -39,6 +48,42 @@ def split(s):
         if ch == ',' and not n: out.append(a.strip()); a = ''
         else: a += ch
     return out + [a.strip()]
+
+def walk(L, at, want):
+    """the values the registers of a call can have together: the function is gone through on every way to line at. want: the registers. Numbers written there count, and what a comparison on the way says"""
+    care, more, reg = set(want), True, re.compile(r'\br\d+\b')
+    sets = [(i, m[1], m[2]) for i, l in enumerate(L) for m in [re.match(r'\s+(r\d+) = (.+)$', l)] if m]
+    while more:
+        n = care | {x for _, a, e in sets if a in care for x in reg.findall(e)}; more = n != care; care = n
+    mark = {l[:-1]: i for i, l in enumerate(L) if re.fullmatch(r'L\d+:', l)}; out, seen, todo = set(), set(), [(0, frozenset(), frozenset())]
+    def full(e, R):
+        for _ in range(4): e = reg.sub(lambda m: R.get(m[0], m[0]), e)
+        return e
+    while todo:
+        s = todo.pop()
+        if s in seen or s[0] >= len(L): continue
+        seen.add(s); i, R, K = s; l = L[i]
+        if len(seen) > 60000: return None
+        if i == at: R, K = dict(R), dict(K); out.add(tuple(K.get(R.get(x, x), R.get(x, x)) for x in want)); continue
+        m = re.match(r'\s+(r\d+) = (.+)$', l)
+        if m and m[1] in care:
+            D, e = dict(R), full(m[2], dict(R)); D[m[1]] = e if len(e) < 300 else '?%d' % i
+            todo.append((i + 1, frozenset(D.items()), frozenset(x for x in K if not re.search(r'\b%s\b' % m[1], x[0])))); continue
+        m = re.match(r'\s+(?:if (not )?(.+) )?goto (L\d+)$', l)
+        if m:
+            q = m[2] and re.fullmatch(r'\((.+) == (\d+)\)', m[2]); same, other = K, K
+            if q:
+                e, D = full(q[1], dict(R)), dict(K); known = D.get(e, e if e.isdigit() else None)
+                if known is not None and known != q[2]: same = None      # it is another number
+                if known == q[2]: other = None
+                D[e] = q[2]; same = None if same is None else frozenset(D.items())
+            jump, on = (K, None) if not m[2] else (other, same) if m[1] else (same, other)
+            if jump is not None and m[3] in mark: todo.append((mark[m[3]], R, jump))
+            if on is None: continue
+            K = on
+        elif re.match(r'\s+return\b', l): continue
+        todo.append((i + 1, R, K))
+    return out
 
 def orders(me, F, unread):
     """{(category, kind)} asked for in the functions F of the object me"""
@@ -56,11 +101,16 @@ def orders(me, F, unread):
         if len(g) == 2: hand[c.split('.')[-1] + '.' + f.split('(')[0].split(' ')[-1]] = (g['Category'], g['Kind'])
     for c, f, L in F:
         last = {}
-        for l in L:
+        for at, l in enumerate(L):
             for m in re.finditer(r'WeaponUtil\.Create(\w*)\(|(?<![\w.])Desc\.Create\(', l):
-                if m[1] in ('DropStar', 'StarShot', 'AirBall', 'Enemy'): continue
+                if m[1] in ('DropStar', 'DropStarWithAbility', 'StarShot', 'AirBall', 'Enemy'): continue
                 a = split(l[m.end():]); a = a[1:] if m[1] is not None else a
-                if len(a) > 1: put(num(a[0]), num(a[1]), l, c)
+                if len(a) < 2: continue
+                reg = [x for x in a[:2] if re.fullmatch(r'r\d+', x)]; ways = walk(L, at, reg) if reg else None
+                if not ways: put(num(a[0]), num(a[1]), l, c)
+                ways = [[num(dict(zip(reg, w)).get(x, x)) for x in a[:2]] for w in ways or ()]
+                for w in ways:
+                    if None not in w or not any(None not in v for v in ways): put(*w, l, c)      # a way on which no comparison names the number, beside others that do: a number that nothing gives
             for w, (i, j) in hand.items():
                 m = re.search(r'(?<!\w)' + re.escape(w) + r'\(', l)
                 if m: a = split(l[m.end():]); put(num(a[i]) if i < len(a) else None, num(a[j]) if j < len(a) else None, l, c)
@@ -77,8 +127,8 @@ def reach(b):
     cats, unread = enum(C + 'Category'), []; start = [b['target']] + ([b['cat'] + '.' + b['kind']] if b['cat'] + '.' + b['kind'] != b['target'] else [])
     found, todo = {s: '' for s in start}, list(start)
     while todo:
-        me = todo.pop()
-        for c, k in sorted(orders(me, text(me), unread)):
+        me = todo.pop(); F = text(me)
+        for c, k in sorted(orders(me, F + scenery(F), unread)):
             cn = cats.get(c); kn = enum(C + '%s.Kind' % cn).get(k) if cn else None
             if not kn: unread.append((me, 'no name for %d %d' % (c, k))); continue
             n = '%s.%s' % (cn, kn)

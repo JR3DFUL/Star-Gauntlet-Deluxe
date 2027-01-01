@@ -179,6 +179,7 @@ def render(sid,seed=1,limit=6.0):
                 f={0x80:lambda a,z:z,0x81:lambda a,z:a+z,0x82:lambda a,z:a-z,0x83:lambda a,z:a*z,0x84:lambda a,z:int(a/z) if z else a,0x85:lambda a,z:a<<z if z>=0 else a>>-z,0x86:lambda a,z:R.randint(min(0,z),max(0,z)),0x87:lambda a,z:a&z,0x88:lambda a,z:a|z,0x89:lambda a,z:a^z,0x8a:lambda a,z:~z,0x8b:lambda a,z:a%z if z else a}[x]; var[y%48]=f(var[y%48],n)
             elif 0x90<=x<=0x95: a=var[y%48]; t.cmp=[a==n,a>=n,a>n,a<=n,a<n,a!=n][x-0x90]
     def note(t,k,v,n):
+        if t.bank>=len(bks): return      # a bank the sound does not have: the note stays silent, the rest goes on
         r=region(bks[t.bank],t.prg,k,v)
         if not r: unk.add('no instrument %d key %d'%(t.prg,k)); return
         e=list(r['env'])     # attack decay sustain hold release

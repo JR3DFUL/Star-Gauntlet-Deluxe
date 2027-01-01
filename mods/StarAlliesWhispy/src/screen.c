@@ -5,9 +5,15 @@ static int drawn_, stop_end, blur_f; static int white_at; static u64 white_t; st
 static void white_set(f32 a) { u64 s = AT(comp_(), 512, u64); AT(s, 4296, f32) = AT(s, 4300, f32) = AT(s, 4304, f32) = 1; AT(s, 4308, f32) = a; AT(s, 4332, u8) = a > 0; if (a > 0) AT(s, 4335, u8) = 0; }
 static void blur_set(f32 dist) { u64 rb = AT(comp_(), 568, u64), h = AT(AT(rb, 0, u64), 64, u64), g = AT(h, 224, u64); AT(g, 3136, f32) = blur_uv[0]; AT(g, 3140, f32) = blur_uv[1]; AT(g, 3144, f32) = dist; AT(g, 3148, f32) = 0; AT(g, 3152, f32) = dist > 0; AT(g, 3156, f32) = 0; AT(rb, 68, u8) = AT(h, 232, u8) = dist > 0; }
 /* the list of the picture is asked for several times in one picture: counted once, by the clock (8 ms) */
+#ifdef MEASURE
+static void measure_(u64 now, u64 rate);
+#endif
 static void screen_frame(void) {
     static u64 rate, last; u64 now; static int (*clock)(u64 *); if (!rate) { void *k = LoadLibraryA("kernel32.dll"); clock = (int (*)(u64 *))GetProcAddress(k, "QueryPerformanceCounter"); ((int (*)(u64 *))GetProcAddress(k, "QueryPerformanceFrequency"))(&rate); } clock(&now); if ((now - last) * 125 < rate) return; last = now;
     drawn_++;
+#ifdef MEASURE
+    measure_(now, rate);
+#endif
 #ifdef RB_ALT
     { extern int rb_pic; rb_pic = drawn_; }
 #endif

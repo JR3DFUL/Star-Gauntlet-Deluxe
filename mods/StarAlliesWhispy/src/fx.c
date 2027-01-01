@@ -46,10 +46,10 @@ static u64 xraw(Ctx *c, int k, u64 a0, u64 a1, u64 *second) { u64 keep[31]; for 
 
 typedef struct { V3 off; f32 axis[9]; f32 scale; i32 start; u8 turned, pad[7]; } FxOpt; _Static_assert(sizeof(FxOpt) == 64, "option");
 #define NFILE 48
-#define NHOLD 96
+#define NHOLD 400
 static u64 fx_mgr, fx_layer; static struct { u64 z[2], mgr; } fx_box; static int fx_ok, fx_nfile; static struct { const char *name; int slot; } fx_file[NFILE];
 #define NTAB (NTAB0 + (int)(sizeof fx_own / sizeof *fx_own))
-static int fx_kind[NTAB + 1]; typedef struct { u64 req; int obj, holder, live; f32 ratio; int cur; u64 age; } Hold; static Hold hold_[NHOLD]; static int fx_said;
+static int fx_kind[NTAB + 1]; typedef struct { u64 req; int obj, holder, live, layer; f32 ratio; int cur; u64 age; } Hold; static Hold hold_[NHOLD]; static int fx_said;
 static const f32 fx_straight[9] = {0, 0, 1, 0, 1, 0, 1, 0, 0};                      /* no turn, as both games write it: ahead, up, side */
 static u64 fx_slot(int i) { return AT(fx_mgr, 22368, u64) + 192 * (u64)i; } static int fx_slots(void) { return AT(fx_mgr, 22360, int); }
 static u8 fx_old_slot[NFILE][192]; static int fx_kinds(void) { return (int)((AT(fx_mgr, 8, u64) - AT(fx_mgr, 0, u64)) / 58); }
@@ -114,12 +114,16 @@ static void fx_begin(Ctx *c) {
 }
 /* a holder's owner: a thing of the pool by its number; a player and what he carries have numbers of their own (2, 1002) that the pool gives out as well, so they are marked */
 static int fx_key(Obj *o) { return !o ? 0 : o >= pool_o && o < pool_o + 96 ? o->id : o->id | 0x40000000; }
-static int fx_there(int key) { if (!key) return 1; if (key & 0x40000000) { for (int i = 0; i < 4; i++) if (hxs[i].on) { if (hxs[i].me && fx_key(hxs[i].me) == key) return 1; for (int g = 0; g < 5; g++) if (hxs[i].gear[g].live && fx_key(&hxs[i].gear[g]) == key) return 1; } return 0; }
+extern int loose_there(int id);
+static int fx_there(int key) { if (!key) return 1; if (key & 0x40000000) { if (loose_there(key & 0x3fffffff)) return 1; for (int i = 0; i < 4; i++) if (hxs[i].on) { if (hxs[i].me && fx_key(hxs[i].me) == key) return 1; for (int g = 0; g < 5; g++) if (hxs[i].gear[g].live && fx_key(&hxs[i].gear[g]) == key) return 1; } return 0; }
     for (int k = 0; k < 96; k++) if (pool_o[k].live && pool_o[k].id == key) return 1; return 0; }
+/* Deluxe's effect layers stand in the same order as its groups of models (791420: the manager at 16524c8, + 24, + 360 + 8 times the number) */
+static u64 fx_layer_of(int sa) { int k = dx_group(sa); u64 m = peek(peek(G + 0x1652000 + 1224) + 24); return k < 0 || !m ? 0 : peek(m + 360 + 8 * (u64)k); }
 static int fx_empty(Hold *h) { return AT(h->req, 16, u64) == h->req + 8; }
 static Hold *fx_hold(Ctx *c, int obj, int holder, int make) {
     Hold *e = 0; for (int i = 0; i < NHOLD; i++) { Hold *h = &hold_[i]; if (h->live && h->obj == obj && h->holder == holder) return h; if (!e && !h->live && (!h->req || fx_empty(h))) e = h; }
-    if (!make || !e) return 0; if (!e->req) { static u64 layer; layer = fx_layer; e->req = xcall(c, X_NEW, 2, (u64[]){P(&fx_box), fx_layer}); if (!e->req) return 0; } e->live = 1; e->cur = -1; e->obj = obj; e->holder = holder; e->ratio = 1; return e;
+    if (!e && make) for (int i = 0; i < NHOLD && !e; i++) if (hold_[i].holder >= 60 && hold_[i].ratio == 1 && fx_empty(&hold_[i])) e = &hold_[i];      /* one of the room that has nothing running */
+    if (!make || !e) return 0; if (!e->req) { static u64 layer; layer = fx_layer; e->req = xcall(c, X_NEW, 2, (u64[]){P(&fx_box), fx_layer}); if (!e->req) return 0; } if (e->layer) { e->layer = 0; xcall(c, X_LAYER, 2, (u64[]){e->req, fx_layer}); } e->live = 1; e->cur = -1; e->obj = obj; e->holder = holder; e->ratio = 1; return e;
 }
 static int fx_count(Hold *h) { int n = 0; for (u64 q = AT(h->req, 16, u64); q != h->req + 8 && n < 99; q = AT(q, 8, u64)) n++; return n; }
 /* a bone of one of his pictures: the name as his scripts have it */
@@ -133,7 +137,12 @@ static const char *fx_bone(Obj *o, int i) { int g; HX *h = fx_player(o, &g); if 
 /* the bone as the engine's own Model.SetNode looks it up: {model, number}; a name the model does not have means its root, as there */
 static Pic *gear_pic(Obj *by, int no);
 static int fx_node_(Ctx *c, Pic *p, const char *bone, u64 *ref) { if (!p || !p->id || !p->model || p->bad || !AT(p->model, 104, u64)) return 0; ref[0] = xraw(c, X_NODE, p->model + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = p->model + 48; ref[1] = 0; return 2; }
-static int fx_node(Ctx *c, Obj *o, const char *bone, u64 *ref) { int i = (int)(o - pool_o), g; HX *h = fx_player(o, &g); u64 md = h && h == &hxs[1] ? fpic[g].model : 0; if (h) { if (!md || fpic[g].bad || !AT(md, 104, u64)) return 0; } else if (i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].model || pic[i].bad || !AT(pic[i].model, 104, u64)) return 0; if (!h) md = pic[i].model; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; }
+#ifdef SA_BOSS
+static u64 gm_shown_as(void *g);      /* boss_pic.c: the picture of a model of the room */
+#else
+#define gm_shown_as(g) 0ull
+#endif
+static int fx_node(Ctx *c, Obj *o, const char *bone, u64 *ref) { if (o->gmod && !(o >= pool_o && o < pool_o + 96 && pic[o - pool_o].id == o->id && pic[o - pool_o].model)) { u64 md = gm_shown_as(o->gmod); if (!md || !AT(md, 104, u64)) return 0; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; } int i = (int)(o - pool_o), g; HX *h = fx_player(o, &g); u64 md = h && h == &hxs[1] ? fpic[g].model : 0; if (h) { if (!md || fpic[g].bad || !AT(md, 104, u64)) return 0; } else if (i < 0 || i >= 96 || pic[i].id != o->id || !pic[i].model || pic[i].bad || !AT(pic[i].model, 104, u64)) return 0; if (!h) md = pic[i].model; ref[0] = xraw(c, X_NODE, md + 48, P(bone), &ref[1]); ref[1] &= 0xffffffff; if (ref[0]) return 1; ref[0] = md + 48; ref[1] = 0; return 2; }
 static V3 fx_place(const u64 *ref) { u64 m = peek(peek(ref[0] + 248) + 32) + 64 * ref[1] + 48; u64 xy = peek(m), z = peek(m + 8); f32 v[4]; m_cpy(v, &xy, 8); m_cpy(v + 2, &z, 8); return (V3){v[0] + OX, v[1] + OY, v[2]}; }
 /* Star Allies' switch "once" (sa 2df20): the effect is put at the bone when it starts and does not follow it afterwards. Deluxe has the same switch on its effect object, set by
    Eft.StdRequestor.ConstraintAway (7471e0) for all of a requestor's effects; here only the one just started */
@@ -184,7 +193,7 @@ static void fx_start(Ctx *c, FxReq *q) {
     Ride *rd = 0;
     Hold *h = fx_hold(c, fx_key(q->by ? q->by : q->o), q->holder, 1); int n = 0, on = 0; V3 bp = q->at; if (!h) { api->log("fx: no holder left\n"); return; }
     for (int t = 0, kd; t < NTAB + NPOLY; t++) if ((kd = fx_match(t, q)) >= 0) {
-        static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, 0, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
+        static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, q->ahead, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;
         const char *b = q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "TopL";
         if (q->node != -2 && q->o && (on = q->node <= -5 ? fx_node_(c, gear_pic(q->o, -5 - q->node), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)kd, P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
         else if (q->tr) { FxMove *m = q->tr; on = 1; bp = (V3){m->pos.x + OX, m->pos.y + OY, m->pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(m), P(&o)}); }
@@ -229,6 +238,7 @@ static void fx_step(Ctx *c) {
         else if (q->what == 10) { static struct { u64 req; char key[32]; } py; py.req = h->req; static V3 s; s = q->at; xcall(c, X_PSIZE, 2, (u64[]){P(&py), P(&s)}); }
         else if (q->what == 12) { static struct { u64 req; char key[32]; } pc; pc.req = h->req; static f32 v[4]; m_cpy(v, q->col[0], 16); xcall(c, X_COLOR, 2, (u64[]){P(&pc), P(v)}); }
         else if (q->what == 14) { u8 later = AT(h->req, 76, u8); xcall(c, X_SEEN, 2, (u64[]){h->req, (u64)(q->id != 0)}); AT(h->req, 76, u8) = later; }      /* only those that run now (sa 33e20); Deluxe would keep it for the next ones as well */
+        else if (q->what == 15) { u64 l = q->id < 0 ? fx_layer : fx_layer_of(q->id); if (l) { h->layer = q->id >= 0; xcall(c, X_LAYER, 2, (u64[]){h->req, l}); static int told; if (told++ < 60) api->log("fx: %d holder %d of %s is drawn on layer %d\n", frames_, q->holder, q->by ? q->by->type + 15 : "-", q->id); } }
         else if (q->what == 13) xcall(c, X_LIFE, 2, (u64[]){h->req, fl(q->scale)});
         else if (q->what == 6 || q->what == 7) fx_tint(c, h, q->what - 6, q->col[q->what - 6]);
         else if (q->what == 5) { h->ratio = q->scale; xcall(c, X_RATIO, 2, (u64[]){h->req, fl(h->ratio)}); }

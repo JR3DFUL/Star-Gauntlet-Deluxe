@@ -32,7 +32,8 @@ NAT("Storage.Data.StepAbilityKindUtil.IsHelper(int)") RI(a[1].i > 31) NAT("Stora
 /* the depth blur off and on (24ff5c): it is on to begin with (24fe6c), off from the end of his long entrance, on again as he dies */
 NAT("Scn.Step.PostEffect.Dof.isValid()const") RI(sa_blur)      /* sa_host.c */
 /* who has lost to him before (18a040, 1c16ec, 1c17a8). In the story every lost fight against the same boss counts until he is beaten (RetryCountManagerProc.NotifyDead, NotifyStageClear):
-   he then has less health, waits longer between his attacks and wakes without the long entrance. In the arena nothing is counted and he always has three quarters of his health.
+   he then has less health, waits longer between his attacks and wakes without the long entrance. In the arena lost fights are not counted and he has three quarters of his health; but the arena has a count of its own
+   (17680c, asked at 18a0e4): 1 in room 261 = Etc/Arena/Boss09, Pon & Con's, 0 in every other one. It goes into the health and the wait, not into whether he was fought before.
    The two tables are the scripts' own (Chara.BossHandicapParam) */
 
 #ifndef TEST_LOST
@@ -40,9 +41,13 @@ NAT("Scn.Step.PostEffect.Dof.isValid()const") RI(sa_blur)      /* sa_host.c */
 #endif
 static int lost_to[64] = {[0 ... 63] = TEST_LOST}; static int which_boss(Obj *o) { return o->retry_kind & 63; }
 static f32 handicap(const char *sig, Reg p, Reg q, Reg r, int whole) { Fn *f = vm_fn("Scn.Step.Chara.BossHandicapParam", sig); Reg v[4] = {{0}, p, q, r}; if (!f) { vm_logf("no handicap script %s", sig); return whole ? 0 : 1; } Reg x = vm_call(f, whole ? 2 : 4, v); return whole ? (f32)x.i : x.f; }
+#ifndef ARENA_COUNT
+#define ARENA_COUNT 0
+#endif
+NAT("Scn.Step.Arena.Manager.getRetryCountForHandicap()const") RI(W.mode_arena ? ARENA_COUNT : 0)
 static void handicap_set(Obj *o) {
-    o->hp_full = o->hp_max; if (!o->retry_kind) return; Reg t = {0}, n = {0}, b = {0}; o->lost = W.mode_arena ? 0 : lost_to[which_boss(o)]; t.i = o->handicap; n.i = o->lost; b.w = W.mode_arena != 0;
-    f32 k = handicap("HpRate(Scn.Step.Chara.HandicapType,int,bool)", t, n, b, 0); o->wait_more = (int)handicap("WaitFrame(int)", n, b, b, 1); o->hp_rate = k; int was = o->hp; o->hp = o->hp_max = (int)((f32)o->hp * k); vm_logf("lost to him %d times: health %d of %d, waits %d longer", o->lost, o->hp, was, o->wait_more); }
+    o->hp_full = o->hp_max; if (!o->retry_kind) return; Reg t = {0}, n = {0}, b = {0}; o->lost = W.mode_arena ? 0 : lost_to[which_boss(o)]; t.i = o->handicap; n.i = W.mode_arena ? ARENA_COUNT : o->lost; b.w = W.mode_arena != 0;
+    f32 k = handicap("HpRate(Scn.Step.Chara.HandicapType,int,bool)", t, n, b, 0); o->wait_more = (int)handicap("WaitFrame(int)", n, b, b, 1); o->hp_rate = k; int was = o->hp; o->hp = o->hp_max = (int)((f32)o->hp * k); vm_logf("lost to him %d times: health %d of %d, waits %d longer", n.i, o->hp, was, o->wait_more); }
 NAT(SD("setRetryCountKind(int)")) { O(0)->retry_kind = a[1].i; } NAT(SD("setHandicapType(int)")) { O(0)->handicap = a[1].i; }
 #define BH(n) NAT("Scn.Step.Chara.BossHandicapCtrl." n)
 BH("hpRate()const") RF(O(1)->hp_rate) BH("waitFrame()const") RI(O(1)->wait_more) BH("isRetryOnGame()const") RI(O(1)->lost > 0) BH("setIsRegisterRetryCountKind(bool)") { O(0)->no_count = !a[1].w; } BH("setDead()") { O(0)->no_count = 1; }

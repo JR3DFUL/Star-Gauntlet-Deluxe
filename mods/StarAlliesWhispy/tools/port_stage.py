@@ -1,13 +1,16 @@
 """Builds the scenery files of Star Allies' Whispy stage for Deluxe: python port_stage.py <Star Allies romfs> <Deluxe romfs> <output romfs>"""
+import math
 import os
 import re
 import sys
+import zlib
 
 import cnd
 from which import W
 from port_meshlights import is_light      # those become lights of the room file
 import fres
 import multi
+import port_moves
 from convert_whispy import pack
 from port_scenery import build
 
@@ -33,17 +36,23 @@ def land():
     save(L + r'\Land\Land.bfres.cmp', build(fres.load(DX + L + r'\Land\Land.bfres.cmp'), T, ('MLand', 'LogGround02M')))
 
 def props():
-    c = cnd.read(open(SA + '\\map\\Step\\Etc\\Arena\\%s.cndbin' % W['room'], 'rb').read(), False); names = sorted({v[3].split('/')[-1][:-5] for o in c['objects'] for v in o[3][0][1] if v[0] == 'FileName'})
-    f, M = multi.parts(fres.load(G + '\\%sLand\\Parts.bfres.cmp' % D)); T = []
+    c = cnd.read(open(SA + '\\map\\Step\\%s.cndbin' % W.get('scene', 'Etc\\Arena\\' + W['room']), 'rb').read(), False); names = sorted({v[3].split('/')[-1][:-5] for o in c['objects'] for v in o[3][0][1] if v[0] == 'FileName'})
+    f, M = multi.parts(fres.load(G + '\\%sLand\\Parts.bfres.cmp' % D)); T = []; A = []
     for n in names:
-        m = M[n]
+        m = M[n]; a = n + '__Main'; sk, ma = (port_moves.frames(m.d, a, k) for k in ('bones', 'mats'))      # the game starts the one of this name by itself, as Star Allies does
+        if sk or ma: total = math.lcm(sk or ma, ma or sk); print('  moves:', a, sk, ma, 'together', total); A.append((a, total, [(m.d, a, {b: b for b in m.bones})] if sk else [], [(m.d, a, {x: x for x in m.mats}, 0)] if ma else []))
         if len(m.bones) == 1: T.append((n, [(n, None, *m.srt(0))], [(m, i, n) for i in range(len(m.shapes)) if not is_light(m, i)])); continue
         import boss_bones; w = W.get('pose', {}).get(n); at = boss_bones.pose(SA, 'Step/Decoration/%s/%sLand/Parts' % (D, D), n, *w) if w else {}
         T.append((n, [(b, m.bones[m.parent[i]] if m.parent[i] >= 0 else None, m.srt(i)[0], at.get(b, m.srt(i)[1])) for i, b in enumerate(m.bones)], [(m, i, m.bones[m.shape(i)['bone']]) for i in range(len(m.shapes)) if not is_light(m, i)]))
-    save(L + r'\Land\Parts.bfres.cmp', build(fres.load(DX + L + r'\Land\Land.bfres.cmp'), T, ('MLand', 'LogGround02M')))
+    save(L + r'\Land\Parts.bfres.cmp', build(fres.load(DX + L + r'\Land\Land.bfres.cmp'), T, ('MLand', 'LogGround02M'), anims=A))
+
+def line(m, j):
+    L = []
+    while j > 0: L.append(j); j = m.parent[j]
+    return L
 
 def background():
-    d = fres.load(G + '\\%sBg\\%s.bfres.cmp' % (D, W['bg'])); f, B = multi.parts(d); b = next(iter(B.values())); f, M = multi.parts(fres.load(G + '\\%sBg\\Parts.bfres.cmp' % D)); bones, shapes = [('TopL', None, *b.srt(0))], []
+    d = fres.load(G + '\\%sBg\\%s.bfres.cmp' % (D, W['bg'])); f, B = multi.parts(d); b = next(iter(B.values())); f, M = multi.parts(fres.load(G + '\\%sBg\\Parts.bfres.cmp' % D)); bones, shapes = [('TopL', None, *b.srt(0))], []; Sk, Ma, long = [], [], []
     other = [n for n in b.bones[1:] if not n.startswith(D + 'Bg')]
     up = set()                                                # a place without a picture that carries one with a picture stays
     for i, n in enumerate(b.bones):
@@ -57,8 +66,15 @@ def background():
         above = b.bones[b.parent[i]]; above = above if b.parent[i] == 0 or not above.startswith(D + 'Bg') else 'Sa' + above
         if not n.startswith(D + 'Bg'): bones.append((n, above, *b.srt(i))); continue
         k = re.sub(r'L\d+[a-z]?(_\d+)?$', '', n)[len(D + 'Bg'):]; m = M[k]; bones += [('Sa' + n, above, *b.srt(i)), (n + '_' + k, 'Sa' + n, *m.srt(0))]
-        shapes += [(m, j, n + '_' + k) for j in range(len(m.shapes)) if not is_light(m, j)]
-    save(L + r'\Bg\Bg.bfres.cmp', build(fres.load(DX + L + r'\Bg\Bg.bfres.cmp'), [('TopL', bones, shapes)], ('TopL', BGMAT)))
+        a = k + '__Main'; sk, ma = (port_moves.frames(m.d, a, x) if x != 'bones' or len(m.bones) > 1 else 0 for x in ('bones', 'mats')); long += [x for x in (sk, ma) if x]; at = {0: n + '_' + k}; own = ()
+        if sk:                                                # bones of its own that move: they and what they hang on stay bones here
+            for j in sorted({y for z in range(len(m.shapes)) if not is_light(m, z) for y in line(m, m.shape(z)['bone'])}): at[j] = at[0] + '_' + m.bones[j]; bones.append((at[j], at[m.parent[j]], *m.srt(j)))
+            Sk.append((m.d, a, {m.bones[j]: x for j, x in at.items() if j}))
+        if ma: own = (n + '_',); Ma.append((m.d, a, {x: own[0] + x for x in m.mats}, zlib.crc32(n.encode()) % ma))      # every piece with numbers that move has materials of its own: in Star Allies each starts at a frame of its own
+        shapes += [(m, j, at.get(m.shape(j)['bone'], at[0]), *own) for j in range(len(m.shapes)) if not is_light(m, j)]
+    whole = math.lcm(*long) if long else 0
+    if whole: print('  moves:', len(Sk), 'with bones,', len(Ma), 'with materials,', whole, 'frames')
+    save(L + r'\Bg\Bg.bfres.cmp', build(fres.load(DX + L + r'\Bg\Bg.bfres.cmp'), [('TopL', bones, shapes)], ('TopL', BGMAT), anims=[('Main', whole, Sk, Ma)] if whole else ()))
 
 if __name__ == '__main__':
     f, M = multi.parts(fres.load(DX + L + r'\Bg\Bg.bfres.cmp')); from port_scenery import infos, U; m = M['TopL']
