@@ -226,7 +226,7 @@ NAT("Scn.Step.Core.AreaOperation.clearAllAdditionalVelocity()") { for (int i = 0
 /* (CaptureAttacker.chkCapture; the players' own side of it is in grab.c) */
 /* who is caught (sa 186c34, and 19c204: no more than the number asked for, which is 1 in StateVacuum, whoever he already holds counted in): of all whose own box (Hero.CaptureReceiverSetting: 0.7 by 0.7
    about 0.05 under the middle; crouching 0.6 by 0.2 at 0.375 under it) touches his, the one whose common part with it lies nearest to its middle. Nobody who cannot be hurt just now (sa 21001c: invincibleLv) */
-static int hero_safe(int i), hero_low(int i);
+static int hero_safe(int i), hero_low(int i), hero_body(int i);
 static int boss_catch(Obj *o, Box3 b, int count, int kind) { Obj *best = 0; f32 bd = 0; for (int i = 0; i < nhero; i++) if (heroes[i].captor == o) count--; if (count < 1) return 0;
     for (int i = 0; i < nhero; i++) { Obj *h = &heroes[i]; if (!h->live || h->hp <= 0 || h->captor || hero_safe(i)) continue; int low = hero_low(i); V3 c = mid(h); c.y -= low ? .375f : .05f; f32 w = low ? .3f : .35f, v = low ? .1f : .35f;
         f32 x0 = c.x - w > b.lo.x ? c.x - w : b.lo.x, x1 = c.x + w < b.hi.x ? c.x + w : b.hi.x, y0 = c.y - v > b.lo.y ? c.y - v : b.lo.y, y1 = c.y + v < b.hi.y ? c.y + v : b.hi.y; if (x0 > x1 || y0 > y1) continue;

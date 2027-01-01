@@ -144,6 +144,8 @@ static void walk(Ctx *c) { draw_due = 0;
     { u64 mc = dxg_peek(h + 368); int want = mc && !led && hp > 0 && !dv.konground; if (map_off && (map_off != mc || !want)) { if (map_off == mc) { u64 k0[31]; for (int i = 0; i < 31; i++) k0[i] = c->x[i]; c->x[0] = mc; valid_again(c); for (int i = 0; i < 31; i++) c->x[i] = k0[i]; DXAT(mc, 268, u8) = 1; } map_off = 0; } if (want && !map_off) map_off = mc, DXAT(mc, 268, u8) = 0; }
     /* the unseen one goes along: at his feet, facing his way */
     k.x = dv.kx / 4096.f; k.y = -((dv.ky >> 8) + 7) / 16.f; if (led) ; else if (hp > 0) { pix_hero_put(k); put_at = k; u64 body = px_body(), q = body ? px_peek(body + 5784) : 0; if (q) DXAT(q, 0, u8) = !dv.kfacing; } else put_at = pix_hero_at();
+    /* in the fights of Star Allies who ducks or slides is small, and blows go over him: told by Deluxe's own mark for ducking (Hero.StateChecker.isSquat, +20), since the unseen one only stands */
+    if (in_star) { u64 sc = dxg_peek(h + 576); if (sc) DXAT(sc, 20, u8) = led || hp <= 0 ? 0 : dv.kstate == DL2_KS_DUCK; }
     if (dv.events & DL2_E_STAR) star_with = mouth > 0; if (!led && hp > 0) hits(c, h, k);
     want_b = dl2_world_breath(&dl) || (full_wait && !full) ? 1 : 0; if (dv.events & DL2_E_SWALLOWED) want_down = 6, api->log("dl2: %d he has swallowed it\n", frames); else if (want_down) want_down--; { static int spit; if (dv.events & DL2_E_STAR) spit = 6; if (spat_due && !led && !spit && frames % 20 == 0) spit = 6; if (spit) spit--, want_b = spit > 2; } {      /* off the ground the unseen one jumps along, else Deluxe holds him to its floor */
       static int was, press; int air = !dv.konground; if (air && (!was || (press <= 0 && low))) press = 5; was = air; want_a = press > 0 && press--; want_up = !air; }

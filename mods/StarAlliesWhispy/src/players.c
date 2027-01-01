@@ -59,3 +59,11 @@ static void fallen(Ctx *c) {
     if (by >= 0) { if (q->left < 240) q->left = 240; q->charge++; } else { q->charge = 0; q->left--; } hxs[who].charge[7].max = REVIVE; if (!own_(who) || by < 0 || !own_(by)) hxs[who].charge[7].v = q->charge;
     if (hx_up[who] || (q->charge >= REVIVE && !own_(by))) { helped(c, h, q); api->log("star: %d player %d is helped up by %d\n", frames_, who + 1, by + 1); return; }
     if (q->left <= 0 || !standing()) { q->over = 1; hx_down[who] = 0; safe_(c, h, 0); controls(h, 1); api->log("star: %d player %d is lost%s\n", frames_, who + 1, q->left <= 0 ? ", time is up" : ", nobody stands"); } }
+/* How big is his body for blows (body_box)? Deluxe's players duck and slide by Deluxe's own word: its states give them a smaller shape then (Hero.MintObjColl.SetBodyCollSquat, dx 76ed94: ducking, sliding, the sweep with the foot,
+   the charge before a high jump; radius .2 instead of .4 or .5), kept in the player's shapes (+448: how many at +312, the first at +320, its radius at +28). A Kirby of an older game says it with Deluxe's mark for ducking
+   (Hero.StateChecker, +576, +20; *_walk.c: 1 he ducks, 2 he slides), for the one under him only stands */
+static int shape_low(u64 h) { u64 oc = peek(h + 448), s = oc && (int)(peek(oc + 312) & 0xffffffff) == 1 ? peek(oc + 320) : 0; union { u32 u; f32 f; } r = {s ? (u32)peek(s + 28) : 0}; return r.f > .19f && r.f < .21f; }
+static int old_low(u64 h) { u64 sc = peek(h + 576); return sc ? (int)(peek(sc + 20) & 255) : 0; }
+static int hero_body(int i) { if (own_(i)) return hxs[i].body; u64 h = player_(i); return h && (old_low(h) || shape_low(h)); }
+/* does he duck? For who would grab him: the original makes that box small in Hero.Common.StateSquat alone (CaptureReceiver.setSizeKind), not while he slides. Deluxe ducks with its animations 17 and 18 (the number: dx 7782ac) */
+static int hero_low(int i) { if (own_(i)) return has(heroes[i].state, "StateSquat") != 0; u64 h = player_(i), a = h ? peek(peek(h + 304) + 24) : 0; int k = a ? (int)(peek(a + 4880) & 0xffffffff) : 0; return h && (shape_low(h) ? k == 17 || k == 18 : old_low(h) == 1); }

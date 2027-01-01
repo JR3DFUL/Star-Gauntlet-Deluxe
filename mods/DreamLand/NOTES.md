@@ -18,3 +18,4 @@ When Deluxe's health is at 0 the original takes its last blow through its own ro
 ## What he has caught, and the button (31 December 2026)
 - Deluxe's unseen Kirby breathes in beside the original, and his button is held for him until the original's mouth is full. The original shows its full mouth for one step and then gulps (state 14) for some 20 steps. The button used to be pressed again in that gulp: the unseen one spat everything out 7 to 10 steps after the catch, and when the original spat later, no star flew.
 - Seen in 3 of 7 catches in one game, 1 of 1 in another. Now the button is let go for good as soon as the original's mouth is full; the catch then stays until the original spits.
+- In the Star Allies fights he tells the fight when he ducks: *_walk.c sets Deluxe's mark for ducking (Hero.StateChecker, +20) on the unseen Kirby under him, who only stands. The fight then lets blows go over him. Nowhere else is the mark touched.

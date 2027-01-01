@@ -16,6 +16,8 @@ typedef struct {
     int look, look_n, look_life, look_up; V3 look_d;
     /* little health left (Hero.Pinch): the share of his health, now and before; who forbids that it shows (a bit each), and whether it showed */
     f32 part, part_was; u32 pinch_no; int pinch_on;
+    /* how big his body is for blows (Hero.BodyCollSizeCtrl): the kind a state has asked for, and the one each state begins with */
+    int body, body0;
 } HX; static void demo_ask(HX *h); static void foot_step(HX *h);
 static HX hxs[4]; static Fx hfx[4][40];
 /* the same for a player who is the game's own (Kirby): the original's hero script has him only while it runs, and star_whispy.c carries place, pose and turning over to him */
@@ -219,12 +221,24 @@ NAT("OColl.AttackData.setTargetTeam(uint)") { BD->team_only = a[1].w; BD->team_n
 static int team_ok(Branch *q, Obj *t) { u32 b = 1u << ((t->team ? t->team : t == &pool_o[0] ? 8 : 7) & 31); return !(q->team_not & b) && (!q->team_only || (q->team_only & b)); }
 #define BXN(n) NAT("Hel.Geo.Aabb3." n)
 BXN("width()const") RF(B3(1)->hi.x - B3(1)->lo.x) BXN("height()const") RF(B3(1)->hi.y - B3(1)->lo.y) BXN("depth()const") RF(B3(1)->hi.z - B3(1)->lo.z) BXN("min()const") { V3 v = B3(1)->lo; *V(0) = v; } BXN("max()const") { V3 v = B3(1)->hi; *V(0) = v; } BXN("center()const") { Box3 *b = B3(1); V3 v = {(b->lo.x + b->hi.x) / 2, (b->lo.y + b->hi.y) / 2, (b->lo.z + b->hi.z) / 2}; *V(0) = v; }
-NAT("Hel.InterpUtil.HermiteMinToMin(float)") { f32 t_ = herm(a[1].f); RF(t_ * t_ * (3 - 2 * t_)) }
+NAT("Hel.InterpUtil.HermiteMinToMin(float)") { f32 t_ = a[1].f; RF(t_ * t_ * (3 - 2 * t_)) }      /* sa 73144 */
 V2N("equalsLoose(const ref Hel.Vector2)const") RI(dist2_(V2_(1), V2_(2)) < 1e-4f) V2N("angle(const ref Hel.Vector2)const") RF(ab(m_atan2(V2_(1)->x * V2_(2)->y - V2_(1)->y * V2_(2)->x, V2_(1)->x * V2_(2)->x + V2_(1)->y * V2_(2)->y))) V2N("isFace(const ref Hel.Vector2)const") RI(V2_(1)->x * V2_(2)->x + V2_(1)->y * V2_(2)->y < 0)      /* c5a84: face to face, the directions are against each other */
 static f32 d3_(V3 *p, V3 *q) { return len2_(p->x - q->x, p->y - q->y, p->z - q->z); } V3N("equalsLoose(const ref Hel.Vector3)const") RI(d3_(V(1), V(2)) < 1e-4f) V3N("equalsStrict(const ref Hel.Vector3)const") RI(V(1)->x == V(2)->x && V(1)->y == V(2)->y && V(1)->z == V(2)->z) V3N("opEquals(const ref Hel.Vector3)const") RI(V(1)->x == V(2)->x && V(1)->y == V(2)->y && V(1)->z == V(2)->z) V3N("squareDistance(const ref Hel.Vector3)const") { f32 d = d3_(V(1), V(2)); RF(d * d) }
 BXN("isIntersects(const ref Hel.Geo.Aabb3)const") { Box3 *p = B3(1), *q = B3(2); RI(p->lo.x <= q->hi.x && p->hi.x >= q->lo.x && p->lo.y <= q->hi.y && p->hi.y >= q->lo.y && p->lo.z <= q->hi.z && p->hi.z >= q->lo.z) } NAT("Hel.Geo.Aabb2.height()const") RF(B2(1)->hi.y - B2(1)->lo.y) NAT("Hel.Geo.Aabb2.bottom()const") RF(B2(1)->lo.y) NAT("Hel.Geo.Aabb2.isIntersects(const ref Hel.Geo.Aabb2)const") { Box2 *p = B2(1), *q = B2(2); RI(p->lo.x <= q->hi.x && p->hi.x >= q->lo.x && p->lo.y <= q->hi.y && p->hi.y >= q->lo.y) }
-/* his body: as big as Deluxe's players are counted here */
-NAT("Scn.Step.Hero.BodyCollSizeCtrl.currentAmbit()const") { Obj *o = O(1); (void)o; *B3(0) = (Box3){{-.5f, 0, -.5f}, {.5f, 1, .5f}}; }
+/* a player's body for blows, from the feet: middle, width and height of each kind (Scn.Step.Hero.BodyCollSizeSetting.Exec): 0 as he stands, 1 ducking and sliding, 2, 4 charging and wrapped up, 3 none.
+   A state asks for one (1f8d80), the next state begins with the usual one again (22a78c) */
+static Box3 body_box(int kind) { static const struct { f32 y, w, h; } k[5] = {{.45f, .7f, .7f}, {.125f, .6f, .2f}, {.8f, .7f, 1.2f}, {0, 0, 0}, {.6f, 1.2f, 1.4f}}; int i = kind >= 0 && kind < 5 ? kind : 0; return (Box3){{-k[i].w / 2, k[i].y - k[i].h / 2, -.5f}, {k[i].w / 2, k[i].y + k[i].h / 2, .5f}}; }
+#define BSC(n) NAT("Scn.Step.Hero.BodyCollSizeCtrl." n)
+BSC("set(int)") { HO(0)->body = a[1].i; } BSC("reset()") { HO(0)->body = HO(0)->body0; } BSC("setDefault(int)") { HO(0)->body0 = a[1].i; } BSC("sizeKind()const") RI(HO(1)->body) BSC("currentAmbit()const") { *B3(0) = body_box(HO(1)->body); }
+/* does box q of an attack reach a body of that kind whose feet are there? */
+static int edge_in(f32 px, f32 py, f32 qx, f32 qy, f32 x0, f32 y0, f32 x1, f32 y1) { f32 a = 0, b = 1, p[4] = {px - qx, qx - px, py - qy, qy - py}, r[4] = {px - x0, x1 - px, py - y0, y1 - py}; for (int i = 0; i < 4; i++) { if (p[i] == 0) { if (r[i] < 0) return 0; continue; } f32 t = r[i] / p[i]; if (p[i] < 0) { if (t > a) a = t; } else if (t < b) b = t; } return a <= b; }
+static int ring_meets(f32 cx, f32 cy, f32 r, f32 x, f32 y, int kind) { Box3 k = body_box(kind); if (k.hi.x <= k.lo.x) return 0; f32 x0 = x + k.lo.x, x1 = x + k.hi.x, y0 = y + k.lo.y, y1 = y + k.hi.y, dx = cx < x0 ? x0 - cx : cx > x1 ? cx - x1 : 0, dy = cy < y0 ? y0 - cy : cy > y1 ? cy - y1 : 0; return dx * dx + dy * dy < r * r; }
+static int body_meets(Obj *o, Branch *t, int q, f32 x, f32 y, int kind) {
+    Box3 k = body_box(kind), *b = &t->box[q]; if (k.hi.x <= k.lo.x) return 0; f32 cx = BOX_X(o, t, q), cy = BOX_Y(o, t, q);
+    if (t->round >> q & 1) return ring_meets(cx + (b->lo.x + b->hi.x) / 2, cy + (b->lo.y + b->hi.y) / 2, (b->hi.x - b->lo.x) / 2, x, y, kind);
+    f32 x0 = x + k.lo.x - cx, x1 = x + k.hi.x - cx, y0 = y + k.lo.y - cy, y1 = y + k.hi.y - cy;
+    if (t->poly >> q & 1) { if (poly_near(t, x0, y0) == 0 || poly_near(t, x1, y0) == 0 || poly_near(t, x0, y1) == 0 || poly_near(t, x1, y1) == 0) return 1; for (int i = 0; i < t->nquad; i++) { V2 m = t->quad[i], n = t->quad[(i + 1) % t->nquad]; if (edge_in(m.x, m.y, n.x, n.y, x0, y0, x1, y1)) return 1; } return 0; }
+    return x0 < b->hi.x && x1 > b->lo.x && y0 < b->hi.y && y1 > b->lo.y; }
 /* the world does not stop when a friend falls in a fight that others go on with; the countdown has no picture here */
 NAT("Scn.Step.OStop.Requestor.isActive()") RI(1) NAT("Scn.Step.OStop.Requestor.request(int)") RI(1) NAT("Scn.Step.Info.ReviveCountDown.show()") { } NAT("Scn.Step.Info.ReviveCountDown.hide()") { }
 NAT("Scn.Step.Hero.Obj.isMainPlayer()const") RI(O(1) == heroes)
@@ -304,7 +318,7 @@ SAFE("AttackAnim", 17) SAFE("AttackAnimNoFlash", 18) SAFE("AttackAnimNoThrough",
 SAFE_T("AfterDemoOneShot", 1) SAFE_T("AttackOneShot", 16) SAFE_T("AfterDamageOneShot", 12)
 NAT("Scn.Step.Hero.Invincible.setHeavyDamageState()") { O(0)->safe[9] = -1; } NAT("Scn.Step.Hero.Invincible.setDamageState()") { O(0)->safe[10] = -1; O(0)->safe_wait = 1; } NAT("Scn.Step.Hero.Invincible.setDamageThroughState()") { O(0)->safe[11] = -1; O(0)->safe_wait = 1; } NAT("Scn.Step.Hero.Invincible.invincibleLv()const") RI(safe_now(O(1)))
 /* a state's flags hold until its onEnd is through (StateRun.onEnd asks for its own run flag), then they are cleared for the next one */
-static void state_flags(Obj *o) { safe_state(o); if (o->hero) { o->st_was = o->scale_state; o->st3_was = o->st3; o->scale_state = 1; o->st3 = (V3){0, 0, 0}; } /* sa 22a804 -> 1ad2d0 */ for (int i = 0; i < 4; i++) if (o == &heroes[i] && hxs[i].on) { HX *h = &hxs[i]; for (int k = 0; k < 48; k++) { h->flag[k].prev = h->flag[k].on; h->flag[k].on = 0; } h->guard = 0; } }
+static void state_flags(Obj *o) { safe_state(o); if (o->hero) { o->st_was = o->scale_state; o->st3_was = o->st3; o->scale_state = 1; o->st3 = (V3){0, 0, 0}; } /* sa 22a804 -> 1ad2d0 */ for (int i = 0; i < 4; i++) if (o == &heroes[i] && hxs[i].on) { HX *h = &hxs[i]; for (int k = 0; k < 48; k++) { h->flag[k].prev = h->flag[k].on; h->flag[k].on = 0; } h->guard = 0; h->body = h->body0; } }
 static void hx_change(HX *h) {
 #ifdef PAD2      /* test: what the friend is doing */
     static char was[128]; Obj *o = h->me; if (!is_ghost(o) && o->has_next && !s_eq(o->next, was)) { static int n; cp(was, o->next, 128); if (n++ < 200) vm_logf("player %d goes into %s, at %d %d", hno(o) + 1, was + 9, (int)(o->pos.x * 1000), (int)(o->pos.y * 1000)); }
