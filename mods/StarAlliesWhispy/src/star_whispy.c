@@ -871,8 +871,8 @@ static void panel(Ctx *c) {
 #ifdef SA_BOSS
 #include "body_blow.c"
 #endif
-#ifdef SA_BOSS      /* whoever has no shape to be struck in this step is not struck (Star Allies asks the shapes only): one who hides, or Pon when he has fallen and Con fights on (StateDead: BodyColl.clearNode). What is taken off the count of Deluxe's boss without touching anybody, as by the test hub, goes to one who could be struck, or is lost */
-static Obj *could_be(void) { if (own_first && body_made > 0 && own_first->hp > 0) return own_first; for (int i = 0; i < 96; i++) if (own_b[i].cl && own_b[i].shapes > 0 && own_b[i].id == pool_o[i].id && pool_o[i].live && pool_o[i].hp > 0) return &pool_o[i]; return 0; }
+#ifdef SA_BOSS      /* whoever has no shape to be struck in this step is not struck (Star Allies asks the shapes only): one who hides, or Pon when he has fallen and Con fights on (StateDead: BodyColl.clearNode). What is taken off the count of Deluxe's boss without touching anybody, as by the test hub, goes to one who could be struck, or is lost. The shapes alone say it, not the health: the last body of Void Termina stands at 0 of 0 and is struck all the same */
+static Obj *could_be(void) { if (own_first && body_made > 0) return own_first; for (int i = 0; i < 96; i++) if (own_b[i].cl && own_b[i].shapes > 0 && own_b[i].id == pool_o[i].id && pool_o[i].live) return &pool_o[i]; return 0; }
 static int lost_blows;
 #endif
 static void health(Ctx *c) {
