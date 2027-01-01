@@ -95,6 +95,11 @@ def textures(dx, sources):
     w.o += struct.pack('<4sIII', b'_RLT', n, 2, 0) + b''.join(struct.pack('<QIIII', 0, *x) for x in tab) + b''.join(struct.pack('<IHBB', x, 1, k, 0) for x, k in e); P('<II', w.o, 0x18, n, len(w.o)); return bytes(w.o)
 
 
+def pictures(b):
+    """the names of all pictures in a container"""
+    q = lambda o: U('<Q', b, o)[0]; return [b[p + 2:p + 2 + U('<H', b, p)[0]].decode() for i in range(U('<I', b, 0x24)[0]) for p in [q(q(q(0x28) + 8 * i) + 0x60)]]
+
+
 def own_pictures(tex):
     """The picture sources without repeats: a picture of the same name in two files must be the same picture, and is taken once."""
     import texs
@@ -140,9 +145,11 @@ def skeletal(w, sources):
     return sk, [x[0] for x in L]
 
 
-def build(dxd, target, opaque, z3=1.0, facts=None, moves=(), other={}, anims=()):
+def build(dxd, target, opaque, z3=1.0, facts=None, moves=(), other={}, anims=(), turns=()):
     """dxd: a Deluxe scenery file for the engine-side records; opaque: (model, material) of a plain material in it.
     anims: port_moves.py. A shape may have a fourth value: its material is then one of its own of that name.
+    turns: [(name, Star Allies file, its name)], material animations that exchange pictures (faces.py). Deluxe looks for those pictures ("<number of the shader>.<two digits>") in the file the animation is in
+    (8856e4: no picture list there, and the game ends), so they stand beside the model as in Star Allies, with every picture they can name, not only the first one, which the material itself has.
     other: {model name: (render settings to replace, (picture container, picture name, sampler record) or None)}"""
     df, DM = multi.parts(dxd); tm = DM[opaque[0]]; D = tm.ma + 0xa8 * tm.mats.index(opaque[1]); q = df.q; A0 = Archive(dxd); w = Img(dxd[:0xf0]); o = w.o; o[0x20:0xd8] = bytes(0xb8); o[0xe0:0xf0] = bytes(16)
     room, ptr, string, table, put = w.room, w.ptr, w.string, w.table, w.put; string(''); N = len(target); mo = room(0x78 * N); info = room(0x20); ext = room(0x20); SA = {}
@@ -190,7 +197,7 @@ def build(dxd, target, opaque, z3=1.0, facts=None, moves=(), other={}, anims=())
             if nt:
                 T = [ss(sq(sq(S + 0x38) + 8 * z)) for z in range(nt)]; swap = other.get(mname, (0, None))[1]
                 if swap: assert nt == 1; T = [swap[1]]; tex[id(swap[0])] = (swap[0], {swap[1]})
-                else: tex[id(sad)][1].update(T)
+                else: tex[id(sad)][1].update(T); tex[id(sad)][1].update(n for n in pictures(tex[id(sad)][0]) for t in T if turns and t.startswith('_TP_') and n[:-2] == t[:-2])
                 for a, t in ((0x28, room(8 * nt)), (0x30, w.names(T)), (0x38, room(0x78 * nt)), (0x40, put(swap[2] if swap else sad[sq(S + 0x48):][:32 * nt])), (0x48, table(sf.dic(sq(S + 0x50)))), (0x88, put(dxd[q(D + 0x88):][:8] * nt)), (0x90, put(dxd[q(D + 0x90):][:8] * nt))): ptr(r0 + a, t)
             pn = sf.dic(sq(S + 0x60)) if sq(S + 0x60) else []; pa, size = sq(S + 0x58), U('<H', sad, S + 0xae)[0]
             if pn:
@@ -204,6 +211,7 @@ def build(dxd, target, opaque, z3=1.0, facts=None, moves=(), other={}, anims=())
     sk_, sn_ = skeletal(w, moves)
     if sn_: ptr(0x58, sk_); ptr(0x60, table(sn_)); P('<H', o, 0xe2, len(sn_))
     if anims: import port_moves; port_moves.write(w, anims)
+    if turns: import faces; assert not anims; P('<H', o, 0xe4, faces.into(w, turns))
     for a, t in ((0x20, string('Model')), (0x28, mo), (0x30, table([t[0] for t in target])), (0xb0, info), (0xb8, ext), (0xc0, table(['Data.bfsha', 'Data.bntx'])), (0xd0, put(b'_STR' + struct.pack('<IQI', 0, 0x20, 0) + bytes(12), 16))): ptr(a, t)
     P('<IH', o, 0xd8, 0x20, N); P('<H', o, 0xec, 2); cpu = len(o); base = room(0, 0x1000); o += index; o += bytes(-len(o) % 8); vb = len(o) - base; o += vertex; ge = len(o); work = room(0x120, 0x1000); room(0, 0x1000)
     for x in pool:

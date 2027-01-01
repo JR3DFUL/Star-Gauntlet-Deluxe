@@ -22,7 +22,6 @@ This page lists partial and planned features, and known issues.
 | Issue | Where |
 | --- | --- |
 | The game can close when the ship comes back after the first part on the ground, if a player has inhaled something in that fight. Inhaling once at nothing before that should avoid it (not tried yet). A repair is being tested. | Void Termina (Star Allies) |
-| The game closes when a rock that he has lifted is hit. Dodge the rocks. | Meta Knight (Star Allies) |
 | Large parts of the picture are black. | Francisca EX (Star Allies) |
 | A friend heart makes an enemy disappear, but he does not join you yet; Burning Leo stays. | Every fight of Star Allies with enemies |
 | Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
