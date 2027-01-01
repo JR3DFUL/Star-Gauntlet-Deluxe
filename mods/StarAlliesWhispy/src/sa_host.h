@@ -45,7 +45,7 @@ typedef struct { char cls[128]; u8 buf[1024]; int prio, live, started, ending, b
 #define FILTS 24      /* five of them are the room's own (cam_base.c) */
 typedef struct {
     f32 ground, left, right;                          /* arena floor and edges */
-    Box2 view, cage; int scene; V3 cam_target; f32 cam_height; int cam_blend, cam_prio, cam_seq, cam_set; V3 cam_front, cam_up, cam_base; f32 cam_base_h, cam_open, cam_near, cam_far; Filter filt[FILTS];
+    Box2 view, cage; int scene, follow; V3 cam_target; f32 cam_height; int cam_blend, cam_prio, cam_seq, cam_set; V3 cam_front, cam_up, cam_base; f32 cam_base_h, cam_open, cam_near, cam_far; Filter filt[FILTS];
     int mode_arena, frame; u32 seed;
     /* what happened this frame, for the game to carry out */
     struct { int what; int a, b; f32 x, y, z, s; char name[64]; Obj *o; } ev[256]; int nev; V3 quake; int stop; f32 white, white_down; int blur; V3 blur_at;     /* everything stands still; white picture; blur at his defeat */

@@ -8,6 +8,9 @@ static void options(void) { story_want = option("SA_STORY"); { extern int sa_las
 #ifdef STORY
     story_want = 1;
 #endif
+#ifdef ARENA_ONLY
+    story_want = 0;
+#endif
     u32 (*get)(const char *, char *, u32) = (u32 (*)(const char *, char *, u32))GetProcAddress(LoadLibraryA("kernel32.dll"), "GetEnvironmentVariableA"); char v[16]; v[0] = 0;
     if (option("SA_FRIEND")) { friend_want = 1; if (get && get("SA_FRIEND", v, 16) < 16) friend_cast = cast_of(v); }
 #ifdef FRIEND_CAST      /* test only */

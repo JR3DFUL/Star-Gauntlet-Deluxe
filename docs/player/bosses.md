@@ -10,7 +10,7 @@ once it is set up.
 | Adventure | 44 | 22 | 22 (Extra Game) |
 | Dream Land 2 | 15 | 15 | |
 | Dream Land 3 | 12 | 12 | |
-| Star Allies | 14 | 10 | 4 |
+| Star Allies | 15 | 11 | 4 |
 
 ## Return to Dream Land Deluxe
 
@@ -42,7 +42,7 @@ Shoot, Boboo, Haboki.
 
 ## Star Allies
 
-- **Normal:** Whispy Woods, King Dedede, Meta Knight, Pon & Con, Francisca, Flamberge, Zan Partizanne, Kracko, Hyness, Morpho Knight.
+- **Normal:** Whispy Woods, King Dedede, Meta Knight, Pon & Con, Francisca, Flamberge, Zan Partizanne, Kracko, Hyness, Void Termina, Morpho Knight.
 - **Hard:** Yggy Woods, Francisca EX, Flamberge EX, Zan Partizanne EX.
 
 ## For testing

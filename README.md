@@ -41,7 +41,7 @@ Put your copies of the optional games into a folder named `games`, open `Setup S
 | Adventure | Optional | 44 fights, Kirby (1993) |
 | Dream Land 2 | Optional | 15 fights, Kirby (1995) |
 | Dream Land 3 | Optional | 12 fights |
-| Star Allies | Optional | 14 fights |
+| Star Allies | Optional | 15 fights |
 
 [Install](docs/player/install.md#supported-games) has the supported versions, with their sizes and checksums.
 
@@ -75,7 +75,7 @@ Some settings need a restart.
 ## Co-op (experimental)
 
 Up to four players on one computer, joining as in Return to Dream Land Deluxe. All
-fourteen fights of Star Allies have been won by two players in automatic tests, with help on damage. Three and four players are hardly tested. It is
+fifteen fights of Star Allies have been won by two players in automatic tests, with help on damage. Three and four players are hardly tested. It is
 experimental and has known bugs.
 
 ## Saves

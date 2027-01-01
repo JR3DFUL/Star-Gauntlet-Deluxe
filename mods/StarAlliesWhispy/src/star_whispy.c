@@ -168,7 +168,7 @@ static int make(Ctx *c, Pic *p, Obj *o) {
     if (!dee && has(o->type, "Waddledee")) dee = 1, fm = cast[0].model, fa = cast[0].motion, fn = cast[0].pool; if (!dee && has(o->type, "Gordo")) dee = 1, fm = "Step/Chara/StarGordo/Model", fa = "Step/Chara/StarGordo/Motion", fn = "GordoFolk"; if (dee) cp(p->pre, "SA_", 32); if (own || dee) { cp(file, dee ? fm : "Step/Chara/WhispyWoods/Model", 96); cp(name, "TopL", 32); } else { cp(file, star_item ? "Step/Chara/StarItems/Model" : "Step/Weapon/Whispy/Breath/Model", 96); cp(name, tail(o->model_path), 32); if (has(o->entry, "Vine")) cat(name, name, "Vine", 32); }
     for (int i = 0; i < nspare; i++) if (!spare[i].busy && s_eq(spare[i].name, dee ? fn : name)) { spare[i].busy = 1; p->loc = spare[i].loc; p->model = spare[i].model; p->anim = spare[i].anim; goto got; }
     if (nspare >= NSPARE) return 0; if (o->hero) o->anim_mem = 0; u64 f = file_of(c, the_boss, file); if (!f) { api->log("star: file not loaded: %s\n", file); return 0; }
-    static const char *known[] = {"TopL", "AirBall", "Apple", "Cherry", "CherryGold", "BurstFruitBig", "BurstFruitBigVine", "BurstFruit", "BurstFruitVine", "DarkAirBall", "Tear", "DropStar", "DropStarMini", "DarkStar", "Blado", 0}; int ok = star_item; for (int i = 0; known[i]; i++) ok |= s_eq(known[i], name); if (has(o->type, "RestFire") || has(o->type, "RestIce") || (has(o->type, "Kibidango") && !o->model_path[0]) || has(o->type, "AbilityFighter.")) return 0;      /* only an effect in the original too: fx.c, ride_put */
+    static const char *known[] = {"TopL", "AirBall", "Apple", "Cherry", "CherryGold", "BurstFruitBig", "BurstFruitBigVine", "BurstFruit", "BurstFruitVine", "DarkAirBall", "Tear", "DropStar", "DropStarMini", "DarkStar", "Blado", 0}; int ok = star_item; for (int i = 0; known[i]; i++) ok |= s_eq(known[i], name); if (has(o->type, "RestFire") || has(o->type, "RestIce") || (has(o->type, "Kibidango") && !o->model_path[0]) || has(o->type, "AbilityFighter.") || has(o->type, "MuscleChangeEffect")) return 0;      /* only an effect in the original too: fx.c, ride_put */
     if (!ok) { api->log("star: no picture yet for %s (%s %s)\n", o->type, o->model_path, o->entry); return 0; }
     static V3 zero; u64 r = call(c, F_RECIPE, 0, 0); call(c, F_ENTRY, 2, (u64[]){r, P(name)}); call(c, F_SLOTS, 2, (u64[]){r, 1 + (o->sub_slots > 0 ? o->sub_slots : own)});
     if (swing_of(o, 0)) call(c, F_NODEMTX, 2, (u64[]){r, 1});      /* its bones are turned from outside (Burning Leo, the water enemy) */
@@ -574,7 +574,7 @@ static int space_room(void) { return 0; }      /* only the last boss has a fight
 #include "boss_pic.c"
 #include "space.c"
 #include "measure.c"
-static int gpic_group(int i) { GModel *g = &gmodels[roompic[i].g]; return g->seen ? g->group : 8; }
+static int gpic_group(int i) { GModel *g = &gmodels[roompic[i].g]; if (fade_kind == FD_SHOT && has(g->path, "winklestar")) return 15; return g->seen ? g->group : 8; }
 static const char *gpic_path(int i) { return gmodels[roompic[i].g].path; }
 static int gpic_model(int i, u64 *m) { if (i >= roompic_top) return 0; *m = roompic[i].p.model; return roompic[i].p.id && roompic[i].on && !roompic[i].p.bad && *m ? 2 : 1; }
 #endif
@@ -707,6 +707,13 @@ static void pass_on(Ctx *c, void *u) { (*(ImportFn *)u)(c); }
 #endif
 #include "ui.c"
 #include "halfpic.c"
+#ifndef SA_BOSS      /* Whispy and Yggy: no files of the later bosses, no battle in space */
+static int sa_file(const char *p) { (void)p; return 0; }
+#define env_ahead(c)
+#define env_reset()
+#define env_hooks()
+#endif
+#include "wipe.c"
 /* what his scripts ask of the scene besides the bars: the skip button, the black picture, and where Deluxe's players look and go while they only watch (demo.c) */
 static void scene(Ctx *c) {
     u64 comp = AT(the_boss, 0, u64), dark = AT(comp, 464, u64), demo = demo_ctrl(); static int watching;
@@ -749,9 +756,9 @@ static ImportFn orig_wait_begin, orig_wait, orig_each, orig_brain;
 __declspec(dllimport) void Sleep(u32);
 /* a file of this fight that is not there: its name goes to the log, and three seconds later the fight is over as if he were beaten (over()), so that nobody loses anything by it */
 static void broken(const char *what) { broken_ = 1; api->log("star: MISSING in this fight: %s. STAR_BROKEN: it ends by itself\n", what); }
-static void half_ahead(Ctx *c);
+static void half_ahead(Ctx *c), ride_ahead(Ctx *c), wipe_ahead(Ctx *c);
 static void ahead(Ctx *c) {
-    broken_ = 0; half_ahead(c);
+    broken_ = 0; half_ahead(c); wipe_ahead(c); env_ahead(c);
 #ifdef SA_BOSS
     for (int i = 0; SA_FILES[i]; i++) if (!sa_open(c, SA_FILES[i])) broken(SA_FILES[i]);
 #endif
@@ -765,6 +772,9 @@ static void ahead(Ctx *c) {
     static const char *const folk[] = {"StarBurningleo", "StarBladeknight", "StarChilly", "StarSword"};
 #endif
     for (int i = 0; i < 2 * (int)(sizeof folk / sizeof *folk); i++) { char p[64]; cat(p, "Step/Chara/", folk[i / 2], 64); cat(p, p, i % 2 ? "/Motion" : "/Model", 64); if (!file_of(c, the_boss, p)) broken(p); }
+#endif
+#ifdef SHIP
+    ride_ahead(c);
 #endif
     Sleep(540); }
 /* and one model a frame, put aside for whoever needs it first */
@@ -1009,7 +1019,7 @@ static void each_frame(Ctx *c, void *u) {
 #ifdef SA_BOSS
     gpics(c);
 #endif
-    friend_draw(c); gear_draw(c); gift_draw(c); half_pics(c); under_make(c); fx_step(c); ui_step(c); ui_faces(c);
+    friend_draw(c); gear_draw(c); gift_draw(c); half_pics(c); wipe_step(); wipe_pose(c); under_make(c); fx_step(c); ui_step(c); ui_faces(c);
     static char last[128]; if (!s_eq(last, whispy->state)) { cp(last, whispy->state, 128); api->log("star: %d %s at %d %d, camera %d %d high %d\n", frames_, last + 27, m_(whispy->pos.x), m_(whispy->pos.y), m_(W.cam_target.x), m_(W.cam_target.y), m_(W.cam_height)); }
 }
 static void wait_begin(Ctx *c, void *u) {
@@ -1021,7 +1031,7 @@ static void wait_begin(Ctx *c, void *u) {
 #ifdef SA_BOSS
     gpics_reset(); body_made = -1;
 #endif
-    cull_off = 0; under_free(c); under_reset(); swing_reset(); hp_reset(); glow_reset(); friend_reset(); gear_reset(); gift_reset(); demo_reset(); for (int i = 0; i < 4; i++) run_at[i] = 0; for (int i = 0; i < 96; i++) { pic[i].id = 0; pic[i].model = pic[i].loc = 0; pic[i].bad = 0; car[i] = (Carrier){0}; }
+    cull_off = 0; under_free(c); under_reset(); swing_reset(); hp_reset(); wipe_free(); env_reset(); glow_reset(); friend_reset(); gear_reset(); gift_reset(); demo_reset(); for (int i = 0; i < 4; i++) run_at[i] = 0; for (int i = 0; i < 96; i++) { pic[i].id = 0; pic[i].model = pic[i].loc = 0; pic[i].bad = 0; car[i] = (Carrier){0}; }
     u64 par = AT(the_boss, 768, u64); if (par) AT(AT(par, 8, u64), 68, f32) = -1000.0f; }
 static ImportFn orig_model; static void t_model(Ctx *c, void *u) { orig_model(c); }
 u64 model_of(Ctx *c, u64 cm) { u64 keep[31]; for (int i = 0; i < 31; i++) keep[i] = c->x[i]; argb[1] = 0; argb[2] = cm; fakef.args = argb + 2; c->x[0] = (u64)&fakep; orig_model(c); for (int i = 0; i < 31; i++) c->x[i] = keep[i]; return argb[1]; }
@@ -1116,7 +1126,7 @@ __declspec(dllexport) void mod_hooks(const KirbyModApi *a) {
 #ifdef SA_BOSS
     body_hooks(); own_hooks();
 #endif
-    place_hook(); sky_hooks(); sky_logs(); mirror_hooks(); depth_hooks(); half_hooks(); under_hooks(); if (!a->hook(G + 0x878a14, cull_, 0, &orig_cull)) a->log("star: the step that leaves models out was not found\n"); if (!bg_place_hook()) a->log("star: the background's place not found\n"); ui_hooks(); if (!a->hook(G + 0x8c238c, wet_, 0, &orig_wet)) a->log("star: the question for water was not found\n"); if (!a->hook(G + 0xf9873c, gauge, 0, &orig_gauge)) a->log("star: his health bar was not found\n"); if (!a->hook(G + 0xf97ffc, name_, 0, &orig_name)) a->log("star: his name was not found\n");
+    if (!a->hook(G + 0x10255ac, beat_, 0, &orig_beat)) a->log("star: the game's step was not found\n"); place_hook(); sky_hooks(); sky_logs(); mirror_hooks(); depth_hooks(); half_hooks(); wipe_hooks(); env_hooks(); under_hooks(); if (!a->hook(G + 0x878a14, cull_, 0, &orig_cull)) a->log("star: the step that leaves models out was not found\n"); if (!bg_place_hook()) a->log("star: the background's place not found\n"); ui_hooks(); if (!a->hook(G + 0x8c238c, wet_, 0, &orig_wet)) a->log("star: the question for water was not found\n"); if (!a->hook(G + 0xf9873c, gauge, 0, &orig_gauge)) a->log("star: his health bar was not found\n"); if (!a->hook(G + 0xf97ffc, name_, 0, &orig_name)) a->log("star: his name was not found\n");
 #ifdef PAD2
     if (!a->hook(G + 0x110a6a0, npad, 0, &orig_npad)) a->log("star: pads not found\n");
 #else

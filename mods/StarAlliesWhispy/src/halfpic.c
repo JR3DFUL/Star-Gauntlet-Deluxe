@@ -87,7 +87,8 @@ static void hpaint(Ctx *c, struct Rec *r, u64 ctx) {
         if (hsaid == 1) for (int i = 0; i < n && i < 12; i++) hlog_mats(g[i], i); for (int i = 0; i < 4; i++) hdrawn[i] = hnone[i] = 0; } }
 /* ---- the place. b1ce10 hands over the list of commands and the picture; x19 is the room's drawing: 0 the room's contents, 8 the picture, 16 its depths. What the models are drawn with is put together as at b1c4e4: the
    scene (contents + 88, + 18864), no numbers for a pass but the see-through one (8798a0), camera 0, no other set of programs */
-static void half_paint(Ctx *c) {
+static u64 wp_scene;      /* the scene of this picture, for wipe.c */
+static void half_paint(Ctx *c) { if (running && !room_gone && c->x[30] == G + 0xb1ce14) wp_scene = AT(AT(AT(c->x[19], 0, u64), 88, u64), 18864, u64);
     static u8 base[144]; u64 r = c->x[19], cmd = c->x[1]; if (!half_now() || room_gone || c->x[30] != G + 0xb1ce14) return; u64 co = AT(r, 0, u64), scene = AT(AT(co, 88, u64), 18864, u64); hrec = (struct Rec){cmd, AT(r, 8, u64), AT(r, 16, u64)};
     if (!cmd || !scene || !hrec.colour || !hrec.depth) { static int n; if (n++ < 3) api->log("half: %d no place to paint: %d %d %d %d\n", frames_, cmd != 0, scene != 0, hrec.colour != 0, hrec.depth != 0); return; }
     m_set(base, 0, sizeof base); u64 t = P(base); AT(t, 0, u64) = scene; AT(t, 16, u64) = AT(t, 32, u64) = cmd; AT(t, 128, int) = -1; /* the four switches behind it are 0 (b1c550 writes a 32-bit -1) */

@@ -6,14 +6,14 @@ This page lists partial and planned features, and known issues.
 
 | Feature | State |
 | --- | --- |
-| Co-op | All fourteen fights of Star Allies have been won by two players in automatic tests, with help on damage. Three and four players are hardly tested. |
+| Co-op | All fifteen fights of Star Allies have been won by two players in automatic tests, with help on damage. Three and four players are hardly tested. |
 | Fights | Most have been tested by scripted input only. |
 
 ## Planned
 
 | Feature | State |
 | --- | --- |
-| Void Termina and Void Termina EX (Star Allies) | In testing |
+| Void Termina EX (Star Allies) | In testing |
 | Playable Kirby (1997) and Gooey, from Dream Land 3 | In testing |
 | Kirby 64 | Started |
 | One window to choose your games, install and play | Not started |

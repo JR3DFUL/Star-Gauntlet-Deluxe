@@ -82,7 +82,7 @@ static int fx_match(int t, const FxReq *q) { if (t >= NTAB) return !q->set && po
 
 /* at the start of a fight: his files into slots nobody uses in this room, his sets onto numbers that belong to such slots */
 /* see ride_put */
-typedef struct { FxMove m; int obj, node, w, no; V3 off; f32 ax[9], sc; } Ride;
+typedef struct { FxMove m; int obj, w, no; V3 off; f32 ax[9], sc; } Ride;
 #define NRIDE 48
 static Ride ride[NRIDE];
 static void ride_new(Ride *r) { m_set(r, 0, sizeof *r); u64 l = P(&r->m) + 8; r->m.self = P(&r->m); r->m.list[0] = r->m.list[1] = l; r->m.scale = (V3){1, 1, 1}; }
@@ -173,12 +173,14 @@ static void poly_log(void) { for (int k = 0; k < 24; k++) if (pl_[k].id) { int o
 static int ride_free(Ride *r) { return !r->m.self || (!r->obj && r->m.list[0] == P(&r->m) + 8); }
 static void ride_put(Ride *r, Obj *o) {
     V3 e[3], at_ = {o->pos.x + o->view_off.x, o->pos.y + o->view_off.y, o->pos.z + o->view_off.z}; sa_seen(o, e); f32 k = o->scale * o->scale_base * o->scale_model * o->scale_state * r->sc;
-    M34 b; Gear *hg = r->w ? gear_nth(o, r->no) : 0; if (hg ? node_mtx((Node){&hg->o, -1, r->w}, &b) : r->node > 0 && node_mtx((Node){o, r->node, 0}, &b)) { f32 z = 0; for (int j = 0; j < 3; j++) { f32 l = sq(b.m[0][j] * b.m[0][j] + b.m[1][j] * b.m[1][j] + b.m[2][j] * b.m[2][j]), y = l > 1e-5f ? 1 / l : 0; e[j] = (V3){b.m[0][j] * y, b.m[1][j] * y, b.m[2][j] * y}; z = l; } k = z * r->sc; at_ = (V3){b.m[0][3], b.m[1][3], b.m[2][3]}; }      /* on one of its bones: it has a skeleton though nothing to see */
+    M34 b; Gear *hg = r->w && r->no >= 0 ? gear_nth(o, r->no) : 0; if (hg ? node_mtx((Node){&hg->o, -1, r->w}, &b) : r->w && r->no < 0 && node_mtx((Node){o, -1, r->w}, &b)) { f32 z = 0; for (int j = 0; j < 3; j++) { f32 l = sq(b.m[0][j] * b.m[0][j] + b.m[1][j] * b.m[1][j] + b.m[2][j] * b.m[2][j]), y = l > 1e-5f ? 1 / l : 0; e[j] = (V3){b.m[0][j] * y, b.m[1][j] * y, b.m[2][j] * y}; z = l; } k = z * r->sc; at_ = (V3){b.m[0][3], b.m[1][3], b.m[2][3]}; }      /* on one of its bones: it has a skeleton though nothing to see */
     V3 f = {r->off.x * k, r->off.y * k, r->off.z * k};
     for (int i = 0; i < 3; i++) { f32 *a = r->ax + 3 * i; r->m.axis[3 * i] = a[0] * e[0].x + a[1] * e[1].x + a[2] * e[2].x; r->m.axis[3 * i + 1] = a[0] * e[0].y + a[1] * e[1].y + a[2] * e[2].y; r->m.axis[3 * i + 2] = a[0] * e[0].z + a[1] * e[1].z + a[2] * e[2].z; }
     r->m.pos = (V3){at_.x - OX + f.x * e[0].x + f.y * e[1].x + f.z * e[2].x, at_.y - OY + f.x * e[0].y + f.y * e[1].y + f.z * e[2].y, at_.z + f.x * e[0].z + f.y * e[1].z + f.z * e[2].z}; r->m.scale = (V3){k, k, k}; }
 static Ride *ride_for(FxReq *q) { Obj *o = q->o; int i = (int)(o - pool_o); if (q->node == -2 || !o || i < 0 || i >= 96 || pic[i].id != o->id) return 0; if (q->node <= -5) { Pic *g = nskel && q->name ? gear_pic(o, -5 - q->node) : 0; if (!g || !g->bad) return 0; } else if (!pic[i].bad) return 0;
-    for (int k = 0; k < NRIDE; k++) if (ride_free(&ride[k])) { Ride *r = &ride[k]; ride_new(r); r->obj = o->id; r->node = nskel && q->node > 0 ? q->node : 0; r->w = q->node <= -5 ? bone_w(q->name) : 0; r->no = q->node <= -5 ? -5 - q->node : 0; r->off = q->off; r->sc = 1; m_cpy(r->ax, q->turned ? q->axis : fx_straight, 36); ride_put(r, o); return r; } return 0; }
+    for (int k = 0; k < NRIDE; k++) if (ride_free(&ride[k])) { Ride *r = &ride[k]; ride_new(r); r->obj = o->id; const char *bn = !nskel ? 0 : q->name && q->name[0] ? q->name : q->node >= 0 ? node_name((Node){o, q->node, 0}) : 0;
+        r->w = bn ? bone_w(bn) : 0; r->no = q->node <= -5 ? -5 - q->node : -1;      /* -1: a bone of its own. By name, for 0 is a bone like the others (Kracko.Beam.NodeKind: BeamA1L) and an animation's effect has only the name (King Dedede's torn clothes, on a model that is bones only) */
+        r->off = q->off; r->sc = 1; m_cpy(r->ax, q->turned ? q->axis : fx_straight, 36); ride_put(r, o); return r; } return 0; }
 static void rides(void) { for (int k = 0; k < NRIDE; k++) { Ride *r = &ride[k]; if (!r->obj) continue; Obj *o = 0; for (int i = 0; i < 96 && !o; i++) if (pool_o[i].live && pool_o[i].id == r->obj) o = &pool_o[i]; if (o) ride_put(r, o); else r->obj = 0;      /* gone: what still fades out stays there */
 #ifdef ALL_DUMP
         static int said; u64 x = r->m.list[1]; if (o && said < 200 && x != P(&r->m) + 8) { said++; api->log("ride: %d %s right %d at %d %d axis front %d %d %d left %d %d %d\n", frames_, o->type + 15, o->right, m_(o->pos.x), m_(o->pos.y), m_(r->m.axis[0]), m_(r->m.axis[1]), m_(r->m.axis[2]), m_(r->m.axis[6]), m_(r->m.axis[7]), m_(r->m.axis[8])); }
@@ -197,7 +199,7 @@ static void fx_start(Ctx *c, FxReq *q) {
         const char *b = q->name && q->name[0] ? q->name : q->o ? fx_bone(q->o, q->node) : "TopL";
         if (q->node != -2 && q->o && (on = q->node <= -5 ? fx_node_(c, gear_pic(q->o, -5 - q->node), b, ref) : fx_node(c, q->o, b, ref))) bp = fx_place(ref), xcall(c, X_N, 4, (u64[]){h->req, (u64)kd, P(ref), P(&o)}), q->once ? fx_away(h) : (void)0, TNOTE(h, q);
         else if (q->tr) { FxMove *m = q->tr; on = 1; bp = (V3){m->pos.x + OX, m->pos.y + OY, m->pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(m), P(&o)}); }
-        else if (rd || (rd = ride_for(q))) { on = 1; bp = q->o->pos; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(&rd->m), (o.off = (V3){0, 0, 0}, P(&o))}); RNOTE(h, q, rd); }
+        else if (rd || (rd = ride_for(q))) { on = 1; bp = (V3){rd->m.pos.x + OX, rd->m.pos.y + OY, rd->m.pos.z}; xcall(c, X_T, 4, (u64[]){h->req, (u64)kd, P(&rd->m), (o.off = (V3){0, 0, 0}, P(&o))}); RNOTE(h, q, rd); }
         else { if (q->loc && q->o) at = (V3){q->o->pos.x + q->at.x - OX, q->o->pos.y + q->at.y - OY, q->o->pos.z + q->at.z}; xcall(c, X_P, 4, (u64[]){h->req, (u64)kd, P(&at), P(&o)}); TNOTE(h, q); }
     }
     for (int k = 0; k < 2; k++) if (q->tint >> k & 1) fx_tint(c, h, k, q->col[k]);

@@ -23,11 +23,11 @@ import sys
 import zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-GRADES = r'\gfx\Step\Rendering\ColorGrading.bfres.cmp', r'\cinemoparam\Step\Rendering\ColorGrading.cndbin'
-BOSSES = ('whispy', 'yggy', 'kracko', 'thunder', 'bknight', 'fire', 'ice', 'thunderex', 'fireex', 'iceex', 'hiness', 'mknight', 'dedede', 'ponkon')
+GRADES = r'\gfx\Step\Rendering\ColorGrading.bfres.cmp', r'\cinemoparam\Step\Rendering\ColorGrading.cndbin', r'\shader\ColorGrading\ColorGrading.bfsha'
+BOSSES = ('whispy', 'yggy', 'kracko', 'thunder', 'bknight', 'fire', 'ice', 'thunderex', 'fireex', 'iceex', 'hiness', 'mknight', 'dedede', 'ponkon', 'void')
 STEP = 13158704, 0x49281660      # size and check number of romfs/mint/Step.bin of version 1.0.0: places in his files are known for this one only
 SCRIPTS = ('App', 'Default', 'Step')
-MADE = ('hero_auto.h', 'aura_curve.h', 'blur_curve.h', 'fruit_curve.h', 'fx_anim.h', 'fx_table.h', 'fx_table_yggy.h', 'fx_rows_ability.h', 'sa_dyna_gen.h')     # never in the repo
+MADE = ('hero_auto.h', 'aura_curve.h', 'blur_curve.h', 'blur_table.h', 'fruit_curve.h', 'fx_anim.h', 'fx_table.h', 'fx_table_yggy.h', 'fx_rows_ability.h', 'sa_dyna_gen.h')     # never in the repo
 # the animations whose lengths the scripts ask for, in every fight (path under gfx, name of a material animation or none)
 ANIMS = ['Step/Enemy/Whispywoods/' + n for n in ('Motion', 'Weapon/AirBall', 'Weapon/Apple', 'Weapon/BurstFruit', 'Weapon/BurstFruitBig', 'Weapon/Cherry', 'Weapon/CherryGold', 'Weapon/DarkAirBall', 'Weapon/DarkStar', 'Weapon/Tear')] + \
         ['Common/Hero/' + n for n in ('Waddledee/Motion', 'Waddledee/Parasol', 'Knucklejoe/Motion', 'Kirby/Normal/Motion', 'Kirby/Parasol/Parasol', 'BurningLeo/Motion', 'Bladeknight/Motion', 'Chilly/Motion')]
@@ -159,6 +159,7 @@ class Maker:
         self.tool('sa_names.py', self.sa, g)
         self.tool('heroauto.py', self.S, g, os.path.join(g, 'hero_auto.h'))
         self.tool('sa_curves.py', g)
+        self.tool('blur_table.py', self.S, os.path.join(g, 'blur_table.h'))
         self.tool('lift_dyna.py', self.repo(), self.sa, os.path.join(g, 'dyna'), os.path.join(g, 'sa_dyna_gen.h'))
         os.remove(os.path.join(g, 'dyna', 'main.elf'))
         os.remove(os.path.join(g, 'dyna', 'dyna_raw.c'))
@@ -215,12 +216,18 @@ class Maker:
         self.tool('sa_fx.py', os.path.join(self.gen, 'recipes.txt'), S, D, o, '-', b, boss=b)
 
     def grades(self, o):
-        """The colour tables. The game reads their file once, when it starts, from whichever module comes first: so all of them carry the same one, with every table that a boss asks for"""
-        for p in GRADES:
+        """The colours of the picture. The game reads these files once, when it starts, from whichever module comes first: so all of them carry the same ones"""
+        for p in GRADES[:2]:
             os.makedirs(os.path.dirname(o + p), exist_ok=True)
             shutil.copyfile(self.path('romfs_whispy') + p, o + p)
         names = list(dict.fromkeys(n for x in self.B.BOSS.values() for n in x.get('grades', ())))
-        self.tool('boss_grades.py', self.S, self.D, o, os.path.join(o, 'grades.txt'), *names)
+        try:
+            self.tool('grade_shader.py', self.S, self.D, o, os.path.join(o, 'grades.txt'), *names)
+        except Failed:      # then with tables, which are coarser in the dark
+            print('  Star Allies: the colour changes of the picture are made with tables')
+            if os.path.isfile(o + GRADES[2]):
+                os.remove(o + GRADES[2])
+            self.tool('boss_grades.py', self.S, self.D, o, os.path.join(o, 'grades.txt'), *names)
 
     def room_boss(self, b, top):
         """A boss with an entry in bosses.py: only his own things; the rest is Whispy's set"""
@@ -235,6 +242,10 @@ class Maker:
         self.tool('port_surface.py', os.path.join(self.tools, 'port_stage.py'), S, D, o, boss=b)
         self.tool('port_meshlights.py', S, o, boss=b)
         self.finish_room(b, o)
+        if b.startswith('void'):
+            self.tool('ride_moves.py', S, D, o, boss=b)      # the players' moves on the ship
+            self.tool('wipe_model.py', S, D, o, os.path.join(top, 'wipe.bin'), boss=b)      # the star that closes the picture when the ship is lost
+            self.tool('env_light.py', S, D, o, boss=b)      # the pictures of the surroundings of the battle in space
         x, f = self.B.BOSS[b], os.path.join(top, 'anims.txt')
         self.tool('mkanims.py', f, *x['gfx'], boss=b)
         if x.get('matgfx'):
@@ -338,12 +349,15 @@ class Maker:
         for p in GRADES:
             if os.path.isfile(o + r'\romfs.off' + p):
                 os.remove(o + r'\romfs.off' + p)
-            link(self.path('grades') + p, o + r'\romfs.off' + p)
+            if os.path.isfile(self.path('grades') + p):
+                link(self.path('grades') + p, o + r'\romfs.off' + p)
         if self.B.BOSS.get(b, {}).get('grades'):
             link(os.path.join(self.path('grades'), 'grades.txt'), os.path.join(data, 'grades.txt'))
         if not first and os.path.isfile(os.path.join(top, 'space.bin')):
             link(os.path.join(top, 'space.bin'), os.path.join(data, 'space.bin'))
         self.tool('boss_box.py', self.S, 'Etc/Arena/Boss04' if b == 'yggy' else self.B.BOSS[b]['room'], os.path.join(data, 'box.bin'), *(('16', '1') if b == 'yggy' else ()), boss=b)      # how far the camera may see
+        if not first and os.path.isfile(os.path.join(top, 'wipe.bin')):
+            link(os.path.join(top, 'wipe.bin'), os.path.join(data, 'wipe.bin'))
         cams = os.path.join(top, 'cams.txt')
         if not first and os.path.isfile(cams):
             link(cams, os.path.join(data, 'cams.txt'))
