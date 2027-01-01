@@ -36,7 +36,7 @@ NAT("Scn.Step.Arena.Manager.isArenaMode()const") RI(arena_now())
 int sa_last; NAT("Scn.Step.Arena.Manager.isDifficultyLastBoss()const") RI(sa_last && arena_now())
 
 
-SELF("#c776bb7f") NAT("#660752e1") { *(Branch **)a[0].p = &O(1)->atk[a[2].w & 7]; }
+SELF("#c776bb7f")
 SELF("#c8d72d50") ZERO("#818bc9ec")                  /* surroundings of an object; under water: never here */
 typedef struct { int hit; V2 at; } Ray; static int ray_hit(V2 p, V2 d, int both, V2 *at); extern int land_real;
 NAT("Scn.Step.CharaUtil.RayChecker.CheckGround(Scn.Step.Component,const ref Hel.Vector2,float,bool)") { V2 p = *(V2 *)a[2].p; f32 l = a[3].f; Ray *r = a[0].p; f32 gr = ground_of(p.y); r->hit = p.y >= gr - .01f && p.y - l <= gr; r->at = (V2){p.x, gr}; V2 at; if (land_real && ray_hit(p, (V2){0, -l}, 0, &at)) r->hit = 1, r->at = at; }
@@ -45,7 +45,7 @@ NAT("Scn.Step.Gimmick.DoorMulti.HeroStateEnterDoorSub.isCarried()const") { f32 d
 /* (sa 19863c, 1987d8, 1989a0) up, down, then two numbers along the way it looks, in either order; the edges count. One asks about the first player, the other about anybody */
 static int near(Reg *a, int all) { Obj *o = O(1); f32 k = o->right ? 1.f : -1.f, p = a[4].f * k, q = a[5].f * k; if (p > q) { f32 t = p; p = q; q = t; } for (int i = 0; i < (all ? nhero : 1); i++) if (heroes[i].live && (all || heroes[i].hp > 0)) { f32 x = heroes[i].pos.x - o->pos.x, y = heroes[i].pos.y - o->pos.y; if (x >= p && x <= q && y >= a[3].f && y <= a[2].f) return 1; } return 0; }
 NAT("Scn.Step.Chara.PursuitCtrl.isHeroInRange(float,float,float,float)") RI(near(a, 0)) NAT("Scn.Step.Chara.PursuitCtrl.isAnyHeroInRange(float,float,float,float)") RI(near(a, 1))
-NAT("#a8f5cc4c") RI(8) NAT("Scn.Step.CharaUtil.Hid.Vibration.RequestAllFile(Scn.Step.Component,string,float)") { }
+NAT("#a8f5cc4c") RI(8)
 SELF("#58382323") ZERO("#3bd5d4f1") NONE("#c83daadf") NONE("#0c2e854a") NONE("#7eb18e62") NONE("#b0c5660b") NONE("#92c24cc5") NONE("#40522d8a") NONE("#f9a07e1c") NONE("#7c9f5dd9") NONE("#6cca8df0") ZERO("Scn.Step.Hero.TwinkleStarChecker.isRide()const")
 
 /* hits taken: the amount is already taken off when his own reaction script runs */
@@ -58,11 +58,11 @@ int sa_element;      /* Scn.Step.OColl.Element of the last hit: 1 = plain, 4 = f
 NAT("OColl.AttackData.setComboHitFrame(int)") { ((Branch *)a[0].p)->combo = a[1].i; } NAT("OColl.AttackData.setComboReducePower(float,float)") { Branch *q = a[0].p; q->cr = a[1].f; q->cmin = a[2].f; }
 /* the strength of a repeated hit, in tenths as the original counts it (152bd8 to 152d94): rounded, and at least one tenth */
 f32 sa_tenth(int power, f32 rate) { if (rate == 1) return (f32)power; int t = (int)((f32)(power * 10) * rate + .5f); return (f32)(t > 0 ? t : 1) / 10.f; }
-NAT("Scn.Step.CharaUtil.DamageInfo.power()const") { DEC(0) = DG(1)->rate > 0 ? sa_tenth(DG(1)->power, DG(1)->rate) : (f32)DG(1)->power; } NAT("Scn.Step.CharaUtil.DamageInfo.hitStopFrame()const") RI(DG(1)->stop) NAT("Scn.Step.CharaUtil.DamageInfo.attackOwnerRootId()const") RI(DG(1)->root) NAT("Scn.Step.CharaUtil.DamageInfo.attackOwnerId()const") RI(DG(1)->owner) NAT("Scn.Step.CharaUtil.DamageInfo.attackId()const") RI(DG(1)->atk) NAT("Scn.Step.CharaUtil.DamageInfo.effectType()const") RI(DG(1)->effect) ZERO("Scn.Step.CharaUtil.DamageInfo.isHitInvincible()const")      /* a body that cannot be hurt is left out before (sa_hit) */ NAT("Scn.Step.CharaUtil.DamageInfo.comboCount()const") RI(1)
+NAT("Scn.Step.CharaUtil.DamageInfo.power()const") { f32 p = DG(1)->pass; DEC(0) = p <= 0 ? 0 : DG(1)->rate > 0 ? sa_tenth(DG(1)->power, DG(1)->rate * p) : p != 1 ? sa_tenth(DG(1)->power, p) : (f32)DG(1)->power; } NAT("Scn.Step.CharaUtil.DamageInfo.hitStopFrame()const") RI(DG(1)->stop) NAT("Scn.Step.CharaUtil.DamageInfo.attackOwnerRootId()const") RI(DG(1)->root) NAT("Scn.Step.CharaUtil.DamageInfo.attackOwnerId()const") RI(DG(1)->owner) NAT("Scn.Step.CharaUtil.DamageInfo.attackId()const") RI(DG(1)->atk) NAT("Scn.Step.CharaUtil.DamageInfo.effectType()const") RI(DG(1)->effect) ZERO("Scn.Step.CharaUtil.DamageInfo.isHitInvincible()const")      /* a body that cannot be hurt is left out before (sa_hit) */ NAT("Scn.Step.CharaUtil.DamageInfo.comboCount()const") RI(1)
 NAT("Scn.Step.CharaUtil.DamageInfo.attackCenter()const") { *V(0) = DG(1)->from; } NAT("Scn.Step.CharaUtil.DamageInfo.collidedPos(const ref Hel.Vector3)const") { *V(0) = DG(1)->at; } NAT("Scn.Step.CharaUtil.DamageInfo.isExistTag(string)const") RI(0)
 static Obj subs[96];
 NAT("Scn.Step.OColl.Hit.createAttackRootOwnerIdListWithElementAny(uint)const") { Obj *u = O(1); int sub = u >= subs && u < subs + 96; ((int *)a[0].p)[0] = (a[2].w & (u32)(sub ? u->dmg.valid ? u->dmg.elem : 0 : sa_element)) != 0; ((int *)a[0].p)[1] = heroes[(sub ? u->dmg.root : sa_hitter) & 3].id; } NAT("Scn.Step.OColl.OwnerIdList.count()const") RI(((int *)a[1].p)[0]) NAT("Scn.Step.OColl.OwnerIdList.id(int)const") RI(((int *)a[1].p)[1]) NAT("Scn.Step.OColl.OwnerIdList.id(int)") RI(((int *)a[1].p)[1])
- NAT("Scn.Step.CharaUtil.DamageInfo.passRate()const") RF(1)
+ NAT("Scn.Step.CharaUtil.DamageInfo.passRate()const") RF(DG(1)->pass) NAT("Scn.Step.CharaUtil.DamageInfo.denudeLv()const") RI(DG(1)->denude)
 NAT("Util.Decimal.isZero()const") RI(DEC(1) == 0) NAT("Util.Decimal.get()const") RF(DEC(1)) /* what gets through his guard (engine 190090): the rate of the guard his state has set, the rate for the number of players who are up, and the rest; in tenths, rounded, a tenth at least. Both tables are Chara.GuardSettingInit's, in the arena ExecForArena's: there only half of what is taken off for more players */
 static int hx_down[4]; static f32 guard_calc(Obj *o, f32 p, f32 rest) { static const f32 by_type[8] = {1, .7f, .5f, .4f, .3f, .2f, .2f, 0}, by_count[5] = {1, 1, .75f, .6f, .5f}; int t = o->guard_type & 7, n = 0; if (by_type[t] <= 0) return 0; for (int i = 0; i < nhero && i < 4; i++) n += heroes[i].live && !hx_down[i]; f32 c = by_count[n]; if (W.mode_arena) c = 1 - (1 - c) * .5f;
     /* the rest of 190090: a guard that wears off, and the pace of the fight: a line that sinks with the time (190044, 1902fc); while his health is below it, less gets through */
@@ -107,7 +107,7 @@ int sa_pause;      /* how long the hit makes them both pause */
 static void ask_script(Obj *o, const char *full) { char c[128], fn[96]; cp(c, full, 128); int k = s_len(c); while (k && c[k] != '.') k--; cat(fn, c + k + 1, "(Scn.Step.Chara.Obj)", 96); c[k] = 0; Fn *f = vm_fn(c, fn); if (!f) { vm_logf("no script %s", full); return; } Reg r[2] = {{0}, {.p = o}}; const char *v = "void "; int k0 = 0; while (k0 < 5 && f->name[k0] == v[k0]) k0++; int gives = k0 < 5; /* a value comes back: its slot is first (LastBoss.Spell) */ vm_call(f, 1 + gives, r + 1 - gives); }
 f32 sa_rate = 1;      /* how much this blow counts, being one of a series (set by the one who strikes, for the next sa_hit only) */
 static Dmg dmg_of(const Branch *q, int power, V3 at, V3 from) {
-    Dmg d = {.valid = 1, .elem = sa_element ? sa_element : 1, .blow = 3, .stop = 8, .power = power, .effect = 1, .frames = 20, .at = at, .from = from, .speed = .2f, .angle = 60, .angle_r = 5}; if (!q) return d;
+    Dmg d = {.valid = 1, .elem = sa_element ? sa_element : 1, .blow = 3, .stop = 8, .power = power, .effect = 1, .frames = 20, .at = at, .from = from, .speed = .2f, .pass = 1, .angle = 60, .angle_r = 5}; if (!q) return d;
     if (q->blow_type) d.blow = q->blow_type; if (q->effect) d.effect = q->effect - 1; if (q->set & 2) d.stop = q->stop2; if (q->blow_frames) d.frames = q->blow_frames; if (q->blow_speed > 0) d.speed = q->blow_speed; if (q->set & 1) d.angle = q->angle * 180 / PI, d.angle_r = q->angle_r * 180 / PI; return d; }
 Dmg sa_dmg(const Branch *q, int power, V3 at) { return dmg_of(q, power, at, at); }
 /* may this attack strike this player again? One attack strikes the same one only every so many frames (OColl.AttackData: 60 unless it says otherwise), and how much a repeated hit counts: reduction to the power of the hits
@@ -505,13 +505,14 @@ static int cull_note(Obj *o) { Box2 v = view_less(W.view, o->pos.z); vm_logf("ou
 #else
 #define CULL_NOTE(o) 1
 #endif
-static int rv_act[4]; static void ship_pads(void); void sa_frame(void) { W.nev = 0; if (W.white > 0) { W.white -= W.white_down; if (W.white < 0) W.white = 0; } if (W.blur && ++W.blur > 150) W.blur = 0; if (W.stop > 0) { W.stop--; gr_step(); camera(); shake(); half_step(); return; } W.frame++; ship_pads(); answers(0); /* those the game itself has struck since the last frame */ for (int i = 0; i < 96; i++) if (pool_o[i].live) { step(&pool_o[i]); if (pool_o[i].dying || (!stays(&pool_o[i]) && culled(&pool_o[i]) && CULL_NOTE(&pool_o[i]))) { pool_o[i].live = 0; let_go(&pool_o[i]); } } nururi(); hero_push(); gimmicks(); gears_step(); for (int i = 0; i < 4; i++) rv_act[i] = 0; for (int i = 0; i < nhero; i++) hero_step(&heroes[i]); answers(1); gr_step(); camera(); shake(); half_step(); }
+static int rv_act[4]; static void ship_pads(void); static void rec_step(void); void sa_frame(void) { W.nev = 0; if (W.white > 0) { W.white -= W.white_down; if (W.white < 0) W.white = 0; } if (W.blur && ++W.blur > 150) W.blur = 0; if (W.stop > 0) { W.stop--; rec_step(); gr_step(); camera(); shake(); half_step(); return; } W.frame++; ship_pads(); answers(0); /* those the game itself has struck since the last frame */ for (int i = 0; i < 96; i++) if (pool_o[i].live) { step(&pool_o[i]); if (pool_o[i].dying || (!stays(&pool_o[i]) && culled(&pool_o[i]) && CULL_NOTE(&pool_o[i]))) { pool_o[i].live = 0; let_go(&pool_o[i]); } } nururi(); hero_push(); gimmicks(); gears_step(); for (int i = 0; i < 4; i++) rv_act[i] = 0; for (int i = 0; i < nhero; i++) hero_step(&heroes[i]); answers(1); gr_step(); camera(); shake(); half_step(); }
 
 #include "hero_host.c"
 #include "demo.c"
 #include "voice.c"
 #include "stick.c"
 #include "heart.c"
+#include "recover.c"
 static void ht_new(Obj *o); static int own_hero(Obj *o) { return is_ghost(o) || (o >= heroes && o < heroes + 4 && hxs[o - heroes].on); } static void hx_step_of(Obj *o) { hx_step(hx(o)); } static int revived_(Obj *o) { hx_up[o - heroes] = 1; return 1; }
 static int is_obj(void *o); static int root_no(Obj *o) { return o->root1 ? o->root1 - 1 : (int)(o - pool_o); } static int own_no(void *p) { return side_of(p) | (p && is_obj(p) && (Obj *)p >= pool_o && (Obj *)p < pool_o + 96 ? (root_no(p) + 1) << 8 | ((int)((Obj *)p - pool_o) + 1) << 16 : 0); }
 static int is_obj(void *o); static int side_of(void *p) { for (int i = 0; i < 4; i++) if (p == &heroes[i]) return i + 1; return p && is_obj(p) ? ((Obj *)p)->owner : 0; }

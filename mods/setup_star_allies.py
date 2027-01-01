@@ -173,6 +173,7 @@ class Maker:
         self.tool('sa_anims.py', os.path.join(g, 'anims.txt'), *(ANIMS + ['%s:%s' % x for x in ANIMS_MAT]))
         self.tool('stage_lines.py', os.path.join(g, 'anims.txt'), self.S)
         self.tool('boss_ui.py', self.S, self.D, os.path.join(g, 'boss_ui.arc'), self.B.PLATE)
+        self.tool('vib.py', self.S, os.path.join(g, 'vib.bin'))
 
     # ---------------------------------------------------------------- what is laid over the game
     def finish_room(self, b, o):
@@ -336,7 +337,7 @@ class Maker:
             tree(os.path.join(top, 'romfs'), os.path.join(o, 'romfs.off'))
         for n in SCRIPTS:
             link(self.copy('mint', n + '.bin'), os.path.join(data, n + '.bin'))
-        for n in ('names.txt', 'music.txt', 'ui.arc'):
+        for n in ('names.txt', 'music.txt', 'ui.arc', 'vib.bin'):
             link(os.path.join(self.gen, n), os.path.join(data, n))
         link(os.path.join(self.gen if first else top, 'anims.txt'), os.path.join(data, 'anims.txt'))
         for n in () if first else ('bones.bin', 'first.bin'):

@@ -20,10 +20,11 @@ static void hurt_now(int w, int frames);
 #else
 #define hurt_now(w, n) (void)0
 #endif
+#include "guard2.c"
 static void pain(Ctx *c) {
     if (!lost || held || down[who].on || (frames_ - spat_at[who] >= 0 && frames_ - spat_at[who] < 4)) return; u64 h = hero_(); if (!h) return; Obj *k = ME, *by = struck_by && frames_ - struck_at < 20 && struck_by->live ? struck_by : 0; f32 best = 9;
     if (!by) for (int i = 0; i < 96; i++) { Obj *o = &pool_o[i]; if (!o->live || o->owner || has(o->type, "DropStar") || has(o->type, "Kibidango") || !might(o) || (!o->body_attacks && o != whispy)) continue; f32 x = o->pos.x + o->center.x - k->pos.x, y = o->pos.y + o->center.y - k->pos.y - .5f, r = o->radius, d = x * x + y * y - r * r; if (d < best) { best = d; by = o; } }
-    hurt_now(who, 20); int m = by ? might(by) : 7, *hp = &AT(AT(h, 592, u64), 0, int), want = share_of(spared(k, *hp + lost, m), k->hp_max), more = want - lost; struck_by = 0;
-    api->log("star: %d hurt by %s, strength %d: %d of %d\n", frames_, by ? by->type + 27 : "?", m, want, k->hp_max); if (more <= 0 || *hp <= 0) return;
+    int held_off = guarded_[who].at && frames_ - guarded_[who].at <= 2; f32 part = held_off ? guarded_[who].rate : 1; guarded_[who].at = 0; if (!held_off) hurt_now(who, 20); int m = by ? might(by) : 7, *hp = &AT(AT(h, 592, u64), 0, int), want = share_of(spared(k, *hp + lost, m * part), k->hp_max), more = want - lost; struck_by = 0;
+    api->log("star: %d hurt by %s, strength %d: %d of %d%s\n", frames_, by ? by->type + 27 : "?", m, want, k->hp_max, held_off ? ", guarding" : ""); if (more <= 0 || *hp <= 0) return;
     if (*hp > more) { *hp -= more; k->hp = *hp; bar_(c, h, 0); } else { *hp = 1; call(c, F_HURT, 3, (u64[]){h, 1, 0}); }      /* the game takes only a part of a bigger number: one last point ends it at once */
 }

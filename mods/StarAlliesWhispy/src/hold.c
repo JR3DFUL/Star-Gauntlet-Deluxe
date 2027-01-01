@@ -8,7 +8,7 @@ static int series(const Branch *t) { return t->break_lv >= 3 && t->serial > 0 &&
 static void hurt_now(int w, int frames) { beam_[w].end = frames_ + frames; beam_[w].until = frames_ + 135; }
 static int beam(Ctx *c, Obj *by, Branch *t, f32 mx, f32 my, int safe) {
     u64 h = hero_(); Obj *k = ME; if (frames_ < 5) m_set(&beam_[who], 0, sizeof beam_[who]); int on = beam_[who].on, level = !safe && !on ? 0 : frames_ < beam_[who].end ? 3 : frames_ < beam_[who].until ? 4 : 15;
-    int hit = by && t && t->break_lv >= 3 && level <= t->break_lv && !k->captor && !k->state[0] && !riding[who] && (level || series(t)); if (!on && !hit) return 0;
+    int hit = by && t && t->break_lv >= 3 && level <= t->break_lv && !k->captor && !k->state[0] && !riding[who] && (level || series(t)) && (on || !guard_holds(h, t)); if (!on && !hit) return 0;
     f32 *l = &AT(AT(h, 264, u64), 32, f32), rate = 1; int *hp = &AT(AT(h, 592, u64), 0, int);
     if (on && (fallen_(h) || *hp <= 0 || down[who].on || k->captor || k->state[0] || riding[who])) { beam_[who].on = 0; controls(h, 1); safe_(c, h, 0); return 0; }
     if (hit && sa_again(who, by, t, &rate)) {

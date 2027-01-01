@@ -14,8 +14,8 @@ static int tempt_any(void) { return tempt_[1].on | tempt_[2].on | tempt_[3].on; 
 static void tempt_fx(int i, int what, int id) { FxReq *q = fx_ask(what, 0, id, heroes[i].pos, 1); q->o = q->by = &heroes[i]; q->holder = 32; q->tr = tempt_mv(i); }      /* 32: Hero.Effect.badStatus */
 static void tempt_set(int i, int v) {
     Tempt *t = &tempt_[i & 3]; if (!!t->on == !!v || !i) return; t->on = v; t->b = t->bp = 0; t->gauge = 0; if (t->f) t->f->live = 0;
-    if (v) { t->began = frames_; t->rawp = t->raw; t->fx_end = -1; vm_logf("player %d is turned against the others", i + 1); return; }
-    tempt_fx(i, 2, 0); if (t->fx_end >= 0) tempt_fx(i, 1, t->fx_end); t->fx_end = -1; vm_logf("player %d is free again after %d frames", i + 1, frames_ - t->began); }
+    if (v) { t->began = frames_; t->rawp = t->raw; t->fx_end = -1; vm_logf("player %d is turned against the others", i + 1); hero_flash(&heroes[i], 5, "Common.FlashScriptTempted", "Exec", 0); return; }
+    heroes[i].hf[5].live = 0; tempt_fx(i, 2, 0); if (t->fx_end >= 0) tempt_fx(i, 1, t->fx_end); t->fx_end = -1; vm_logf("player %d is free again after %d frames", i + 1, frames_ - t->began); }
 SELF("Scn.Step.Hero.Obj.temptedCtrl()")
 TC("setIsTempted(bool)") { tempt_set(tempt_i(O(0)), a[1].w != 0); } TC("isTempted()const") RI(TE(1)->on != 0) TC("isResistible()const") RI(TE(1)->on != 0) TC("setReleaseEffect(int)") { TE(0)->fx_end = a[1].i; }
 TC("setButton(const ref Scn.Step.Hero.ButtonMask)") { TE(0)->b = BM(1); } TC("addButton(const ref Scn.Step.Hero.ButtonMask)") { TE(0)->b |= BM(1); } TC("button()const") { u64 v = TE(1)->b; BM(0) = v; } TC("buttonPrev()const") { u64 v = TE(1)->bp; BM(0) = v; }
@@ -67,11 +67,17 @@ static void tempt_pad(u64 st, int id) {
     AT(st, 8, u64) = p; AT(st, 16, int) = b & 2 ? 20000 : b & 1 ? -20000 : 0; AT(st, 20, int) = b & 8 ? 20000 : b & 4 ? -20000 : 0; AT(st, 24, int) = AT(st, 28, int) = 0; pad_seen(st, id); }
 /* a friend's heart reaches him */
 static Heart *tempt_heart(Box3 *b) { for (int i = 1; i < nhero; i++) { if (!tempt_[i].on) continue; Heart *h = ht(&heroes[i]); V3 p = h->o->pos; h->box = (Box3){{-.5f, 0, -1.5f}, {.5f, 1, 1.5f}}; if (!b || (p.x + .5f >= b->lo.x && p.x - .5f <= b->hi.x && p.y + 1 >= b->lo.y && p.y <= b->hi.y)) return h; } return 0; }
-static int tempt_freed(Heart *h, int player) { if (!h->o || h->o < heroes || h->o >= heroes + 4) return 0; vm_logf("the heart of player %d frees player %d", player, (int)(h->o - heroes) + 1); tempt_set((int)(h->o - heroes), 0); return 1; }
+static int tempt_freed(Heart *h, int player) { if (!h->o || h->o < heroes || h->o >= heroes + 4) return 0; vm_logf("the heart of player %d frees player %d", player, (int)(h->o - heroes) + 1); int i = (int)(h->o - heroes); tempt_set(i, 0); if (h->o->hp <= 0 || h->o->captor || down[i].on) return 1; if (own_(i)) rec_state(h->o, i); else tempt_[i].state = RECOVER; return 1; }
 /* his first 80 frames run in ghosts[] like the other states that are done to him (mouth() in star_whispy.c) */
 static int tempt_state(int i, int take) { int s = tempt_[i & 3].state; if (take) tempt_[i & 3].state = 0; return s; }
-static void tempt_start(Obj *g, int script) { static u8 none[512]; int i = tempt_i(g); tempt_set(i, 1); Fn *f = vm_fn("Scn.Step.Hero.Damage.StateTemptedStart", "ChangeState(Scn.Step.Hero.Obj,const ref Scn.Step.CharaUtil.DamageAlgorithm.Context,const Scn.Step.Hero.AnimScriptKind)");
+static void tempt_start(Obj *g, int script) { static u8 none[512]; int i = tempt_i(g); if (script == RECOVER) { rec_state(g, i); return; } tempt_set(i, 1); Fn *f = vm_fn("Scn.Step.Hero.Damage.StateTemptedStart", "ChangeState(Scn.Step.Hero.Obj,const ref Scn.Step.CharaUtil.DamageAlgorithm.Context,const Scn.Step.Hero.AnimScriptKind)");
     if (!f) { vm_logf("no state for a turned player"); return; } Reg r[3] = {{.p = g}, {.p = none}, {.i = script}}; vm_call(f, 3, r); }
+/* the scene of recover.c in the game itself: its world stands still but for the boss and the freed player, who is drawn in front of the dark plate with all he wears (Hero.Model.setRenderFore) */
+static u64 model_(u64 h) { return peek(peek(h + 304) + 24); }      /* Hero.Hero.model(), dx 76bccc */
+static void rec_game(Ctx *c) {
+    static u64 hold; static int was; int now = rec_who; if (frames_ < 5) now = was = rec_who = 0, hold = 0; if (now == was) { u64 h = now && !own_(now - 1) ? player_(now - 1) : 0, s = h ? peek(h + 336) : 0; if (s) AT(s, 40, u8) = 1; return; }
+    u64 mgr = AT(comp_(), 160, u64), h = was ? player_(was - 1) : 0; if (was) { if (hold) call(c, F_HOLD_END, 2, (u64[]){mgr, P(&hold)}); hold = 0; stop_end = drawn_; if (h && !own_(was - 1)) { u64 s = peek(h + 336); if (s) AT(s, 40, u8) = 0; call(c, F_FORE_OFF, 1, (u64[]){model_(h)}); } api->log("star: %d everything goes on\n", frames_); }
+    was = now; if (!now) return; argb[1] = P(&hold); call(c, F_HOLD, 2, (u64[]){mgr, 0xfef}); h = player_(now - 1); if (h && !own_(now - 1)) { u64 s = peek(h + 336); if (s) AT(s, 40, u8) = 1; call(c, F_FORE, 1, (u64[]){model_(h)}); } api->log("star: %d everything stands still but player %d (%llx)\n", frames_, now, hold); }
 /* his effects follow him, whoever asked for them: the state above or this file */
 static int tempt_key(int key) { for (int i = 1; i < 4; i++) if (key == fx_key(&heroes[i])) return tempt_[i].on; return 0; }
 static void *tempt_tr(FxReq *q) { Obj *o = q->o; if (!o || !((o >= ghosts && o < ghosts + 4) || (o >= heroes && o < heroes + 4 && !own_((int)(o - heroes))))) return 0; int i = tempt_i(o); q->o = q->by = &heroes[i]; return tempt_mv(i); }
@@ -82,3 +88,7 @@ static void tempt_sign(Ctx *c) {
         if (t->on) { if (W.stop > 0) continue; if (!t->help) { u64 q = peek(peek(h + 200) + 1632); m_cpy(&off.y, &q, 4); call(c, F_SIGN_ON, 2, (u64[]){sign, P(&off)}); t->help = 1; t->gap = help_every; api->log("star: %d the sign to press comes over player %d, %d high\n", frames_, i + 1, m_(off.y)); }
             if (t->gap < help_every) t->gap++; if (t->pressed && t->gap >= help_every) { t->gap = 0; call(c, F_SIGN_PRESS, 1, (u64[]){sign}); static int n; if (n++ < 20) api->log("star: %d the sign answers player %d\n", frames_, i + 1); } t->pressed = 0; continue; }
         t->help = 0; call(c, t->gap < help_every ? F_SIGN_DONE : F_SIGN_OFF, 1, (u64[]){sign}); api->log("star: %d the sign over player %d goes%s\n", frames_, i + 1, t->gap < help_every ? ", he did it" : ""); } }
+/* his colour (Hero.Flash, sa 2015ec: the first of its reasons): our own players show it by themselves (hero_flashes). Deluxe's Hero.Flash (at 688 of a hero, its step dx e947d8) takes the four bytes at 641 as they are while the byte at 652 is set */
+static void tempt_colour(void) { static u8 had[4]; for (int i = 1; i < 4; i++) { u64 h = i < nhero && !own_(i) ? player_(i) : 0, f = h ? peek(h + 688) : 0; Hflash *q = &heroes[i].hf[5]; if (!f) { had[i] = 0; continue; }
+        if (!tempt_[i].on || !q->live) { if (had[i]) AT(f, 652, u8) = 0; had[i] = 0; continue; } if (W.stop <= 0 && !vm_run(q->f)) { q->live = 0; continue; }
+        f32 v[4] = {q->r, q->g, q->b, q->a * q->rate}; for (int k = 0; k < 4; k++) AT(f, 641 + k, u8) = v[k] <= 0 ? 0 : v[k] >= 1 ? 255 : (u8)(v[k] * 255 + .5f); AT(f, 652, u8) = 1; if (!had[i]) api->log("star: %d player %d is coloured, %d %d %d %d\n", frames_, i + 1, m_(v[0]), m_(v[1]), m_(v[2]), m_(v[3])); had[i] = 1; } }
