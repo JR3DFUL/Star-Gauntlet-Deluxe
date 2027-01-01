@@ -115,7 +115,8 @@ static void fx_begin(Ctx *c) {
 /* a holder's owner: a thing of the pool by its number; a player and what he carries have numbers of their own (2, 1002) that the pool gives out as well, so they are marked */
 static int fx_key(Obj *o) { return !o ? 0 : o >= pool_o && o < pool_o + 96 ? o->id : o->id | 0x40000000; }
 extern int loose_there(int id);
-static int fx_there(int key) { if (!key) return 1; if (key & 0x40000000) { if (loose_there(key & 0x3fffffff)) return 1; for (int i = 0; i < 4; i++) if (hxs[i].on) { if (hxs[i].me && fx_key(hxs[i].me) == key) return 1; for (int g = 0; g < 5; g++) if (hxs[i].gear[g].live && fx_key(&hxs[i].gear[g]) == key) return 1; } return 0; }
+static int tempt_key(int key); static void *tempt_tr(FxReq *q);      /* tempt.c */
+static int fx_there(int key) { if (!key) return 1; if (key & 0x40000000) { if (tempt_key(key)) return 1; if (loose_there(key & 0x3fffffff)) return 1; for (int i = 0; i < 4; i++) if (hxs[i].on) { if (hxs[i].me && fx_key(hxs[i].me) == key) return 1; for (int g = 0; g < 5; g++) if (hxs[i].gear[g].live && fx_key(&hxs[i].gear[g]) == key) return 1; } return 0; }
     for (int k = 0; k < 96; k++) if (pool_o[k].live && pool_o[k].id == key) return 1; return 0; }
 /* Deluxe's effect layers stand in the same order as its groups of models (791420: the manager at 16524c8, + 24, + 360 + 8 times the number) */
 static u64 fx_layer_of(int sa) { int k = dx_group(sa); u64 m = peek(peek(G + 0x1652000 + 1224) + 24); return k < 0 || !m ? 0 : peek(m + 360 + 8 * (u64)k); }
@@ -192,7 +193,7 @@ static void rides(void) { for (int k = 0; k < NRIDE; k++) { Ride *r = &ride[k]; 
 #define RNOTE(h, q, r) (void)0
 #endif
 static void fx_start(Ctx *c, FxReq *q) {
-    Ride *rd = 0;
+    Ride *rd = 0; if (q->holder == 32 && !q->tr) q->tr = tempt_tr(q);
     Hold *h = fx_hold(c, fx_key(q->by ? q->by : q->o), q->holder, 1); int n = 0, on = 0; V3 bp = q->at; if (!h) { api->log("fx: no holder left\n"); return; }
     for (int t = 0, kd; t < NTAB + NPOLY; t++) if ((kd = fx_match(t, q)) >= 0) {
         static FxOpt o; o = (FxOpt){q->off, {0}, q->scale, q->ahead, 1}; m_cpy(o.axis, q->turned ? q->axis : fx_straight, 36); static V3 at; static u64 ref[2]; at = (V3){q->at.x - OX, q->at.y - OY, q->at.z}; n++;

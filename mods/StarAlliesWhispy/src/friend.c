@@ -9,7 +9,7 @@ int friend_want;
 static ImportFn orig_pads;
 static void pad_seen(u64 st, int id) { if (id < 0 || id > 7) return; pads[id].b = AT(st, 8, u64); pads[id].x = AT(st, 16, int); pads[id].y = AT(st, 20, int); pads[id].rx = AT(st, 24, int); pads[id].ry = AT(st, 28, int); pads[id].seen = 1; }
 #ifndef PAD2
-static void pads_(Ctx *c, void *u) { (void)u; u64 st = c->x[0]; int id = AT(c->x[1], 0, int); orig_pads(c); pad_seen(st, id); run_pad(st, id); }
+static void pads_(Ctx *c, void *u) { (void)u; u64 st = c->x[0]; int id = AT(c->x[1], 0, int); orig_pads(c); pad_seen(st, id); tempt_pad(st, id); run_pad(st, id); }
 #endif
 /* only for test runs (-DTEST_GRAB=1): he goes to the nearest thing he can grab, grabs it, throws it at the boss, walks into the vacuum, and helps player 1 up. Buttons only; the rest is his own scripts */
 #ifndef TEST_GRAB
@@ -57,7 +57,8 @@ static void friend_strikes(void) {
     for (int i = 0; i < 96; i++) { Obj *o = &pool_o[i]; if (!o->live || o->dying || o->owner || car[i].pull || has(o->type, "Kibidango")) continue; for (int b = 0; b < 9; b++) { Branch *t = b < 8 ? &o->atk[b] : &o->root; if (t->is_hit || !t->active || t->power <= 0 || t->power >= 999 || (b == 8 && !o->body_attacks)) continue;
         int round = b == 8 && !t->n && o->radius > 0; if (round) { if (ring_meets(o->pos.x + o->center.x, o->pos.y + o->center.y, o->radius, x, y, size) && hx_hurt(1, o, t, (V3){o->pos.x, o->pos.y + .5f, 0})) { api->log("star: %d the friend runs into %s, strength %d, %d left\n", frames_, o->type + 27, t->power, k->hp); return; } }
         for (int q = 0; q < t->n && q < 8; q++) { if (!body_meets(o, t, q, x, y, size)) continue; f32 cx = BOX_X(o, t, q), cy = BOX_Y(o, t, q);
-            if (hx_hurt(1, o, t, (V3){cx, cy, 0})) { api->log("star: %d the friend is hit by %s, strength %d, %d left\n", frames_, o->type + 27, t->power, k->hp); sa_attacked(o); } else { static int n; if (n++ < 40) api->log("star: %d the friend shrugs off %s, strength %d (%s, unhurtable %d)\n", frames_, o->type + 27, t->power, k->state + 14, k->invincible); } return; } } } }
+            if (hx_hurt(1, o, t, (V3){cx, cy, 0})) { api->log("star: %d the friend is hit by %s, strength %d, %d left\n", frames_, o->type + 27, t->power, k->hp); sa_attacked(o); } else { static int n; if (n++ < 40) api->log("star: %d the friend shrugs off %s, strength %d (%s, unhurtable %d)\n", frames_, o->type + 27, t->power, k->state + 14, k->invincible); } return; } } }
+    { Branch *t = 0; f32 mx, my; Obj *o = tempt_blow(1, x, y, &t, &mx, &my); if (o && hx_hurt(1, o, t, (V3){mx, my + .5f, 0})) api->log("star: %d the friend is struck by another player, %d left\n", frames_, k->hp); } }
 /* in his mouth and out again: his own states do it (StateWhispywoodsVacuum, StateReleasedWhispywoods, ...Bound, StateFaint) */
 static void friend_mouth(void) { static char was[128]; if (!hxs[1].on) return; Obj *o = &heroes[1]; if (!s_eq(was, o->state) && (has(o->state, "Whispywoods") || has(was, "Whispywoods"))) api->log("star: %d the friend: %s, %d left\n", frames_, o->state + 14, o->hp); cp(was, o->state, 128); }
 /* ---- his picture: the body, and the parasol in his hand */
