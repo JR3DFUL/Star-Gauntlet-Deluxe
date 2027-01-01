@@ -54,7 +54,7 @@ The other fights of the game are in testing.
 
 ## For testing
 
-These start `Play Star Gauntlet.bat` from a command line:
+These start the game without the launcher, from a command line (`Play Star Gauntlet.bat`):
 
 | Command | Effect |
 | --- | --- |

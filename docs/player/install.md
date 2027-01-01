@@ -27,29 +27,38 @@ rejected.
 | Kirby 64: The Crystal Shards | Optional | USA | `.z64`, `.n64` or `.v64`, or a `.zip` that contains it | 33,554,432 bytes | `20a1c120` (in the order of bytes that `.z64` has) |
 | Kirby Star Allies | Optional | 1.0.0, without an update | `.nsp` or `.xci`, or a folder with `romfs` and `exefs` as `games/StarAllies` | | |
 
-The two Switch games also need the **`prod.keys`** of your own console. The installer finds the file
-in `%USERPROFILE%\.switch` or in an emulator's key folder. Key values are never copied or shown.
+The two Switch games also need the **`prod.keys`** of your own console. The launcher finds the file
+in `%USERPROFILE%\.switch` or in an emulator's key folder, or you choose it. Key values are never copied or shown.
 
-## Install Kirby: Redream
+## Install
 
-1. Open its [Releases page](https://github.com/josiahg2502-glitch/Kirby-Redream/releases/latest).
-2. Download `Kirby-Redream-PC-Setup.exe`, then open it.
-3. It looks for your game file and keys by itself. Choose anything it missed, then select **Install**.
+1. Download [Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/main.zip) and extract the whole ZIP, for example to `C:\Games`.
+2. Open `Star Gauntlet Deluxe.bat`. If Windows warns about a file from the internet, choose **More info**, then **Run anyway**.
+3. On a new PC, select **Get Started** once. It downloads Python, which stays in this folder.
+4. Choose your copy of Return to Dream Land Deluxe and your `prod.keys`. It looks for both by itself as well. Choose any of the optional games, or drop the files on the window.
+5. Select **Install**.
 
-The first install compiles the game and every shader for your PC. That takes about half an hour on a fast PC, and happens
-once. A new graphics driver compiles the shaders again at the next start, in a few minutes.
+The first install downloads its tools, then compiles the game and every shader for your PC. That takes about 40 minutes on a fast PC, and
+happens once. Star Allies adds about 20 minutes. If you stop it, or something goes wrong, it goes on from there the next time.
 
-## Set up Star Gauntlet Deluxe
+| File | What happens to it |
+| --- | --- |
+| Older games | Copied into the folder `games` |
+| Return to Dream Land Deluxe, Star Allies | Read where they are, and unpacked once |
+| `prod.keys` | Read where they are, never copied |
 
-1. Download [Star Gauntlet Deluxe](https://github.com/JR3DFUL/Star-Gauntlet-Deluxe/archive/refs/heads/main.zip) and extract all files.
-2. Optional: make a folder named `games` in it, and put your copies of the optional games there.
-3. Open `Setup Star Gauntlet.bat`. If Kirby: Redream is not in `C:\Games\KirbyRedream`, it asks for the folder. It takes about two minutes the first time, and about ten minutes longer with Star Allies.
-4. Open `Play Star Gauntlet.bat`.
+If you already have Kirby: Redream in `C:\Games\KirbyRedream`, the launcher uses it, and only the boss rush is set up. Its own shortcut still starts the
+normal game.
 
-To add a game later, put it into `games` and open `Setup Star Gauntlet.bat` again. The normal shortcut of Kirby: Redream still
-starts the normal game.
+## Add a game later
+
+Open the launcher, choose the file, and select **Add the Game**.
 
 ## Update
 
-Download Star Gauntlet Deluxe again, extract it over the old folder, and open `Setup Star Gauntlet.bat`. The **Updates** entry in PC Settings
-is that of Kirby: Redream and does not update Star Gauntlet Deluxe.
+The launcher looks for a new version when it opens, and shows **Update** when there is one. Your games, saves and settings stay. After an update
+it may have to set up the boss rush again, which takes up to a quarter of an hour.
+
+## If something goes wrong
+
+**Open Log** shows what happened. The file is `build\logs\launcher.log`. Do not post keys or game files in a report.

@@ -5,3 +5,5 @@
 *.webp binary
 *.ttf binary
 scripts/*.ps1 export-ignore
+launcher/commit.txt export-subst
+*.cs text eol=lf
