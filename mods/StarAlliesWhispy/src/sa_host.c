@@ -217,6 +217,10 @@ G("Scn.Step.Camera.Manager.filterCtrl()") G("Scn.Step.Camera.Manager.quakeCtrl()
 NAT("Scn.Step.Chara.Obj.kind()const") RI(O(1)->kind) NAT("Scn.Step.Chara.Obj.variation()const") RI(O(1)->variation) NAT("Scn.Step.Chara.Obj.modelKind()const") RI(O(1)->model_kind) NAT("Scn.Step.Chara.Obj.category()const") RI(O(1)->category)
 static int has(const char *s, const char *w), whole(const char *type, const char *names); NAT("Scn.Step.Chara.Obj.isDead()const") RI(O(1)->dying || (O(1)->hp <= 0 && has(O(1)->type, "Whispywoods.Whispywoods")))      /* set by Obj.dead(), not by having no health: what is knocked away is not dead yet */
 NAT("Scn.Step.Chara.Obj.dead()") { O(0)->dying = 1; }
+/* from where a box counts. One without a bone hangs on its owner's place itself, his feet, not on his middle: the original gives it his GObj.Location (sa 195bd0, 247a5c, 24650c: kind 1) and asks that for pos(), every step (158710,
+   61718; the middle would be 61758). A box on a bone or on another place has been worked out by boxes_follow already, and is kept from his middle */
+#define BOX_X(o, q, i) ((o)->pos.x + ((q)->hang[i].on ? (o)->center.x : 0))
+#define BOX_Y(o, q, i) ((o)->pos.y + ((q)->hang[i].on ? (o)->center.y : 0))
 static V3 mid(Obj *o) { return (V3){o->pos.x + o->center.x, o->pos.y + o->center.y, o->pos.z + o->center.z}; }
 NAT("Scn.Step.Chara.Obj.targetPos()const") { *V(0) = O(1)->target_at; }
 SELF("Scn.Step.Component.globalCounter()") NAT("Scn.Step.CharaUtil.GlobalCounter.count()const") RI((int)W.frame) NAT("Scn.Step.Hero.Location.prevCenterPos()const") { Obj *o = O(1); V3 m = mid(o); *V(0) = (V3){m.x - o->pos.x + o->prev.x, m.y - o->pos.y + o->prev.y, m.z - o->pos.z + o->prev.z}; }
