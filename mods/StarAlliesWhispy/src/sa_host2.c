@@ -92,7 +92,9 @@ NAT("Hel.Util.Color4.this(float,float,float,float)") { *(Col *)a[0].p = (Col){a[
 NAT("Scn.Step.CharaUtil.FlashDetail.start(const ref Hel.Util.Color4)") { Fl *q = a[0].p; flash_go(q->o, q->what, a[1].p, 1); } NAT("Scn.Step.CharaUtil.FlashDetail.start(const ref Hel.Util.Color4,float)") { Fl *q = a[0].p; flash_go(q->o, q->what, a[1].p, a[2].f); } NAT("Scn.Step.CharaUtil.FlashDetail.cancel()") { Obj *o = ((Fl *)a[0].p)->o; o->flash.live = 0; }
 NONE("Scn.Step.CharaUtil.FlashScript.Obj.setOperation(GObj.ColorAnimOp)") NAT("Scn.Step.CharaUtil.FlashScript.Obj.setA(float)") { O(0)->flash.a = a[1].f; } NAT("Scn.Step.CharaUtil.FlashScript.Obj.setColor(const ref Hel.Util.Color4)") { Col *k = a[1].p; O(0)->flash.r = k->r; O(0)->flash.g = k->g; O(0)->flash.b = k->b; O(0)->flash.a = k->a; } NAT("Scn.Step.CharaUtil.FlashScript.Obj.setBlendRate(float)") { O(0)->flash.rate = a[1].f; }
 CE("constraintAway()") { fx_ask(11, FX(0), 0, NOP3, 0); } SELF("Scn.Step.Core.PermEffect.nonStop()") NAT("Scn.Step.Core.PermEffectDetail.requestPD(int,const ref Hel.Vector3,const ref Hel.Axis3)") { FxReq *q = fx_ask(1, 0, a[1].i, *V(2), 1); fx_turn(q, a[3].p); } NAT("Scn.Step.Core.PermEffectDetail.requestP(int,const ref Hel.Vector3)") { fx_ask(1, 0, a[1].i, *V(2), 1); }
-SELF("Scn.Step.Hero.Obj.dead()") NONE("Scn.Step.Hero.Dead.setIsImmortal(bool)")
+SELF("Scn.Step.Hero.Obj.dead()") 
+int sa_safe; NAT("Scn.Step.Hero.Dead.setIsImmortal(bool)") { if (a[1].w & 1) sa_safe = 1; }      /* BossStagingUtil.SetMainHeroImmortal: his scripts call it when he is beaten for good (see won_) */
+
 /* the white picture and the blur when he is beaten */
 SELF("Scn.Step.Component.sfxManager()") SELF("Scn.Step.Sfx.Manager.screenFlash()") NAT("Scn.Step.Sfx.ScreenFlash.start(int,float)") { W.white = a[2].f; W.white_down = a[1].i > 0 ? a[2].f / a[1].i : 1; vm_logf("white picture, %d frames, %f", a[1].i, (double)a[2].f); }
 #include "blur_table.h"

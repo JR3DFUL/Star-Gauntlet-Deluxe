@@ -23,8 +23,8 @@ static u64 own_of(Ctx *c, int i, u64 boss) {
 /* what has reached it in this frame, asked for as Deluxe's living boss does (dx a94a2c): 1 and the blow, or 0. Every attack has a class (byte 9 of its row in the game's table); below 2 it does not hurt a boss. Chara.BodyColl.damageInfo
    (dx afa178) tells of those too: a player who only touched Pon or Con took 5 off him every 30 steps */
 static u64 own_id;
-static int own_told(Ctx *c, u64 cl, int *power) { static u8 d[256]; if (AT(cl, REC, int) <= 0) return 0; m_set(d, 0, sizeof d); own_call(c, OWN_FIRST, (u64[]){P(d), cl + 200}, 2); *power = *(int *)(d + 44); own_id = *(u64 *)(d + 8); return d[0]; }
-/* whose blow it was: the attack's own number stands first in the note of the blow, and every set of attacks of a player has three (+ 72, + 80, + 88: dx 8e6aa0) */
+static int own_told(Ctx *c, u64 cl, int *power) { static u8 d[256]; if (AT(cl, REC, int) <= 0) return 0; m_set(d, 0, sizeof d); own_call(c, OWN_FIRST, (u64[]){P(d), cl + 200}, 2); *power = *(int *)(d + 44); own_id = 0; int n = AT(cl, REC, int); for (int i = 0; i < n && i < 16 && !own_id; i++) { u64 at = cl + REC + 8 + 88 * i; if (peek(at) == *(u64 *)(d + 8) && AT(at, 12, int) == *(int *)(d + 36)) own_id = peek(at + 80); } return d[0]; }      /* the function does not tell the number: the note with the same place and the same row of the table has it */
+/* whose blow it was: the attack's own number is the last word of the note of the blow (+ 80), and every set of attacks of a player has three (+ 72, + 80, + 88: dx 8e6aa0) */
 static int own_who(u64 cl) {
     u64 id = own_id; int w = -1; for (int i = 0; i < nhero && i < 4 && w < 0; i++) { u64 k = own_(i) ? 0 : hero_cl(player_(i)); static const int set[] = {2576, 4184, 4984}; for (int j = 0; k && j < 3; j++) for (int q = 72; q <= 88; q += 8) if (peek(k + set[j] + q) == id) w = i; }
 #ifdef OWNTEST      /* test builds only: the note as it is, and the players' numbers */
