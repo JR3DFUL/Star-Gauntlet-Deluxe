@@ -24,6 +24,8 @@ This page lists partial and planned features, and known issues.
 | Large parts of the picture are black. | Francisca EX (Star Allies) |
 | A friend heart makes an enemy disappear, but he does not join you yet; Burning Leo stays. | Every fight of Star Allies with enemies |
 | Repeated hits of Parasol Waddle Dee and Knuckle Joe take more health than in the original. | Every fight of Star Allies |
+| Your blows reach the bosses and the small enemies, but not yet the other things in the fight (rocks, drums, ice, cannon ...). | Every fight of Star Allies |
+| Ice, water, spark and wind abilities hit like a plain blow: they put out no fire and break no machine. Only fire has its effect. | Every fight of Star Allies |
 | The game can close by itself in the second half of the fight. A fix is in place for one build of Kirby: Redream only. | Mr. Dooter and Mr. Dooter EX |
 
 ## Known issues of Kirby: Redream

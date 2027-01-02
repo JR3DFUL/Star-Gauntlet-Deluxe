@@ -92,7 +92,7 @@ NativeFn vm_nat(const char *n) { Native *q = get(vm_hash(n), K_NAT); return q ? 
 static Native *miss[2048]; static int nmiss;
 int vm_missing(char *out, int cap) { int o = 0; for (int i = 0; i < nmiss; i++) { const char *s = miss[i]->name; char t[16]; char *e = put_i(t, miss[i]->calls); *e = 0; if (o + s_len(s) + 20 > cap) break; for (char *q = t; *q;) out[o++] = *q++; out[o++] = ' '; while (*s) out[o++] = *s++; out[o++] = '\n'; } out[o] = 0; return nmiss; }
 
-static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Resident.SceneSwitchSfxAnimRecipe", 40}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 12}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"Lyt.PaneRef", 16}, {"Lyt.GroupRef", 16}, {"Hel.Geo.Sphere3", 28}, {"Hel.Geo.TimeIntersectionResult3", 20}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ResFileRef", 8}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"OColl.Polygon2", 80}, {"Mint.FixedString", 160}, {"Scn.Step.OStop.Requestor", 16} /* whose, and the handle (sa 24bec8): with the 8 bytes of a kind nobody knows its handle lay on top of what follows it */, {"OStop.ReqHandle", 8}, {0, 0}};
+static const struct { const char *t; int n; } SZ[] = {{"bool", 4}, {"int", 4}, {"uint", 4}, {"float", 4}, {"string", 8}, {"object", 8}, {"Hel.Vector2", 8}, {"Hel.Vector2i", 8}, {"Hel.Vector3", 12}, {"Hel.Vector4", 16}, {"Hel.Axis3", 36}, {"Hel.Matrix34", 48}, {"Resident.SceneSwitchSfxAnimRecipe", 40}, {"Hel.Matrix4x3", 48}, {"Hel.Geo.Aabb2", 16}, {"Hel.Geo.Aabb3", 24}, {"Hel.Util.Angle", 4}, {"Hel.Util.FrameCounter", 8}, {"Snd.FadeFrame", 12}, {"Scn.Step.CharaUtil.DamageEffectData.UnitData", 48}, {"Util.Decimal", 8}, {"Scn.Step.Chara.ObjPtr", 16}, {"Scn.Step.Hero.ObjPtr", 16}, {"Scn.Step.Item.ObjPtr", 16}, {"MColl.MoveGridGroupId", 8}, {"G3D.NodeRef", 16}, {"Lyt.PaneRef", 16}, {"Lyt.GroupRef", 16}, {"Hel.Geo.Sphere3", 28}, {"Hel.Geo.TimeIntersectionResult3", 20}, {"G3D.MaterialRef", 16}, {"G3D.MeshRef", 16}, {"G3D.ResFileRef", 8}, {"G3D.ShaderParamRef", 16}, {"GObj.MoveParamAccel", 16}, {"GObj.MoveParamDecel", 16}, {"GObj.MoveParamFall", 16}, {"Snd.SeReqArg", 32}, {"OColl.NodeRecipe", 48}, {"OColl.Polygon2", 80}, {"Mint.FixedString", 160}, {"Scn.Step.OStop.Requestor", 16} /* whose, and the handle (sa 24bec8): with the 8 bytes of a kind nobody knows its handle lay on top of what follows it */, {"OStop.ReqHandle", 8}, {0, 0}};
 /* engine types the scripts hold by value; every other engine type is held as a pointer */
 static const char *VAL[] = {"Scn.Step.Chara.Desc", "Scn.Step.CharaUtil.AttackInfo", "Scn.Step.CharaUtil.DamageInfo", "Scn.Step.CharaUtil.HelperAITargetPtr", "Scn.Step.CharaUtil.MapCollResult", "Scn.Step.CharaUtil.RayCheckResult", "Scn.Step.Hero.AIOrderData", "Scn.Step.Item.Desc", "Scn.Step.OColl.HitBranchProxy", "Scn.Step.OColl.OwnerIdList", "Scn.Step.OColl.OwnerPtr", "Scn.Step.OColl.AttackBranchProxy", "Scn.Step.Gimmick.BasicObjSetDesc", "Scn.Step.MaproPos", 0};
 static int szof(Cls *c);
@@ -116,10 +116,12 @@ int vm_size(const char *t) { Cls *c = get(vm_hash(t), K_CLS); return c ? szof(c)
 Cls *vm_cls(const char *n) { return get(vm_hash(n), K_CLS); }
 Cls *vm_cls_of(u32 h) { return get(h, K_CLS); }      /* by the word that names it (a type handed over by a script) */
 Fn *vm_fn(const char *c, const char *s) { return get(hash2(c, s), K_FN); }
-static void init_cls(Cls *c) { if (c->flag & 0x10000) return; c->flag |= 0x10000; szof(c); Fn *f = get(hash2(c->name, "__Init()"), K_FN); if (f) vm_call(f, 0, 0); }
+static void init_cls(Cls *c) { if (c->flag & 0x10000) return; c->flag |= 0x10000; szof(c); Fn *f = get(hash2(c->name, "__Init()"), K_FN); if (f) vm_call(f, 0, 0); f = get(hash2(c->name, "__this()"), K_FN); if (f) vm_call(f, 0, 0); /* the original runs both when it loads a file: first this one for every class (sa 142e7c), then the one that fills what is built of several numbers (sa 14301c): places, colours, lists */ }
 
 static Var *var_of(Module *m, int x) { if (!m->lk[x]) { Var *v = get(m->xref[x], K_VAR); if (!v) { vm_logf("no variable %s in %s", nm(m->xref[x]), m->name); static Var none; /* a field of an engine structure nobody reads here (hints for the computer players) */ static u64 z[2]; none.store = z; none.off = 0; return &none; } if (v->c) { szof(v->c); if (v->flag & 1) init_cls(v->c); } m->link[x] = v; m->lk[x] = 1; } return m->link[x]; }
 static int size_of(Module *m, int x) { if (!m->lk[x]) { Cls *c = get(m->xref[x], K_CLS); int n = c ? szof(c) : 0; if (!c) { const char *s = get(m->xref[x], K_NAME); n = s ? size_var(s) : 128; } m->link[x] = (void *)(u64)n; m->lk[x] = 1; } return (int)(u64)m->link[x]; }
+/* the size a list steps by, a copy moves and a clearing wipes: a structure of the engine that only SZ knows is named nowhere in the scripts, and the room size_of() leaves for it on the stack (128) would be too much here */
+static int size_step(Module *m, int x) { u32 h = m->xref[x]; if (get(h, K_CLS) || get(h, K_NAME)) return size_of(m, x); static u32 H[sizeof SZ / sizeof *SZ]; if (!H[0]) for (int i = 0; SZ[i].t; i++) H[i] = vm_hash(SZ[i].t); for (int i = 0; SZ[i].t; i++) if (H[i] == h) return SZ[i].n; static int n; if (n++ < 40) vm_logf("size not known: %s in %s", nm(h), m->name); return size_of(m, x); }
 /* whole classes that are no part of a fight between one hero and the boss: their calls do nothing and answer 0 */
 const char **vm_skip; static void skip0(Fiber *t, Reg *a) { a[0].u = 0; } static void skipv(Fiber *t, Reg *a) { }
 static Native n_skip0 = {"skipped", 0, skip0}, n_skipv = {"skipped", 0, skipv};
@@ -158,7 +160,7 @@ int vm_run(Fiber *t) {
         case 0x0a: NEED(r[x].p) r[z].u = *(u32 *)((u8 *)r[x].p + var_of(m, y)->off); break;
         case 0x0b: NEED(r[x].p) r[z].u = *(u64 *)r[x].p; break;
         case 0x0c: NEED(r[x].p) r[z].u = *(u64 *)((u8 *)r[x].p + var_of(m, y)->off); break;
-        case 0x0d: r[z].u = size_of(m, v); break;
+        case 0x0d: r[z].u = size_step(m, v); break;
         case 0x0e: r[z].p = var_of(m, v)->store; break;
         case 0x0f: r[z].u = (u64)m->xref[v] | 0x100000000ull * size_of(m, v); break;
         case 0x11: NEED(r[z].p) *(u32 *)r[z].p = r[x].w; break;
@@ -213,8 +215,8 @@ int vm_run(Fiber *t) {
             if (!t->live) return 0; break; }
         case 0x4f: { int n = r[z].i; f->pc = pc; if (n <= 0) break; t->wait = n; return 1; }
         case 0x50: m_cpy(r[z].p, r[x].p, r[y].i); break;
-        case 0x51: NEED(r[z].p) NEED(r[x].p) { int n = size_of(m, y); u8 *d = r[z].p, *s = r[x].p; if (d != s) m_cpy(d, s, n); break; }
-        case 0x52: NEED(r[z].p) m_set(r[z].p, 0, size_of(m, v)); break;
+        case 0x51: NEED(r[z].p) NEED(r[x].p) { int n = size_step(m, y); u8 *d = r[z].p, *s = r[x].p; if (d != s) m_cpy(d, s, n); break; }
+        case 0x52: NEED(r[z].p) m_set(r[z].p, 0, size_step(m, v)); break;
         case 0x53: case 0x54: { int n = (size_of(m, v) + 15) & ~15; if (t->sp + n > t->stk + NSTK) { f->pc = pc; fault(t, "stack full", q); return 0; } r[z].p = t->sp; m_set(t->sp, 0, n); t->sp += n; break; }
         case 0x55: t->sp -= (size_of(m, v) + 15) & ~15; break;
         case 0x56: r[z].p = (u8 *)r[z].p + var_of(m, v)->off; break;
